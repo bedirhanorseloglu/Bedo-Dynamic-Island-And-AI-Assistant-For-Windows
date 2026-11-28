@@ -25,6 +25,9 @@ const os = require('os');
 const fs = require('fs');
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 try { app.commandLine.appendSwitch('disable-ipv6'); } catch {}
+if (process.platform === 'win32') {
+  try { app.setAppUserModelId('com.bedo.assistant'); } catch {}
+}
 
 function ignoreBrokenPipeError(err) {
   if (!err || err.code === 'EPIPE' || err.code === 'EOF' || err.code === 'ERR_STREAM_DESTROYED') {
@@ -446,6 +449,9 @@ function getBedoService() {
 
 app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('force_low_power_gpu');
+app.commandLine.appendSwitch('force-gpu-mem-available-mb', '96');
+app.commandLine.appendSwitch('gpu-program-cache-size-kb', '2048');
+app.commandLine.appendSwitch('num-raster-threads', '2');
 app.commandLine.appendSwitch('js-flags', '--expose-gc --max-old-space-size=192');
 app.commandLine.appendSwitch('disable-breakpad');
 app.commandLine.appendSwitch('disable-component-update');
@@ -1101,7 +1107,7 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
     syncWindowsBannerSuppressorBackground();
   }
   if (Object.prototype.hasOwnProperty.call(nextSettings || {}, 'startWithWindows')) {
-    applyStartWithWindows(userSettings.startWithWindows !== false);
+    applyStartWithWindows(userSettings.startWithWindows !== false, { explicitToggle: true });
   }
   if (Object.prototype.hasOwnProperty.call(nextSettings || {}, 'globalShortcutsEnabled')) {
     registerGlobalShortcuts();
@@ -1177,8 +1183,8 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
   return userSettings;
 }
 
-function applyStartWithWindows(enabled) {
-  return syncWindowsStartup({ app, enabled });
+function applyStartWithWindows(enabled, { explicitToggle = false } = {}) {
+  return syncWindowsStartup({ app, shell, enabled, explicitToggle });
 }
 
 // Real local AI history state (Codex, Claude Code, Gemini CLI & Antigravity)
@@ -2528,7 +2534,6 @@ function createWindow() {
     show: false,
     frame: false,
     icon: getAppWindowIcon(),
-    thickFrame: false,
     transparent: true,
     backgroundColor: '#00000000',
     resizable: false,
@@ -2538,7 +2543,6 @@ function createWindow() {
     fullscreenable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    type: 'toolbar',
     hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -2556,26 +2560,6 @@ function createWindow() {
   });
   bindExternalLinkInterceptor(mainWindow);
 
-  if (process.platform === 'win32' && typeof mainWindow.hookWindowMessage === 'function') {
-    let framelessDebounce = null;
-    const scheduleFramelessCheck = () => {
-      if (framelessDebounce) return;
-      framelessDebounce = setTimeout(() => {
-        framelessDebounce = null;
-        requestOverlayFramelessEnforcement();
-      }, 16);
-    };
-    // Guard against Chromium/Win32 re-applying WS_CAPTION or painting non-client toolwindow frame
-    const WM_STYLECHANGED = 0x007d;
-    const WM_NCPAINT = 0x0085;
-    const WM_NCACTIVATE = 0x0086;
-    try {
-      mainWindow.hookWindowMessage(WM_STYLECHANGED, scheduleFramelessCheck);
-      mainWindow.hookWindowMessage(WM_NCPAINT, scheduleFramelessCheck);
-      mainWindow.hookWindowMessage(WM_NCACTIVATE, scheduleFramelessCheck);
-    } catch {}
-  }
-
   isIgnoringMouse = true;
   try {
     mainWindow.setIgnoreMouseEvents(true);
@@ -2588,7 +2572,9 @@ function createWindow() {
   const ensureIslandOnTop = () => {
     if (!mainWindow || mainWindow.isDestroyed() || gameModeActive) return;
     try {
-      mainWindow.setAlwaysOnTop(true, 'screen-saver');
+      if (!mainWindow.isAlwaysOnTop()) {
+        mainWindow.setAlwaysOnTop(true, 'screen-saver');
+      }
       mainWindow.moveTop();
     } catch {}
   };
@@ -3024,7 +3010,9 @@ function startSystemWatcher() {
             if (mainWindow && !mainWindow.isDestroyed()) {
               if (!gameModeActive) {
                 try {
-                  mainWindow.setAlwaysOnTop(true, 'screen-saver');
+                  if (!mainWindow.isAlwaysOnTop()) {
+                    mainWindow.setAlwaysOnTop(true, 'screen-saver');
+                  }
                   mainWindow.moveTop();
                 } catch {}
               }

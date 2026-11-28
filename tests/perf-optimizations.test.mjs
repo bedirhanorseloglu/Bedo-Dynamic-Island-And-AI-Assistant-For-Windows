@@ -13,6 +13,7 @@ const {
   extractExecutableFromCommand,
   parseRegQueryRunOutput,
   computeStaleRunValueNames,
+  resolveStartupTarget,
   syncWindowsStartup,
 } = require('../electron/startup-policy.cjs');
 
@@ -29,7 +30,7 @@ test('extractExecutableFromCommand handles quoted and unquoted paths with spaces
   );
 });
 
-test('computeStaleRunValueNames removes dev electron.exe and dead legacy entries while preserving valid unrelated apps', () => {
+test('computeStaleRunValueNames removes all duplicate HKCU Run entries while preserving unrelated apps', () => {
   const regOutput = [
     '',
     'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
@@ -43,62 +44,79 @@ test('computeStaleRunValueNames removes dev electron.exe and dead legacy entries
   const entries = parseRegQueryRunOutput(regOutput);
   assert.equal(entries.length, 4);
 
-  const existingFiles = new Set([
-    'C:\\Program Files (x86)\\Steam\\steam.exe',
-    'C:\\Users\\Test\\AppData\\Local\\Programs\\Bedo\\Bedo.exe',
-  ]);
-
-  const staleInDev = computeStaleRunValueNames(entries, {
-    isPackaged: false,
-    execPath: 'C:\\Users\\Test\\Masaüstü\\deneme\\node_modules\\electron\\dist\\electron.exe',
+  const stale = computeStaleRunValueNames(entries, {
     appPath: 'C:\\Users\\Test\\Masaüstü\\deneme',
-    fileExists: (p) => existingFiles.has(p),
+    removeAllBedoRunKeys: true,
   });
 
-  assert.deepEqual(staleInDev, ['nl.twocode.assistent', 'electron.app.Electron']);
+  assert.deepEqual(stale, ['nl.twocode.assistent', 'electron.app.Electron', 'com.bedo.assistant']);
 });
 
-test('syncWindowsStartup never registers raw electron.exe in dev mode and registers cleanly when packaged', () => {
-  let loginCalls = [];
+test('syncWindowsStartup manages a single canonical Bedo.lnk in Startup folder without duplicates', () => {
+  let writtenShortcuts = [];
+  let removedShortcuts = [];
+  let approvals = [];
   let cleanupCalls = 0;
 
-  const devApp = {
+  // 1. Workspace mode when no packaged Bedo.exe is installed -> creates Bedo.lnk with build/icon.ico
+  const workspaceSpec = resolveStartupTarget({
     isPackaged: false,
-    getAppPath: () => ROOT,
-    setLoginItemSettings: (opts) => loginCalls.push(opts),
-  };
-  const devResult = syncWindowsStartup({
-    app: devApp,
-    enabled: true,
-    platform: 'win32',
-    cleanupFn: () => {
-      cleanupCalls += 1;
-      return [];
-    },
+    execPath: 'C:\\Workspace\\deneme\\node_modules\\electron\\dist\\electron.exe',
+    appPath: 'C:\\Workspace\\deneme',
+    env: { LOCALAPPDATA: 'C:\\EmptyLocal', ProgramFiles: 'C:\\EmptyProg' },
+    fileExists: (p) => p.endsWith('electron.exe') || p.endsWith('icon.ico'),
   });
-  assert.equal(devResult, false);
-  assert.equal(cleanupCalls, 1);
-  assert.equal(loginCalls.length, 0);
+  assert.equal(workspaceSpec.mode, 'workspace');
+  assert.equal(workspaceSpec.args, '"C:\\Workspace\\deneme"');
+  assert.equal(workspaceSpec.icon, 'C:\\Workspace\\deneme\\build\\icon.ico');
 
-  const packagedApp = {
-    isPackaged: true,
-    getAppPath: () => 'C:\\Program Files\\Bedo\\resources\\app.asar',
-    setLoginItemSettings: (opts) => loginCalls.push(opts),
-  };
-  const prodResult = syncWindowsStartup({
-    app: packagedApp,
-    enabled: true,
-    platform: 'win32',
-    cleanupFn: () => {
-      cleanupCalls += 1;
-      return [];
-    },
+  // 2. Workspace mode when packaged Bedo.exe IS installed -> prefers packaged Bedo.exe (no duplicate!)
+  const installedSpec = resolveStartupTarget({
+    isPackaged: false,
+    execPath: 'C:\\Workspace\\deneme\\node_modules\\electron\\dist\\electron.exe',
+    appPath: 'C:\\Workspace\\deneme',
+    env: { LOCALAPPDATA: 'C:\\Users\\Test\\AppData\\Local', ProgramFiles: 'C:\\Program Files' },
+    fileExists: (p) => p === 'C:\\Users\\Test\\AppData\\Local\\Programs\\Bedo\\Bedo.exe',
   });
-  assert.equal(prodResult, true);
-  assert.equal(cleanupCalls, 2);
-  assert.equal(loginCalls.length, 1);
-  assert.deepEqual(loginCalls[0].args, []);
-  assert.equal(loginCalls[0].openAtLogin, true);
+  assert.equal(installedSpec.mode, 'packaged-installed');
+  assert.equal(installedSpec.target, 'C:\\Users\\Test\\AppData\\Local\\Programs\\Bedo\\Bedo.exe');
+  assert.equal(installedSpec.args, '');
+
+  // 3. Enabling writes Bedo.lnk and marks StartupApproved
+  const enableOk = syncWindowsStartup({
+    app: { isPackaged: false, getAppPath: () => ROOT },
+    enabled: true,
+    explicitToggle: true,
+    platform: 'win32',
+    env: { APPDATA: 'C:\\Users\\Test\\AppData\\Roaming', LOCALAPPDATA: 'C:\\Empty' },
+    fileExists: () => true,
+    cleanupFn: () => { cleanupCalls += 1; return []; },
+    writeShortcutFn: (scPath, spec) => { writtenShortcuts.push({ scPath, spec }); return true; },
+    removeShortcutFn: (scPath) => { removedShortcuts.push(scPath); },
+    approveFn: (opts) => { approvals.push(opts); return true; },
+  });
+  assert.equal(enableOk, true);
+  assert.equal(cleanupCalls, 1);
+  assert.equal(writtenShortcuts.length, 1);
+  assert.ok(writtenShortcuts[0].scPath.endsWith('\\Startup\\Bedo.lnk'));
+  assert.equal(approvals[0].forceEnable, true);
+
+  // 4. Disabling removes Bedo.lnk cleanly
+  const disableOk = syncWindowsStartup({
+    app: { isPackaged: false, getAppPath: () => ROOT },
+    enabled: false,
+    explicitToggle: true,
+    platform: 'win32',
+    env: { APPDATA: 'C:\\Users\\Test\\AppData\\Roaming', LOCALAPPDATA: 'C:\\Empty' },
+    fileExists: () => true,
+    cleanupFn: () => { cleanupCalls += 1; return []; },
+    writeShortcutFn: (scPath, spec) => { writtenShortcuts.push({ scPath, spec }); return true; },
+    removeShortcutFn: (scPath) => { removedShortcuts.push(scPath); },
+    approveFn: (opts) => { approvals.push(opts); return true; },
+  });
+  assert.equal(disableOk, true);
+  assert.equal(removedShortcuts.length, 1);
+  assert.ok(removedShortcuts[0].endsWith('\\Startup\\Bedo.lnk'));
 });
 
 test('main.cjs, styles.css, and watcher scripts enforce CPU/GPU optimization invariants', () => {
@@ -114,10 +132,12 @@ test('main.cjs, styles.css, and watcher scripts enforce CPU/GPU optimization inv
   // 2. setIgnoreMouseEvents must NOT enable 100Hz Win32 cursor forwarding
   assert.ok(!/setIgnoreMouseEvents\(\s*true\s*,\s*\{\s*forward:\s*true\s*\}/.test(mainSrc));
 
-  // 3. Working set eviction (EmptyWorkingSet / process.trimWorkingSet) must NOT run periodically
+  // 3. Working set eviction (EmptyWorkingSet / process.trimWorkingSet) must NOT run periodically,
+  //    while iGPU shared-RAM texture hoarding is bounded cleanly via Chromium GPU memory budget flags
   assert.ok(!watcherSrc.includes('EmptyWorkingSet'), 'win-system-watcher.ps1 must not call EmptyWorkingSet');
   assert.ok(!watcherSrc.includes('TrimMemory'), 'win-system-watcher.ps1 must not call TrimMemory');
   assert.ok(!mainSrc.includes('process.trimWorkingSet()'), 'main.cjs must not force process.trimWorkingSet()');
+  assert.ok(mainSrc.includes("'force-gpu-mem-available-mb'"), 'main.cjs must bound Chromium iGPU texture cache via force-gpu-mem-available-mb');
 
   // 4. Mic endpoint must be cached in WinAudioHelper and brightness must be event-driven
   assert.ok(watcherSrc.includes('captureEndpoint'), 'WinAudioHelper must cache captureEndpoint');
@@ -140,11 +160,49 @@ test('main.cjs, styles.css, and watcher scripts enforce CPU/GPU optimization inv
   const eyeGlowMatch = cssSrc.match(/@keyframes\s+roboEyeGlow\s*\{[\s\S]*?\n\}/);
   assert.ok(eyeGlowMatch && !eyeGlowMatch[0].includes('filter:'), 'roboEyeGlow must use compositor opacity instead of filter');
 
-  // 8. Frameless overlay titlebar guard invariants (prevents intermittent white Win32 caption bar)
+  // 8. Frameless DWM overlay invariants (prevents intermittent white Win32 caption bar / 1px DWM border flash)
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(!indexHtml.includes('Bedo Dynamic Island'), 'index.html must keep empty <title></title> so Win32 never paints caption text');
-  assert.ok(mainSrc.includes('requestOverlayFramelessEnforcement'), 'main.cjs must enforce frameless Win32 style on mainWindow');
-  assert.ok(watcherSrc.includes('EnforceFramelessOverlay'), 'WinWindowHelper must strip WS_CAPTION/WS_THICKFRAME/WS_SYSMENU');
+  const createWindowBlock = mainSrc.match(/function createWindow\(\)\s*\{[\s\S]*?new BrowserWindow\(\{([\s\S]*?)\}\);/);
+  assert.ok(createWindowBlock, 'Expected createWindow BrowserWindow options in main.cjs');
+  assert.ok(!createWindowBlock[1].includes('thickFrame: false'), 'mainWindow must NOT set thickFrame: false (disables Chromium DWM lParam=-1 NC handler and causes white bar flash)');
+  assert.ok(!createWindowBlock[1].includes("type: 'toolbar'"), 'mainWindow must NOT set type: toolbar (causes classic Win32 toolwindow non-client paint)');
+  assert.ok(mainSrc.includes('requestOverlayFramelessEnforcement'), 'main.cjs must enforce DWM borderless attributes on mainWindow');
+  assert.ok(
+    watcherSrc.includes('DWMWA_BORDER_COLOR') &&
+      watcherSrc.includes('DWMWA_CAPTION_COLOR') &&
+      watcherSrc.includes('DWMWA_COLOR_NONE'),
+    'WinWindowHelper must suppress Windows 11 DWM border & caption via DWMWA_COLOR_NONE'
+  );
+  const electronPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'electron', 'package.json'), 'utf8'));
+  const [eMajor, eMinor, ePatch] = String(electronPkg.version || '0.0.0').split('.').map(Number);
+  assert.ok(
+    eMajor > 36 || (eMajor === 36 && (eMinor > 9 || (eMinor === 9 && ePatch >= 5))),
+    `Electron must be >= 36.9.5 to include PR #47386 (fixes Electron 35 WM_ACTIVATEAPP white titlebar bug), got ${electronPkg.version}`
+  );
+  const distVersionPath = path.join(ROOT, 'node_modules', 'electron', 'dist', 'version');
+  assert.ok(fs.existsSync(distVersionPath), 'node_modules/electron/dist/version binary must be installed');
+  const distVer = fs.readFileSync(distVersionPath, 'utf8').trim().replace(/^v/, '');
+  assert.equal(distVer, electronPkg.version, 'Installed electron.exe binary version must match package.json');
+  if (process.platform === 'win32') {
+    const bedoDevExePath = path.join(ROOT, 'node_modules', 'electron', 'dist', 'Bedo.exe');
+    const pathTxt = fs.readFileSync(path.join(ROOT, 'node_modules', 'electron', 'path.txt'), 'utf8').trim();
+    assert.equal(pathTxt, 'Bedo.exe', 'node_modules/electron/path.txt must point to branded Bedo.exe');
+    assert.ok(fs.existsSync(bedoDevExePath), 'Branded dev Bedo.exe must exist');
+    const viJson = execFileSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $vi = (Get-Item -LiteralPath $env:BEDO_CHECK_EXE).VersionInfo; @{ desc = [string]$vi.FileDescription; company = [string]$vi.CompanyName } | ConvertTo-Json -Compress',
+      ],
+      { windowsHide: true, encoding: 'utf8', env: { ...process.env, BEDO_CHECK_EXE: bedoDevExePath } }
+    ).trim();
+    const vi = JSON.parse(viJson);
+    assert.equal(vi.desc, 'Bedo', 'Dev Bedo.exe PE FileDescription must be branded as "Bedo" for Windows Task Manager');
+    assert.equal(vi.company, 'Bedirhan Örseloğlu', 'Dev Bedo.exe PE CompanyName must be "Bedirhan Örseloğlu"');
+  }
 });
 
 test('PowerShell C# helpers in win-system-watcher.ps1 and ghelper-bridge-host.ps1 compile and execute cleanly', { skip: process.platform !== 'win32' }, () => {
@@ -179,11 +237,10 @@ $briEvent = [WinBrightnessHelper]::ConsumeBrightnessEvent()
 Add-Type -AssemblyName System.Windows.Forms
 $dummyForm = New-Object System.Windows.Forms.Form
 $dummyForm.Text = 'Bedo Dynamic Island'
-$dummyForm.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::SizableToolWindow
 $dummyHwnd = $dummyForm.Handle.ToInt64()
 $enforced = [WinWindowHelper]::EnforceFramelessOverlay($dummyHwnd, $true)
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Text; public class HwndCheck { [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int m); }'
-$afterStyle = [HwndCheck]::GetWindowLong([IntPtr]::new($dummyHwnd), -16)
+$enforcedCached = [WinWindowHelper]::EnforceFramelessOverlay($dummyHwnd, $false)
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Text; public class HwndCheck { [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int m); }'
 $titleSb = New-Object System.Text.StringBuilder 64
 [void][HwndCheck]::GetWindowText([IntPtr]::new($dummyHwnd), $titleSb, 64)
 $dummyForm.Dispose()
@@ -193,8 +250,7 @@ $dummyForm.Dispose()
   volConsistent = ($v1 -eq $v2)
   micConsistent = ($r1 -eq $r2 -and $mic1 -eq $mic2)
   briEventDefault = $briEvent
-  enforced = $enforced
-  captionBitsRemaining = ($afterStyle -band 0x00CF0000)
+  enforced = ($enforced -and $enforcedCached)
   clearedTitle = $titleSb.ToString()
 } | ConvertTo-Json -Compress
 `;
@@ -221,7 +277,6 @@ $dummyForm.Dispose()
   assert.equal(parsed.micConsistent, true);
   assert.equal(parsed.briEventDefault, -1);
   assert.equal(parsed.enforced, true);
-  assert.equal(parsed.captionBitsRemaining, 0, 'All WS_CAPTION/WS_SYSMENU/WS_THICKFRAME bits must be stripped');
   assert.equal(parsed.clearedTitle, '');
 
   // Also verify GHelperOsdBridge and GHelperWindowHook C# blocks compile cleanly

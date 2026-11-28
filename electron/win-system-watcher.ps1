@@ -308,10 +308,8 @@ public static class WinWindowHelper {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetWindowText(IntPtr hWnd, string lpString);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
-    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref uint pvAttribute, int cbAttribute);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
     [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
@@ -324,56 +322,36 @@ public static class WinWindowHelper {
     const uint SYNCHRONIZE = 0x00100000;
     const uint WAIT_OBJECT_0 = 0x00000000;
     const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
-    const int GWL_STYLE = -16;
-    const int WS_POPUP = unchecked((int)0x80000000);
-    const int UNWANTED_OVERLAY_STYLE_BITS =
-        0x00C00000 | // WS_CAPTION (WS_BORDER | WS_DLGFRAME)
-        0x00080000 | // WS_SYSMENU
-        0x00040000 | // WS_THICKFRAME
-        0x00020000 | // WS_MINIMIZEBOX
-        0x00010000;  // WS_MAXIMIZEBOX
-    const uint SWP_NOSIZE = 0x0001;
-    const uint SWP_NOMOVE = 0x0002;
-    const uint SWP_NOZORDER = 0x0004;
-    const uint SWP_NOACTIVATE = 0x0010;
-    const uint SWP_FRAMECHANGED = 0x0020;
+    const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    const int DWMWA_BORDER_COLOR = 34;
+    const int DWMWA_CAPTION_COLOR = 35;
+    const uint DWMWCP_DONOTROUND = 1;
+    const uint DWMWA_COLOR_NONE = 0xFFFFFFFE;
 
     static IntPtr watchedParentHandle = IntPtr.Zero;
     static int watchedParentPid = 0;
-    static bool overlayTitleCleared = false;
-    static long lastOverlayHwnd = 0;
+    static long configuredOverlayHwnd = 0;
 
-    public static bool EnforceFramelessOverlay(long hwndValue, bool forceFrameRefresh) {
+    public static bool EnforceFramelessOverlay(long hwndValue, bool forceRefresh) {
         if (hwndValue == 0) return false;
         IntPtr hwnd = new IntPtr(hwndValue);
         if (!IsWindow(hwnd)) return false;
+        if (!forceRefresh && configuredOverlayHwnd == hwndValue) {
+            return true;
+        }
         try {
-            if (lastOverlayHwnd != hwndValue) {
-                lastOverlayHwnd = hwndValue;
-                overlayTitleCleared = false;
-            }
-            if (!overlayTitleCleared || forceFrameRefresh) {
-                SetWindowText(hwnd, "");
-                overlayTitleCleared = true;
-            }
-            int style = GetWindowLong(hwnd, GWL_STYLE);
-            bool hasUnwantedBits = (style & UNWANTED_OVERLAY_STYLE_BITS) != 0;
-            bool missingPopup = (style & WS_POPUP) == 0;
-            if (hasUnwantedBits || missingPopup || forceFrameRefresh) {
-                int cleanStyle = (style & ~UNWANTED_OVERLAY_STYLE_BITS) | WS_POPUP;
-                if (cleanStyle != style) {
-                    SetWindowLong(hwnd, GWL_STYLE, cleanStyle);
-                }
-                SetWindowPos(
-                    hwnd,
-                    IntPtr.Zero,
-                    0, 0, 0, 0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
-                );
-                return true;
-            }
-        } catch {}
-        return false;
+            SetWindowText(hwnd, "");
+            // Suppress Windows 11 DWM 1px accent/white border, caption color, and outer frame corner rounding
+            uint cornerPref = DWMWCP_DONOTROUND;
+            DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(uint));
+            uint colorNone = DWMWA_COLOR_NONE;
+            DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref colorNone, sizeof(uint));
+            DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref colorNone, sizeof(uint));
+            configuredOverlayHwnd = hwndValue;
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     static uint cachedPid = 0;
