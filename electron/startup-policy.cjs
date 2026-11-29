@@ -312,6 +312,18 @@ function removeStartupShortcut(shortcutPath, { execReg = defaultExecReg } = {}) 
   } catch {}
 }
 
+// Electron reports `app.isPackaged === true` whenever the exe is not named `electron.exe`.
+// The dev runtime is renamed to `Bedo.exe` (scripts/brand-dev-electron.cjs), which fools that check
+// and produced an argument-less startup shortcut that opened Electron's default welcome window.
+function isTrulyPackaged(app, appPath = '', execPath = process.execPath) {
+  if (!app?.isPackaged) return false;
+  const normApp = String(appPath || '').toLowerCase();
+  const normExec = String(execPath || '').toLowerCase();
+  if (/node_modules[\\/]electron[\\/]dist[\\/]/.test(normExec)) return false;
+  if (normApp && !/app\.asar/.test(normApp)) return false;
+  return true;
+}
+
 function syncWindowsStartup({
   app,
   shell,
@@ -326,8 +338,8 @@ function syncWindowsStartup({
   fileExists = fs.existsSync,
 } = {}) {
   try {
-    const isPackaged = Boolean(app?.isPackaged);
     const appPath = typeof app?.getAppPath === 'function' ? app.getAppPath() : process.cwd();
+    const isPackaged = isTrulyPackaged(app, appPath);
     const shouldEnable = Boolean(enabled);
 
     if (platform === 'win32') {
@@ -384,4 +396,5 @@ module.exports = {
   computeStaleRunValueNames,
   cleanupStaleWindowsRunEntries,
   syncWindowsStartup,
+  isTrulyPackaged,
 };
