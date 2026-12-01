@@ -508,18 +508,20 @@ export default function BedoStage({
                   className={`bedo-v2-orb ${auraMode} ${isTop ? 'is-top' : ''}`}
                   onClick={onTogglePause}
                   animate={
-                    wakeSeq > 0 && !paused && auraMode === 'listening'
-                      ? { scale: [0.9, 1.08, 0.98, 1] }
-                      : auraMode === 'speaking'
-                        ? { scale: [1, 1.035, 1] }
-                        : auraMode === 'thinking'
-                          ? { scale: [1, 1.022, 1] }
-                          : { scale: 1 }
+                    !documentVisible
+                      ? { scale: 1 }
+                      : wakeSeq > 0 && !paused && auraMode === 'listening'
+                        ? { scale: [0.9, 1.08, 0.98, 1] }
+                        : auraMode === 'speaking'
+                          ? { scale: [1, 1.035, 1] }
+                          : auraMode === 'thinking'
+                            ? { scale: [1, 1.022, 1] }
+                            : { scale: 1 }
                   }
                   transition={
-                    auraMode === 'speaking' || auraMode === 'thinking'
+                    documentVisible && (auraMode === 'speaking' || auraMode === 'thinking')
                       ? { repeat: Infinity, duration: auraMode === 'speaking' ? 1.15 : 1.65, ease: 'easeInOut' }
-                      : wakeSeq > 0 && !paused
+                      : documentVisible && wakeSeq > 0 && !paused
                         ? { duration: 0.56, ease: [0.22, 1, 0.36, 1] }
                         : LAYOUT_SPRING
                   }

@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Bedo Modular Frame-Budget & 240Hz Idle Zero-FPS Optimization Rules
+   ========================================================================== */
+
+/* 1. Completely detach CSS animations (including ::before / ::after pseudo-elements,
+      which universal `*` alone misses!) on hidden morph layers so Chromium's
+      cc::AnimationHost registers zero off-screen compositor animations. */
+.morph-layer:not(.is-visible),
+.morph-layer:not(.is-visible)::before,
+.morph-layer:not(.is-visible)::after,
+.morph-layer:not(.is-visible) *,
+.morph-layer:not(.is-visible) *::before,
+.morph-layer:not(.is-visible) *::after {
+  animation: none !important;
+  animation-play-state: paused !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 2. True 0-FPS Resting Idle Pill:
+      When resting in `idle` with no active one-shot reaction (`reaction-*`, `poke-*`, `dizzy`),
+      suppress ALL infinite micro-animations (including `.robo-prop-thinking i`, `dnd-sleep`,
+      `thinking` eyes, `is-charging`, `is-low-battery`, badges, and pseudo-elements).
+      Natural 4.5s blinking and smooth color/morph `transition` properties remain 100% intact. */
+body.is-resting-idle .layer-idle .robo-eyes-wrap:not([class*="reaction-"]):not(.poke-boop):not(.poke-dance):not(.dizzy),
+body.is-resting-idle .layer-idle .robo-eyes-wrap:not([class*="reaction-"]):not(.poke-boop):not(.poke-dance):not(.dizzy) *,
+body.is-resting-idle .layer-idle .robo-eyes-wrap:not([class*="reaction-"]):not(.poke-boop):not(.poke-dance):not(.dizzy) *::before,
+body.is-resting-idle .layer-idle .robo-eyes-wrap:not([class*="reaction-"]):not(.poke-boop):not(.poke-dance):not(.dizzy) *::after {
+  animation: none !important;
+}
+
+/* Keep crisp static thinking indicator dots in resting idle without 240Hz repaints */
+body.is-resting-idle .layer-idle .robo-prop-thinking i {
+  opacity: 0.88;
+  transform: none;
+}
+
+/* Keep crisp static charging battery fill in resting idle once mounted */
+body.is-resting-idle .layer-idle .robo-charge-battery-fill {
+  transform: scaleX(1);
+}
+
+/* Optical balance when compact-right soundwave is commented out */
+.layer-music-bar:not(:has(.compact-right)) .compact-center {
+  padding: 0 10px 0 8px;
+}
+
+/* 3. Frame-Paced Equalizer Bars (30 FPS VSync-aligned via `--eq-bar-1..4` instead of
+      240 FPS continuous CSS keyframes). */
+.layer-music-bar .soundwave.playing span,
+.music-header-eq.is-playing i {
+  animation: none !important;
+  transition: background 0.3s ease !important;
+}
+
+.layer-music-bar .soundwave.playing span:nth-child(1),
+.music-header-eq.is-playing i:nth-child(1) {
+  transform: scaleY(var(--eq-bar-1, 0.54));
+}
+
+.layer-music-bar .soundwave.playing span:nth-child(2),
+.music-header-eq.is-playing i:nth-child(2) {
+  transform: scaleY(var(--eq-bar-2, 0.72));
+}
+
+.layer-music-bar .soundwave.playing span:nth-child(3),
+.music-header-eq.is-playing i:nth-child(3) {
+  transform: scaleY(var(--eq-bar-3, 0.46));
+}
+
+.layer-music-bar .soundwave.playing span:nth-child(4),
+.music-header-eq.is-playing i:nth-child(4) {
+  transform: scaleY(var(--eq-bar-4, 0.66));
+}
+
+/* 4. Eliminate imperceptible micro-opacity infinite wobbles that forced full-window
+      240Hz alpha-blended repaints whenever plugged into AC power or showing a toast. */
+body .robo-eyes-wrap.is-charging:not([class*="reaction-"]):not(.poke-boop):not(.poke-dance):not(.dizzy) .robo-eye {
+  animation: none;
+  opacity: 1;
+}
+
+.notif-toast-ambient,
+.notif-panel-ambient-glow {
+  animation: none !important;
+  opacity: 0.9;
+}

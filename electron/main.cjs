@@ -23,6 +23,11 @@ const https = require('https');
 const dns = require('dns');
 const os = require('os');
 const fs = require('fs');
+const {
+  resolveBackgroundPollIntervals,
+  computeCursorPollDelay,
+  computeFastPngSignature,
+} = require('./power-poll-policy.cjs');
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 try { app.commandLine.appendSwitch('disable-ipv6'); } catch {}
 if (process.platform === 'win32') {
@@ -2388,11 +2393,13 @@ function startCursorHoverWatcher() {
   let lastShapeWidth = -1;
   let lastShapeHeight = -1;
   let lastDelay = 50;
+  let stationaryTicks = 0;
 
   const invalidateBounds = () => {
     cachedBounds = null;
     lastPtX = -99999;
     lastPtY = -99999;
+    stationaryTicks = 0;
   };
   screen.on('display-metrics-changed', invalidateBounds);
   screen.on('display-added', invalidateBounds);
@@ -2426,9 +2433,18 @@ function startCursorHoverWatcher() {
         currentShape.bodyWidth === lastShapeWidth &&
         currentShape.height === lastShapeHeight
       ) {
-        nextDelay = lastDelay;
+        stationaryTicks = Math.min(120, stationaryTicks + 1);
+        nextDelay =
+          stationaryTicks >= 24
+            ? computeCursorPollDelay({
+                isHoveringNotch,
+                isExpanded: currentModeKey === 'expanded',
+                stationaryTicks,
+              })
+            : lastDelay;
         return;
       }
+      stationaryTicks = 0;
       lastPtX = pt.x;
       lastPtY = pt.y;
       lastCheckedMode = currentModeKey;
@@ -2461,14 +2477,13 @@ function startCursorHoverWatcher() {
         relX >= leftEdge - 200 &&
         relX <= rightEdge + dropletExtra + 200;
       const inTopBand = relY >= -20 && relY <= 220;
-      nextDelay =
-        nearNotch || isHoveringNotch
-          ? 16
-          : currentModeKey === 'expanded'
-          ? 28
-          : inTopBand
-          ? 28
-          : 75;
+      nextDelay = computeCursorPollDelay({
+        nearNotch,
+        isHoveringNotch,
+        isExpanded: currentModeKey === 'expanded',
+        inTopBand,
+        stationaryTicks: 0,
+      });
       lastDelay = nextDelay;
 
       if (userSettings.islandOpenMode === 'On click' && currentModeKey !== 'expanded') return;
@@ -2745,16 +2760,12 @@ function scheduleNextMediaPoll(customDelay) {
 
   let delay = customDelay;
   if (!delay) {
-    const onBattery = powerMonitor.isOnBatteryPower();
-    if (lastMediaState && lastMediaState.hasSession && lastMediaState.isPlaying) {
-      // win-system-watcher.ps1 emits 'media-changed' in-process on play/pause/track changes;
-      // this timer only drift-corrects playback position without spawning PowerShell constantly.
-      delay = onBattery ? 12000 : 8000;
-    } else if (lastMediaState && lastMediaState.hasSession) {
-      delay = onBattery ? 30000 : 20000;
-    } else {
-      delay = onBattery ? 60000 : 45000;
-    }
+    // win-system-watcher.ps1 emits 'media-changed' in-process on play/pause/track changes;
+    // keep calm power-friendly drift intervals even when plugged into AC so CPU cores enter C-states.
+    delay = resolveBackgroundPollIntervals({
+      hasMediaSession: Boolean(lastMediaState && lastMediaState.hasSession),
+      isMediaPlaying: Boolean(lastMediaState && lastMediaState.hasSession && lastMediaState.isPlaying),
+    }).mediaDelayMs;
   }
 
   mediaPollTimeout = setTimeout(async () => {
@@ -2776,14 +2787,18 @@ function stopBackgroundPolling() {
 
 function startBackgroundPolling() {
   if ((gameModeActive && userSettings.gameOptPauseBackgroundPolling !== false) || isSystemLockedOrSuspended) return;
-  const onBattery = powerMonitor.isOnBatteryPower();
+  const pollCadence = resolveBackgroundPollIntervals({
+    hasMediaSession: Boolean(lastMediaState && lastMediaState.hasSession),
+    isMediaPlaying: Boolean(lastMediaState && lastMediaState.hasSession && lastMediaState.isPlaying),
+  });
   if (!agentHistoryPollTimer) {
     loadLocalAiHistory();
-    agentHistoryPollTimer = setInterval(() => loadLocalAiHistory(), onBattery ? 35000 : 20000);
+    agentHistoryPollTimer = setInterval(() => loadLocalAiHistory(), pollCadence.agentHistoryDelayMs);
   }
   scheduleNextMediaPoll(100);
   if (!clipboardPollTimer) {
     try { lastClipboardText = clipboard.readText() || ''; } catch {}
+    let lastClipboardPngSig = '';
     clipboardPollTimer = setInterval(() => {
       try {
         const formats = clipboard.availableFormats();
@@ -2807,6 +2822,15 @@ function startBackgroundPolling() {
           }
         }
         if (formats.some((f) => f.startsWith('image/'))) {
+          // Fast PNG buffer signature check avoids decoding & resizing multi-megabyte 4K bitmaps every poll
+          if (formats.includes('image/png')) {
+            const rawPng = clipboard.readBuffer('image/png');
+            const fastSig = computeFastPngSignature(rawPng);
+            if (fastSig && fastSig === lastClipboardPngSig) {
+              return;
+            }
+            if (fastSig) lastClipboardPngSig = fastSig;
+          }
           const img = clipboard.readImage();
           if (img && !img.isEmpty()) {
             const size = img.getSize();
@@ -2841,7 +2865,7 @@ function startBackgroundPolling() {
           }
         }
       } catch {}
-    }, onBattery ? 6000 : 4000);
+    }, pollCadence.clipboardDelayMs);
   }
 }
 

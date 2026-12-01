@@ -102,6 +102,7 @@ import AgendaCalendar from './AgendaCalendar';
 import RoboMarkdown from './RoboMarkdown';
 import { playRoboSound, playNotifSound } from './sounds';
 import { LanguageProvider, createTranslator, getLocale, normalizeLanguage } from './i18n';
+import { useIslandFrameBudget } from './components/performance/useIslandFrameBudget';
 
 // Extract vibrant dominant RGB color from live album/video thumbnail
 // When nothing is playing (no thumbnail), defaults to the crimson/burgundy placeholder glow
@@ -2494,6 +2495,16 @@ export default function App() {
   const musicAccent = useDominantColor(currentMedia.thumbnail);
   currentMediaRef.current = currentMedia;
 
+  useIslandFrameBudget({
+    shellRef: morphShellRef,
+    islandMode,
+    activeTab,
+    documentVisible,
+    isShellMorphing,
+    hasActiveReaction: Boolean(roboReaction),
+    isMediaPlaying: Boolean(currentMedia.hasSession && currentMedia.isPlaying),
+  });
+
   useEffect(() => {
     if (!bedoStatus?.running) return;
     window.twocode?.bedoSyncIslandState?.({
@@ -4272,11 +4283,11 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (activeTab !== 'code' || activeThinkingCount === 0) return undefined;
+    if (islandMode !== 'expanded' || activeTab !== 'code' || activeThinkingCount === 0) return undefined;
     setAgentNowTick(Date.now());
     const id = setInterval(() => setAgentNowTick(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [activeTab, activeThinkingCount]);
+  }, [islandMode, activeTab, activeThinkingCount]);
 
   const filteredAgentJobs = useMemo(() => {
     if (agentFilter === 'all') return activeRecentJobs;
@@ -4975,6 +4986,7 @@ export default function App() {
               {primaryLine}
             </span>
           </div>
+          {/* Equalizer soundwave commented out to keep music-bar at 0 FPS / 0% CPU-GPU while playing:
           <div className="compact-right">
             <div className={`soundwave ${currentMedia.isPlaying ? 'playing' : 'paused'}`}>
               <span />
@@ -4983,6 +4995,7 @@ export default function App() {
               <span />
             </div>
           </div>
+          */}
         </div>
 
         {/* ============================================================
@@ -5271,7 +5284,7 @@ export default function App() {
                   <RoboEyes
                     mood={topEyeMood}
                     reaction={roboReaction}
-                    active={documentVisible && (islandMode === 'expanded' || Boolean(roboReaction))}
+                    active={documentVisible && islandMode === 'expanded'}
                     blinkingEnabled={islandSettings.blinkingEnabled !== false}
                     outfit={islandSettings.outfit || 'None'}
                     seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
@@ -5804,7 +5817,7 @@ export default function App() {
                   <RoboEyes
                     mood="happy"
                     reaction="happy"
-                    active={documentVisible}
+                    active={documentVisible && islandMode === 'expanded'}
                     trackCursor={true}
                     blinkingEnabled={true}
                     outfit={islandSettings.outfit || 'None'}
@@ -6818,7 +6831,7 @@ export default function App() {
                         outfit={islandSettings.outfit || 'None'}
                         seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
                         blinkingEnabled={islandSettings.blinkingEnabled !== false}
-                        documentVisible={documentVisible}
+                        documentVisible={documentVisible && islandMode === 'expanded'}
                         userTranscript={bedoUserTranscript}
                         reply={roboReply}
                         loading={roboLoading}
