@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld('twocode', {
     ipcRenderer.on('notch-hover-change', listener);
     return () => ipcRenderer.removeListener('notch-hover-change', listener);
   },
+  onIslandYieldChange: (cb) => {
+    const listener = (_event, yielding) => cb(Boolean(yielding));
+    ipcRenderer.on('island-yield-change', listener);
+    return () => ipcRenderer.removeListener('island-yield-change', listener);
+  },
   onGameModeChange: (cb) => {
     const listener = (_event, active) => cb(Boolean(active));
     ipcRenderer.on('game-mode-change', listener);

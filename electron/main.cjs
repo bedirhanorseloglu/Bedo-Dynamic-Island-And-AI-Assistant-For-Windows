@@ -28,6 +28,7 @@ const {
   computeCursorPollDelay,
   computeFastPngSignature,
 } = require('./power-poll-policy.cjs');
+const { evaluateIslandPointerState } = require('./island-pointer-policy.cjs');
 const {
   DEFAULT_GPU_PREFERENCE,
   normalizeGpuPreference,
@@ -778,6 +779,7 @@ const pendingApprovals = new Map();
 
 let currentModeKey = 'idle';
 let isHoveringNotch = false;
+let isYieldingNotch = false;
 let isIgnoringMouse = true;
 let leaveTimer = null;
 let trimGcTimer = null;
@@ -2411,6 +2413,16 @@ function updateWindowMouseIgnore(shouldIgnore) {
   } catch {}
 }
 
+function updateIslandYieldState(shouldYield) {
+  const next = Boolean(shouldYield);
+  if (isYieldingNotch === next) return;
+  isYieldingNotch = next;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send('island-yield-change', next);
+  } catch {}
+}
+
 function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight, hasDroplet) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const modeKey =
@@ -2456,6 +2468,7 @@ function startCursorHoverWatcher() {
   let lastPtX = -99999;
   let lastPtY = -99999;
   let lastCheckedMode = '';
+  let lastOpenMode = '';
   let lastShapeWidth = -1;
   let lastShapeHeight = -1;
   let lastDelay = 50;
@@ -2479,6 +2492,7 @@ function startCursorHoverWatcher() {
     let nextDelay = 50;
     try {
       if (isSystemLockedOrSuspended || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) {
+        updateIslandYieldState(false);
         nextDelay = 300;
         return;
       }
@@ -2487,15 +2501,18 @@ function startCursorHoverWatcher() {
         if (leaveTimer) clearTimeout(leaveTimer);
         leaveTimer = null;
         updateWindowMouseIgnore(true);
+        updateIslandYieldState(false);
         nextDelay = 300;
         return;
       }
 
       const pt = screen.getCursorScreenPoint();
+      const openMode = userSettings.islandOpenMode || 'On hover';
       if (
         pt.x === lastPtX &&
         pt.y === lastPtY &&
         currentModeKey === lastCheckedMode &&
+        openMode === lastOpenMode &&
         currentShape.bodyWidth === lastShapeWidth &&
         currentShape.height === lastShapeHeight
       ) {
@@ -2514,6 +2531,7 @@ function startCursorHoverWatcher() {
       lastPtX = pt.x;
       lastPtY = pt.y;
       lastCheckedMode = currentModeKey;
+      lastOpenMode = openMode;
       lastShapeWidth = currentShape.bodyWidth;
       lastShapeHeight = currentShape.height;
 
@@ -2521,47 +2539,38 @@ function startCursorHoverWatcher() {
       const relX = pt.x - cachedBounds.x;
       const relY = pt.y - cachedBounds.y;
 
-      const activeTotalWidth = currentShape.bodyWidth + currentShape.earRadius * 2;
-      const leftEdge = (CANVAS_WIDTH - activeTotalWidth) / 2;
-      const rightEdge = leftEdge + activeTotalWidth;
+      const pointerState = evaluateIslandPointerState({
+        relX,
+        relY,
+        canvasWidth: CANVAS_WIDTH,
+        shape: currentShape,
+        modeKey: currentModeKey,
+        openMode,
+        isHoveringNotch,
+      });
 
-      const padX = currentModeKey === 'expanded' ? 14 : 18;
-      const padY = currentModeKey === 'expanded' ? 14 : 14;
+      updateWindowMouseIgnore(pointerState.shouldIgnoreMouse);
+      updateIslandYieldState(pointerState.shouldYield);
 
-      const dropletExtra = currentShape.droplet > 0.05 ? 56 : 0;
-      const insideActiveNotch =
-        relY >= -4 &&
-        relY <= currentShape.height + padY &&
-        relX >= leftEdge - padX &&
-        relX <= rightEdge + dropletExtra + padX;
-
-      updateWindowMouseIgnore(!insideActiveNotch);
-
-      const nearNotch =
-        relY >= -20 &&
-        relY <= currentShape.height + 200 &&
-        relX >= leftEdge - 200 &&
-        relX <= rightEdge + dropletExtra + 200;
-      const inTopBand = relY >= -20 && relY <= 220;
       nextDelay = computeCursorPollDelay({
-        nearNotch,
+        nearNotch: pointerState.nearNotch,
         isHoveringNotch,
         isExpanded: currentModeKey === 'expanded',
-        inTopBand,
+        inTopBand: pointerState.inTopBand,
         stationaryTicks: 0,
       });
       lastDelay = nextDelay;
 
-      if (userSettings.islandOpenMode === 'On click' && currentModeKey !== 'expanded') return;
+      if (openMode === 'On click' && currentModeKey !== 'expanded') return;
 
-      if (insideActiveNotch && !isHoveringNotch) {
+      if (pointerState.shouldExpand && !isHoveringNotch) {
         isHoveringNotch = true;
         if (leaveTimer) {
           clearTimeout(leaveTimer);
           leaveTimer = null;
         }
         mainWindow.webContents.send('notch-hover-change', true);
-      } else if (!insideActiveNotch && isHoveringNotch) {
+      } else if (!pointerState.shouldExpand && isHoveringNotch) {
         isHoveringNotch = false;
         if (leaveTimer) clearTimeout(leaveTimer);
         leaveTimer = setTimeout(() => {

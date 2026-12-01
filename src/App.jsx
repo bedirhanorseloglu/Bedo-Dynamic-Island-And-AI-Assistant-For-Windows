@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import RealAppIcon from './RealAppIcon';
+import './components/island-yield/island-yield.css';
 import { shouldPersistNotification, shouldSuppressPowerNotificationToast } from './notification-history-policy.mjs';
 import MusicTabView, { formatMMSS, useIsolatedMediaPosition } from './components/MusicTabView.jsx';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
@@ -1012,6 +1013,7 @@ const MiniProgressBar = React.memo(function MiniProgressBar({ liveMedia, active 
 export default function App() {
   // Island mode: 'idle' | 'mini-progress' | 'battery' | 'music-bar' | 'expanded'
   const [islandMode, setIslandMode] = useState('idle');
+  const [isPointerYielding, setIsPointerYielding] = useState(false);
   const islandModeRef = useRef(islandMode);
   islandModeRef.current = islandMode;
   const [isShellMorphing, setIsShellMorphing] = useState(false);
@@ -3491,6 +3493,10 @@ export default function App() {
       }
     });
 
+    const unsubYield = window.twocode.onIslandYieldChange?.((yielding) => {
+      setIsPointerYielding(Boolean(yielding));
+    });
+
     const handleWindowDragOver = (e) => {
       if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
         e.preventDefault();
@@ -3673,6 +3679,7 @@ export default function App() {
       if (unsubBuddy) unsubBuddy();
       if (unsubAiHist) unsubAiHist();
       if (unsubHover) unsubHover();
+      if (unsubYield) unsubYield();
       if (unsubGameMode) unsubGameMode();
       if (unsubMedia) unsubMedia();
       if (unsubClip) unsubClip();
@@ -4395,7 +4402,7 @@ export default function App() {
     >
       <div
         ref={morphShellRef}
-        className={`notch-morph-shell state-${islandMode} mode-${activeTab} ${tourActive ? 'is-tour-active' : ''} ${isShellMorphing ? 'is-morphing' : ''} ${hasRestingSlots ? 'has-resting-slots' : ''} ${islandSettings.islandStyle === 'Floating' ? 'style-floating' : 'style-attached'} ${islandSettings.islandSize === 'Compact' ? 'size-compact' : islandSettings.islandSize === 'Large' ? 'size-large' : 'size-normal'} ${Number(islandSettings.islandSeeThrough ?? 4) >= 10 ? 'is-see-through' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : ''} ${activeTab === 'home' && isCustomizingClock ? 'customizing-clock' : ''
+        className={`notch-morph-shell state-${islandMode} mode-${activeTab} ${isPointerYielding ? 'is-pointer-yielding' : ''} ${tourActive ? 'is-tour-active' : ''} ${isShellMorphing ? 'is-morphing' : ''} ${hasRestingSlots ? 'has-resting-slots' : ''} ${islandSettings.islandStyle === 'Floating' ? 'style-floating' : 'style-attached'} ${islandSettings.islandSize === 'Compact' ? 'size-compact' : islandSettings.islandSize === 'Large' ? 'size-large' : 'size-normal'} ${Number(islandSettings.islandSeeThrough ?? 4) >= 10 ? 'is-see-through' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : ''} ${activeTab === 'home' && isCustomizingClock ? 'customizing-clock' : ''
           } ${activeTab === 'robo' && !bedoStatus.paused && (roboLoading || bedoStatus.jarvisState === 'THINKING') ? 'is-bedo-thinking' : ''
           } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'hud' && hudOverlay.ghelper?.category === 'aura'
             ? `has-aura-hud effect-${hudOverlay.ghelper.effectType || 'static'}`

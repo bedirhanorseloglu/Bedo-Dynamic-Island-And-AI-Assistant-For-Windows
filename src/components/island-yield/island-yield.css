@@ -1,0 +1,12 @@
+/* Yield & Ceiling: gracefully ghost and tuck the collapsed island out of the way
+   when the user hovers over underlying browser tabs (click-through stays active). */
+.notch-morph-shell.is-pointer-yielding.state-idle,
+.notch-morph-shell.is-pointer-yielding.state-idle-live,
+.notch-morph-shell.is-pointer-yielding.state-mini-progress,
+.notch-morph-shell.is-pointer-yielding.state-music-bar,
+.notch-morph-shell.is-pointer-yielding.state-focus-bar,
+.notch-morph-shell.is-pointer-yielding.state-focus-bar-media {
+  opacity: 0.22;
+  transform: translateY(-4px) scale(calc(var(--island-scale, 1) * 0.96)) translateZ(0);
+  pointer-events: none;
+}
