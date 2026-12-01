@@ -52,6 +52,7 @@ export default function PerfMonitorTab() {
     igpuPct: 0,
     tempC: null,
     dgpuActive: false,
+    dgpuSleeping: false,
     dgpuPct: 0,
     dgpuTemp: null,
     dgpuVram: '',
@@ -137,7 +138,7 @@ export default function PerfMonitorTab() {
         </div>
 
         <div
-          className={`perf-card perf-dgpu is-clickable ${stats.dgpuActive ? 'is-active' : 'is-eco'}`}
+          className={`perf-card perf-dgpu is-clickable ${stats.dgpuActive ? 'is-active' : stats.dgpuSleeping ? 'is-sleeping' : 'is-eco'}`}
           onClick={() => openSection('dgpu')}
           title={t('perf.openDgpu')}
         >
@@ -146,15 +147,17 @@ export default function PerfMonitorTab() {
             <span className="perf-sub mono">
               {stats.dgpuActive
                 ? `${stats.dgpuTemp != null ? `${stats.dgpuTemp}°C` : ''}${stats.dgpuVram ? ` • ${stats.dgpuVram}` : ''}`
+                : stats.dgpuSleeping
+                ? t('perf.sleepSub')
                 : t('perf.eco')}
             </span>
           </div>
           <div className="perf-value mono">
-            {stats.dgpuActive ? `${stats.dgpuPct}%` : t('perf.off')}
+            {stats.dgpuActive ? `${stats.dgpuPct}%` : stats.dgpuSleeping ? t('perf.sleeping') : t('perf.off')}
           </div>
           <Sparkline
             data={history.dgpu}
-            color={stats.dgpuActive ? '#fb923c' : '#52525b'}
+            color={stats.dgpuActive ? '#fb923c' : stats.dgpuSleeping ? '#818cf8' : '#52525b'}
             id="perfGradDgpu"
           />
         </div>

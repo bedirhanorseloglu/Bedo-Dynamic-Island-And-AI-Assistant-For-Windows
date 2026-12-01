@@ -92,6 +92,8 @@ export default {
   'perf.openDgpu': 'Open Task Manager → dGPU',
   'perf.eco': 'Eco',
   'perf.off': 'Off',
+  'perf.sleeping': 'Sleeping',
+  'perf.sleepSub': '0W • Sleep',
 
   // App.jsx — Dock & Modes
   'dock.home': 'HOME',

@@ -92,6 +92,8 @@ export default {
   'perf.openDgpu': 'Görev Yöneticisi → dGPU aç',
   'perf.eco': 'Eco',
   'perf.off': 'Kapalı',
+  'perf.sleeping': 'Uyuyor',
+  'perf.sleepSub': '0W • Uyku',
 
   // App.jsx — Dock & Modes
   'dock.home': 'ANA',

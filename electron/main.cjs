@@ -28,6 +28,14 @@ const {
   computeCursorPollDelay,
   computeFastPngSignature,
 } = require('./power-poll-policy.cjs');
+const {
+  DEFAULT_GPU_PREFERENCE,
+  normalizeGpuPreference,
+  normalizeSafeGraphics,
+  readEarlyBootGpuSettings,
+  applyBootGpuFlags,
+  syncWindowsUserGpuPreference,
+} = require('./gpu-policy.cjs');
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 try { app.commandLine.appendSwitch('disable-ipv6'); } catch {}
 if (process.platform === 'win32') {
@@ -452,8 +460,19 @@ function getBedoService() {
   return bedoService;
 }
 
+const earlyGpuSettings = (() => {
+  try {
+    return readEarlyBootGpuSettings({
+      userDataDir: app.getPath('userData'),
+      appDataDir: app.getPath('appData'),
+    });
+  } catch {
+    return { gpuPreference: DEFAULT_GPU_PREFERENCE, safeGraphics: false };
+  }
+})();
+
 app.commandLine.appendSwitch('no-sandbox');
-app.commandLine.appendSwitch('force_low_power_gpu');
+applyBootGpuFlags(app, earlyGpuSettings);
 app.commandLine.appendSwitch('force-gpu-mem-available-mb', '96');
 app.commandLine.appendSwitch('gpu-program-cache-size-kb', '2048');
 app.commandLine.appendSwitch('num-raster-threads', '2');
@@ -820,6 +839,8 @@ let userSettings = {
   gameOptPauseBedoVoice: false,
   gameOptAllowHudAndNotifs: true,
   gameOptDeepHideWindow: false,
+  gpuPreference: DEFAULT_GPU_PREFERENCE,
+  safeGraphics: false,
 };
 
 function getSettingsFilePath() {
@@ -2197,9 +2218,33 @@ function createTray() {
   buildTrayContextMenu();
 }
 
+function relaunchBedoCleanly() {
+  try {
+    app.releaseSingleInstanceLock();
+  } catch {}
+  app.relaunch();
+  app.exit(0);
+}
+
+async function applyTrayGpuSelection(patch) {
+  saveSettingsToDisk(patch);
+  if (patch.gpuPreference !== undefined) {
+    try {
+      await syncWindowsUserGpuPreference({
+        execPath: process.execPath,
+        gpuPreference: userSettings.gpuPreference,
+      });
+    } catch {}
+  }
+  buildTrayContextMenu();
+  relaunchBedoCleanly();
+}
+
 function buildTrayContextMenu() {
   if (!tray) return;
   const lang = userSettings.language;
+  const currentGpuPref = normalizeGpuPreference(userSettings.gpuPreference);
+  const currentSafeGraphics = normalizeSafeGraphics(userSettings.safeGraphics);
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Bedo',
@@ -2244,23 +2289,44 @@ function buildTrayContextMenu() {
     {
       label: trMain(lang, 'traySafeGraphics'),
       type: 'checkbox',
-      checked: true,
+      checked: currentSafeGraphics,
+      click: (item) => {
+        applyTrayGpuSelection({ safeGraphics: Boolean(item.checked) });
+      },
     },
     {
       label: trMain(lang, 'trayGraphicsCard'),
       submenu: [
-        { label: trMain(lang, 'trayGpuDefault'), type: 'radio', checked: true },
-        { label: trMain(lang, 'trayGpuDiscrete'), type: 'radio', checked: false },
-        { label: trMain(lang, 'trayGpuIntegrated'), type: 'radio', checked: false },
+        {
+          label: trMain(lang, 'trayGpuDefault'),
+          type: 'radio',
+          checked: currentGpuPref === 'default',
+          click: () => {
+            if (currentGpuPref !== 'default') applyTrayGpuSelection({ gpuPreference: 'default' });
+          },
+        },
+        {
+          label: trMain(lang, 'trayGpuDiscrete'),
+          type: 'radio',
+          checked: currentGpuPref === 'discrete',
+          click: () => {
+            if (currentGpuPref !== 'discrete') applyTrayGpuSelection({ gpuPreference: 'discrete' });
+          },
+        },
+        {
+          label: trMain(lang, 'trayGpuIntegrated'),
+          type: 'radio',
+          checked: currentGpuPref === 'integrated',
+          click: () => {
+            if (currentGpuPref !== 'integrated') applyTrayGpuSelection({ gpuPreference: 'integrated' });
+          },
+        },
       ],
     },
     { type: 'separator' },
     {
       label: trMain(lang, 'trayRestart'),
-      click: () => {
-        app.relaunch();
-        app.exit(0);
-      },
+      click: () => relaunchBedoCleanly(),
     },
     {
       label: trMain(lang, 'trayQuit'),
@@ -3328,6 +3394,10 @@ app.whenReady().then(() => {
     });
   } catch {}
   loadSettingsFromDisk();
+  syncWindowsUserGpuPreference({
+    execPath: process.execPath,
+    gpuPreference: userSettings.gpuPreference,
+  }).catch(() => {});
   try {
     const initialBannerStatus = getWindowsBannerSuppressor().getStatusSync();
     if (userSettings.suppressWindowsBanners || initialBannerStatus.active) {
