@@ -3,6 +3,9 @@
  * Keep copy ultra-concise (Apple style: 2-5 word title, 1 short sentence).
  *
  * Supported visual presets:
+ * - 'liquid-glass-light'
+ * - 'zero-fps-efficiency'
+ * - 'island-yield'
  * - 'island-only-banners'
  * - 'chat-studio'
  * - 'ambient-hud'
@@ -10,6 +13,64 @@
  * - 'agent-bridge'
  */
 export const RELEASES = [
+  {
+    version: '1.0.13',
+    date: '2026-12-02',
+    headline: { tr: 'Daha aydınlık, daha hafif.', en: 'Lighter, calmer, effortless.' },
+    highlights: [
+      {
+        id: 'liquid-glass-light',
+        preset: 'liquid-glass-light',
+        title: {
+          tr: 'Liquid Glass Açık Tema',
+          en: 'Liquid Glass Light Theme',
+        },
+        subtitle: {
+          tr: 'Ayarlanabilir saydamlıkla hem Ada hem Ayarlar için berrak açık görünüm.',
+          en: 'A translucent light look with adjustable opacity for Island and Settings.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'general',
+          label: { tr: 'Dene', en: 'Try it' },
+        },
+      },
+      {
+        id: 'zero-fps-efficiency',
+        preset: 'zero-fps-efficiency',
+        title: {
+          tr: '0-FPS Boşta Verimlilik',
+          en: 'Zero-FPS Idle Efficiency',
+        },
+        subtitle: {
+          tr: 'iGPU önceliği, uyuyan harici GPU ve sessiz arka planla daha uzun pil.',
+          en: 'iGPU preference, sleeping dGPU, and zero idle redraws for longer battery.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'gameopt',
+          label: { tr: 'İncele', en: 'View' },
+        },
+      },
+      {
+        id: 'island-yield',
+        preset: 'island-yield',
+        title: {
+          tr: 'Sekmelere Akıllı Yol Verme',
+          en: 'Smart Tab Yield',
+        },
+        subtitle: {
+          tr: 'Tarayıcı sekmelerine yaklaşırken Ada zarifçe çekilir; tıklamalar kesintisiz geçer.',
+          en: 'The Island yields as you reach for browser tabs, letting clicks pass straight through.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'island',
+          label: { tr: 'Ayarla', en: 'Configure' },
+        },
+      },
+    ],
+  },
   {
     version: '1.0.12',
     date: '2026-11-26',

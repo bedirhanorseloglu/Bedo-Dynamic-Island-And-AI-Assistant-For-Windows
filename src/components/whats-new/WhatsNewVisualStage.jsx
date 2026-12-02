@@ -312,6 +312,161 @@ function AmbientHudScene({ outfit, seasonalOutfits }) {
   );
 }
 
+/**
+ * Scene 6: Liquid Glass Light Theme — smooth oscillation between obsidian dark
+ * and luminous translucent glass.
+ */
+function LiquidGlassLightScene({ outfit, seasonalOutfits }) {
+  const [isLight, setIsLight] = useState(false);
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setIsLight(true), 520);
+    const loop = setInterval(() => {
+      setIsLight((prev) => !prev);
+    }, 2200);
+    return () => {
+      clearTimeout(t1);
+      clearInterval(loop);
+    };
+  }, []);
+
+  return (
+    <div className={`wn-display-frame is-glass ${isLight ? 'is-light-preview' : ''}`} aria-hidden="true">
+      <motion.div
+        className={`wn-sim-island is-glass-pill ${isLight ? 'is-light-pill' : ''}`}
+        animate={{
+          width: isLight ? 164 : 142,
+          height: 34,
+          borderRadius: 999,
+        }}
+        transition={SPRING}
+      >
+        <div className="wn-sim-eyes">
+          <RoboEyes
+            mood={isLight ? 'happy' : 'normal'}
+            active={true}
+            trackCursor={false}
+            blinkingEnabled={true}
+            outfit={outfit || 'None'}
+            seasonalOutfits={seasonalOutfits}
+            size="small"
+          />
+        </div>
+        <div className="wn-glass-bars">
+          <span className="wn-glass-bar-a" />
+          <span className="wn-glass-bar-b" />
+        </div>
+      </motion.div>
+      <div className="wn-glass-slider-row">
+        <span className="wn-glass-slider-track">
+          <motion.span
+            className="wn-glass-slider-thumb"
+            animate={{ x: isLight ? 36 : 4 }}
+            transition={SPRING}
+          />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Scene 7: 0-FPS idle & iGPU efficiency — active pill settles into calm 0-FPS rest.
+ */
+function ZeroFpsEfficiencyScene({ outfit, seasonalOutfits }) {
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setIdle(true), 600);
+    const loop = setInterval(() => {
+      setIdle((prev) => !prev);
+    }, 2200);
+    return () => {
+      clearTimeout(t1);
+      clearInterval(loop);
+    };
+  }, []);
+
+  return (
+    <div className="wn-display-frame is-hud" aria-hidden="true">
+      <motion.div
+        className="wn-sim-island is-eco-pill"
+        animate={{
+          width: idle ? 156 : 182,
+          height: 34,
+          borderRadius: 999,
+        }}
+        transition={SPRING}
+      >
+        <div className="wn-sim-eyes">
+          <RoboEyes
+            mood="normal"
+            active={!idle}
+            trackCursor={false}
+            blinkingEnabled={true}
+            outfit={outfit || 'None'}
+            seasonalOutfits={seasonalOutfits}
+            size="small"
+          />
+        </div>
+        <span className={`wn-eco-badge ${idle ? 'is-zero' : ''}`}>
+          {idle ? '0 FPS · iGPU' : '60 FPS'}
+        </span>
+      </motion.div>
+    </div>
+  );
+}
+
+/**
+ * Scene 8: Smart Tab Yield — Island fades & passes clicks through when reaching
+ * underlying browser tabs, then restores cleanly.
+ */
+function IslandYieldScene({ outfit, seasonalOutfits }) {
+  const [yielded, setYielded] = useState(false);
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setYielded(true), 620);
+    const loop = setInterval(() => {
+      setYielded((prev) => !prev);
+    }, 2200);
+    return () => {
+      clearTimeout(t1);
+      clearInterval(loop);
+    };
+  }, []);
+
+  return (
+    <div className="wn-display-frame is-yield" aria-hidden="true">
+      <div className="wn-yield-tabstrip">
+        <span className="wn-yield-tab" />
+        <span className={`wn-yield-tab ${yielded ? 'is-hovered' : ''}`} />
+        <span className="wn-yield-tab" />
+      </div>
+      <motion.div
+        className="wn-sim-island is-yield-pill"
+        animate={{
+          opacity: yielded ? 0.24 : 1,
+          scale: yielded ? 0.94 : 1,
+          y: yielded ? -3 : 0,
+        }}
+        transition={SPRING}
+      >
+        <div className="wn-sim-eyes is-centered">
+          <RoboEyes
+            mood="normal"
+            active={true}
+            trackCursor={false}
+            blinkingEnabled={true}
+            outfit={outfit || 'None'}
+            seasonalOutfits={seasonalOutfits}
+            size="small"
+          />
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 export default function WhatsNewVisualStage({
   preset = 'island-only-banners',
   outfit = 'None',
@@ -328,7 +483,13 @@ export default function WhatsNewVisualStage({
           exit={{ opacity: 0, scale: 0.98, y: -6 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
-          {preset === 'chat-studio' ? (
+          {preset === 'liquid-glass-light' ? (
+            <LiquidGlassLightScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'zero-fps-efficiency' ? (
+            <ZeroFpsEfficiencyScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'island-yield' ? (
+            <IslandYieldScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'chat-studio' ? (
             <ChatStudioScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
           ) : preset === 'ambient-hud' ? (
             <AmbientHudScene outfit={outfit} seasonalOutfits={seasonalOutfits} />

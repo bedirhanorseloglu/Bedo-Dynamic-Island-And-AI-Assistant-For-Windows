@@ -26,11 +26,12 @@ export function compareSemver(a, b) {
  * Falls back to the latest defined release if it is <= currentVersion.
  */
 export function resolveActiveRelease(currentVersion, releases = RELEASES) {
+  const list = Array.isArray(releases) ? releases : RELEASES;
   const normCurrent = normalizeSemver(currentVersion);
-  if (!normCurrent) return getLatestRelease();
-  const exact = getReleaseByVersion(normCurrent);
+  if (!normCurrent) return list[0] || getLatestRelease();
+  const exact = list.find((r) => normalizeSemver(r.version) === normCurrent);
   if (exact) return exact;
-  const eligible = (releases || []).find(
+  const eligible = list.find(
     (r) => compareSemver(r.version, normCurrent) <= 0
   );
   return eligible || null;
