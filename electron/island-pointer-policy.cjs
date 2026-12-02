@@ -17,6 +17,10 @@ const COLLAPSED_YIELD_MODES = new Set([
 const CEILING_TRIGGER_MIN_Y = -4;
 const CEILING_TRIGGER_MAX_Y = 3;
 
+// While tucked (temporarily hidden), holding the cursor at the very top center wakes the island back up.
+const TUCK_WAKE_MAX_Y = 1;
+const TUCK_WAKE_DWELL_MS = 450;
+
 // Browser tab-strip band where a collapsed island yields (ghosts + click-through) instead of stealing clicks.
 const TAB_STRIP_YIELD_MAX_Y = 38;
 
@@ -47,6 +51,8 @@ function evaluateIslandPointerState({
   modeKey,
   openMode = 'On hover',
   isHoveringNotch = false,
+  isContextMenuOpen = false,
+  isTucked = false,
 }) {
   const bodyWidth = Number(shape?.bodyWidth) || 136;
   const height = Number(shape?.height) || 22;
@@ -63,6 +69,41 @@ function evaluateIslandPointerState({
     relX >= leftEdge - 200 &&
     relX <= rightEdge + dropletExtra + 200;
   const inTopBand = relY >= -20 && relY <= 220;
+
+  // 0a. Temporarily tucked (auto-hidden off the top edge): 100% click-through.
+  // Holding the cursor at y <= 1px above the island center wakes it back up.
+  if (isTucked) {
+    const wakeHalfWidth = Math.max(activeTotalWidth / 2, 76);
+    const center = canvasWidth / 2;
+    const inTuckWakeZone =
+      relY >= CEILING_TRIGGER_MIN_Y &&
+      relY <= TUCK_WAKE_MAX_Y &&
+      relX >= center - wakeHalfWidth - 8 &&
+      relX <= center + wakeHalfWidth + 8;
+
+    return {
+      shouldIgnoreMouse: true,
+      shouldExpand: false,
+      shouldYield: false,
+      inTuckWakeZone,
+      nearNotch,
+      inTopBand,
+    };
+  }
+
+  // 0b. While the Liquid Glass Quick Pill context menu is open, keep the stage interactive
+  // and freeze hover-collapse/yield so the user can move into the menu or click outside cleanly.
+  if (isContextMenuOpen) {
+    const insideCanvas = relX >= 0 && relX <= canvasWidth && relY >= CEILING_TRIGGER_MIN_Y && relY <= 396;
+    return {
+      shouldIgnoreMouse: !insideCanvas,
+      shouldExpand: isHoveringNotch,
+      shouldYield: false,
+      inTuckWakeZone: false,
+      nearNotch: true,
+      inTopBand: true,
+    };
+  }
 
   const isCollapsedResting = COLLAPSED_YIELD_MODES.has(modeKey);
 
@@ -157,6 +198,8 @@ module.exports = {
   COLLAPSED_YIELD_MODES,
   CEILING_TRIGGER_MIN_Y,
   CEILING_TRIGGER_MAX_Y,
+  TUCK_WAKE_MAX_Y,
+  TUCK_WAKE_DWELL_MS,
   TAB_STRIP_YIELD_MAX_Y,
   evaluateIslandPointerState,
 };

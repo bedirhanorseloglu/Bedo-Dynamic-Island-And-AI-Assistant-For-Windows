@@ -10,3 +10,37 @@
   transform: translateY(-4px) scale(calc(var(--island-scale, 1) * 0.96)) translateZ(0);
   pointer-events: none;
 }
+
+/* Temporary Auto-Hide Tuck: glides cleanly into the top bezel with 0px footprint & click-through. */
+.notch-morph-shell.is-tucked {
+  opacity: 0 !important;
+  transform: translateY(-120%) scaleX(calc(var(--island-scale, 1) * 0.84)) scaleY(calc(var(--island-scale, 1) * 0.72)) translateZ(0) !important;
+  pointer-events: none !important;
+  transition:
+    transform 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.18s ease-out !important;
+}
+
+/* Spring emergence when waking from tucked state (y <= 1px dwell, Ctrl+Alt+H, or Tray). */
+.notch-morph-shell.is-untucking {
+  animation: islandUntuckSpring 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes islandUntuckSpring {
+  0% {
+    opacity: 0;
+    transform: translateY(-115%) scaleX(calc(var(--island-scale, 1) * 0.82)) scaleY(calc(var(--island-scale, 1) * 0.68)) translateZ(0);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(3px) scaleX(calc(var(--island-scale, 1) * 1.035)) scaleY(calc(var(--island-scale, 1) * 1.045)) translateZ(0);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-1px) scaleX(calc(var(--island-scale, 1) * 0.992)) scaleY(calc(var(--island-scale, 1) * 0.992)) translateZ(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(var(--island-scale, 1)) translateZ(0);
+  }
+}

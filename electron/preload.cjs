@@ -22,6 +22,8 @@ window.addEventListener(
 
 contextBridge.exposeInMainWorld('twocode', {
   setIgnoreMouseEvents: (ignore) => ipcRenderer.send('set-ignore-mouse-events', ignore),
+  setContextMenuOpen: (open) => ipcRenderer.send('set-context-menu-open', Boolean(open)),
+  hideIsland: () => ipcRenderer.send('hide-island'),
   setExpanded: (expanded) => ipcRenderer.send('set-expanded', expanded),
   setIslandMode: (mode, customWidth, customHeight, hasDroplet) => ipcRenderer.send('set-island-mode', mode, customWidth, customHeight, hasDroplet),
   onNotchHoverChange: (cb) => {
@@ -33,6 +35,11 @@ contextBridge.exposeInMainWorld('twocode', {
     const listener = (_event, yielding) => cb(Boolean(yielding));
     ipcRenderer.on('island-yield-change', listener);
     return () => ipcRenderer.removeListener('island-yield-change', listener);
+  },
+  onIslandTuckedChange: (cb) => {
+    const listener = (_event, tucked) => cb(Boolean(tucked));
+    ipcRenderer.on('island-tucked-change', listener);
+    return () => ipcRenderer.removeListener('island-tucked-change', listener);
   },
   onGameModeChange: (cb) => {
     const listener = (_event, active) => cb(Boolean(active));

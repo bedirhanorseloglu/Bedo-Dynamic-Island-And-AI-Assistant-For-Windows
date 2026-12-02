@@ -28,7 +28,10 @@ const {
   computeCursorPollDelay,
   computeFastPngSignature,
 } = require('./power-poll-policy.cjs');
-const { evaluateIslandPointerState } = require('./island-pointer-policy.cjs');
+const {
+  evaluateIslandPointerState,
+  TUCK_WAKE_DWELL_MS,
+} = require('./island-pointer-policy.cjs');
 const {
   DEFAULT_GPU_PREFERENCE,
   normalizeGpuPreference,
@@ -780,6 +783,10 @@ const pendingApprovals = new Map();
 let currentModeKey = 'idle';
 let isHoveringNotch = false;
 let isYieldingNotch = false;
+let isContextMenuOpen = false;
+let isIslandManuallyHidden = false;
+let tuckWakeTimer = null;
+let tuckWakeSuppressExpandUntil = 0;
 let isIgnoringMouse = true;
 let leaveTimer = null;
 let trimGcTimer = null;
@@ -2213,7 +2220,7 @@ function createTray() {
   tray.setToolTip('Bedo');
   tray.on('click', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.showInactive();
+      showIslandWindow();
       mainWindow.webContents.send('notch-hover-change', true);
     }
   });
@@ -2258,7 +2265,7 @@ function buildTrayContextMenu() {
       accelerator: 'Alt+CommandOrControl+T',
       click: () => {
         if (!mainWindow || mainWindow.isDestroyed()) return;
-        mainWindow.showInactive();
+        showIslandWindow();
         mainWindow.webContents.send('notch-hover-change', true);
       },
     },
@@ -2423,6 +2430,46 @@ function updateIslandYieldState(shouldYield) {
   } catch {}
 }
 
+function hideIslandWindow() {
+  isIslandManuallyHidden = true;
+  isContextMenuOpen = false;
+  isHoveringNotch = false;
+  if (leaveTimer) {
+    clearTimeout(leaveTimer);
+    leaveTimer = null;
+  }
+  if (tuckWakeTimer) {
+    clearTimeout(tuckWakeTimer);
+    tuckWakeTimer = null;
+  }
+  updateIslandYieldState(false);
+  updateWindowMouseIgnore(true);
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send('notch-hover-change', false);
+    mainWindow.webContents.send('island-tucked-change', true);
+  } catch {}
+}
+
+function showIslandWindow({ focus = false, suppressExpandMs = 0 } = {}) {
+  isIslandManuallyHidden = false;
+  if (suppressExpandMs > 0) {
+    tuckWakeSuppressExpandUntil = Date.now() + suppressExpandMs;
+  }
+  if (tuckWakeTimer) {
+    clearTimeout(tuckWakeTimer);
+    tuckWakeTimer = null;
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send('island-tucked-change', false);
+    if (focus) mainWindow.show();
+    else if (!mainWindow.isVisible()) mainWindow.showInactive();
+    mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    mainWindow.moveTop();
+  } catch {}
+}
+
 function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight, hasDroplet) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const modeKey =
@@ -2469,6 +2516,8 @@ function startCursorHoverWatcher() {
   let lastPtY = -99999;
   let lastCheckedMode = '';
   let lastOpenMode = '';
+  let lastContextMenuOpen = false;
+  let lastTucked = false;
   let lastShapeWidth = -1;
   let lastShapeHeight = -1;
   let lastDelay = 50;
@@ -2492,14 +2541,24 @@ function startCursorHoverWatcher() {
     let nextDelay = 50;
     try {
       if (isSystemLockedOrSuspended || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) {
+        isContextMenuOpen = false;
+        if (tuckWakeTimer) {
+          clearTimeout(tuckWakeTimer);
+          tuckWakeTimer = null;
+        }
         updateIslandYieldState(false);
         nextDelay = 300;
         return;
       }
       if (gameModeActive) {
         isHoveringNotch = false;
+        isContextMenuOpen = false;
         if (leaveTimer) clearTimeout(leaveTimer);
         leaveTimer = null;
+        if (tuckWakeTimer) {
+          clearTimeout(tuckWakeTimer);
+          tuckWakeTimer = null;
+        }
         updateWindowMouseIgnore(true);
         updateIslandYieldState(false);
         nextDelay = 300;
@@ -2513,6 +2572,8 @@ function startCursorHoverWatcher() {
         pt.y === lastPtY &&
         currentModeKey === lastCheckedMode &&
         openMode === lastOpenMode &&
+        isContextMenuOpen === lastContextMenuOpen &&
+        isIslandManuallyHidden === lastTucked &&
         currentShape.bodyWidth === lastShapeWidth &&
         currentShape.height === lastShapeHeight
       ) {
@@ -2532,6 +2593,8 @@ function startCursorHoverWatcher() {
       lastPtY = pt.y;
       lastCheckedMode = currentModeKey;
       lastOpenMode = openMode;
+      lastContextMenuOpen = isContextMenuOpen;
+      lastTucked = isIslandManuallyHidden;
       lastShapeWidth = currentShape.bodyWidth;
       lastShapeHeight = currentShape.height;
 
@@ -2547,6 +2610,8 @@ function startCursorHoverWatcher() {
         modeKey: currentModeKey,
         openMode,
         isHoveringNotch,
+        isContextMenuOpen,
+        isTucked: isIslandManuallyHidden,
       });
 
       updateWindowMouseIgnore(pointerState.shouldIgnoreMouse);
@@ -2561,7 +2626,25 @@ function startCursorHoverWatcher() {
       });
       lastDelay = nextDelay;
 
+      if (isIslandManuallyHidden) {
+        if (pointerState.inTuckWakeZone) {
+          if (!tuckWakeTimer) {
+            tuckWakeTimer = setTimeout(() => {
+              tuckWakeTimer = null;
+              if (isIslandManuallyHidden) {
+                showIslandWindow({ suppressExpandMs: 480 });
+              }
+            }, TUCK_WAKE_DWELL_MS);
+          }
+        } else if (tuckWakeTimer) {
+          clearTimeout(tuckWakeTimer);
+          tuckWakeTimer = null;
+        }
+        return;
+      }
+
       if (openMode === 'On click' && currentModeKey !== 'expanded') return;
+      if (Date.now() < tuckWakeSuppressExpandUntil && currentModeKey !== 'expanded') return;
 
       if (pointerState.shouldExpand && !isHoveringNotch) {
         isHoveringNotch = true;
@@ -2660,7 +2743,7 @@ function createWindow() {
   requestOverlayFramelessEnforcement();
 
   const ensureIslandOnTop = () => {
-    if (!mainWindow || mainWindow.isDestroyed() || gameModeActive) return;
+    if (!mainWindow || mainWindow.isDestroyed() || gameModeActive || isIslandManuallyHidden || !mainWindow.isVisible()) return;
     try {
       if (!mainWindow.isAlwaysOnTop()) {
         mainWindow.setAlwaysOnTop(true, 'screen-saver');
@@ -2720,20 +2803,20 @@ function registerGlobalShortcuts() {
     globalShortcut.register('CommandOrControl+Alt+T', () => {
       if (gameModeActive) return;
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.showInactive();
+        showIslandWindow();
         mainWindow.webContents.send('notch-hover-change', true);
       }
     });
     globalShortcut.register('CommandOrControl+Alt+H', () => {
       if (gameModeActive) return;
       if (!mainWindow || mainWindow.isDestroyed()) return;
-      if (mainWindow.isVisible()) mainWindow.hide();
-      else mainWindow.showInactive();
+      if (mainWindow.isVisible() && !isIslandManuallyHidden) hideIslandWindow();
+      else showIslandWindow();
     });
     globalShortcut.register('CommandOrControl+Alt+Space', () => {
       if (gameModeActive) return;
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.show();
+        showIslandWindow({ focus: true });
         mainWindow.webContents.send('island-shortcut-action', { action: 'bedo' });
       }
     });
@@ -8685,6 +8768,18 @@ ipcMain.handle('ask-robo-vision', async (_event, payload = {}) => {
     }
   }
   return { ok: false, error: lastErr };
+});
+
+ipcMain.on('set-context-menu-open', (_event, open) => {
+  isContextMenuOpen = Boolean(open);
+  if (isContextMenuOpen) {
+    updateWindowMouseIgnore(false);
+    updateIslandYieldState(false);
+  }
+});
+
+ipcMain.on('hide-island', () => {
+  hideIslandWindow();
 });
 
 ipcMain.on('quit-app', () => {

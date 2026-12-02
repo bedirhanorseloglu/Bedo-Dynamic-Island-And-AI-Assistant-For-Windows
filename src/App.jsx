@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallba
 import { AnimatePresence, motion } from 'motion/react';
 import RealAppIcon from './RealAppIcon';
 import './components/island-yield/island-yield.css';
+import { resolveRightClickIntent } from './components/island-context-menu/contextMenuPolicy.mjs';
 import { shouldPersistNotification, shouldSuppressPowerNotificationToast } from './notification-history-policy.mjs';
 import MusicTabView, { formatMMSS, useIsolatedMediaPosition } from './components/MusicTabView.jsx';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
@@ -1014,6 +1015,9 @@ export default function App() {
   // Island mode: 'idle' | 'mini-progress' | 'battery' | 'music-bar' | 'expanded'
   const [islandMode, setIslandMode] = useState('idle');
   const [isPointerYielding, setIsPointerYielding] = useState(false);
+  const [isIslandTucked, setIsIslandTucked] = useState(false);
+  const [isIslandUntucking, setIsIslandUntucking] = useState(false);
+  const untuckAnimTimerRef = useRef(null);
   const islandModeRef = useRef(islandMode);
   islandModeRef.current = islandMode;
   const [isShellMorphing, setIsShellMorphing] = useState(false);
@@ -3497,6 +3501,26 @@ export default function App() {
       setIsPointerYielding(Boolean(yielding));
     });
 
+    const unsubTucked = window.twocode.onIslandTuckedChange?.((tucked) => {
+      const nextTucked = Boolean(tucked);
+      if (untuckAnimTimerRef.current) {
+        clearTimeout(untuckAnimTimerRef.current);
+        untuckAnimTimerRef.current = null;
+      }
+      setIsIslandTucked((prevTucked) => {
+        if (prevTucked && !nextTucked) {
+          setIsIslandUntucking(true);
+          untuckAnimTimerRef.current = setTimeout(() => {
+            untuckAnimTimerRef.current = null;
+            setIsIslandUntucking(false);
+          }, 480);
+        } else if (nextTucked) {
+          setIsIslandUntucking(false);
+        }
+        return nextTucked;
+      });
+    });
+
     const handleWindowDragOver = (e) => {
       if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
         e.preventDefault();
@@ -3680,6 +3704,11 @@ export default function App() {
       if (unsubAiHist) unsubAiHist();
       if (unsubHover) unsubHover();
       if (unsubYield) unsubYield();
+      if (unsubTucked) unsubTucked();
+      if (untuckAnimTimerRef.current) {
+        clearTimeout(untuckAnimTimerRef.current);
+        untuckAnimTimerRef.current = null;
+      }
       if (unsubGameMode) unsubGameMode();
       if (unsubMedia) unsubMedia();
       if (unsubClip) unsubClip();
@@ -3924,19 +3953,64 @@ export default function App() {
     playRoboSound('surprised', islandSettings.soundEffects !== false);
   };
 
-  // Right-click on the notch toggles the thin progress bar (`mini-progress`)
+  // Direct context-aware right-click gesture (no popup menu):
+  // - Temporary alerts/HUDs -> instant dismiss
+  // - Active media or focus timer -> toggle thin mini-progress bar
+  // - Otherwise -> auto-hide tuck off top edge (wakes on y<=1px dwell, Ctrl+Alt+H, or tray click)
   const handleNotchContextMenu = (e) => {
     e.preventDefault();
     e.stopPropagation();
     playRoboSound('tap', islandSettings.soundEffects !== false);
-    if (islandMode === 'mini-progress' || isMiniProgressBar) {
+
+    const hasActiveMediaOrLive = Boolean(
+      (currentMedia.hasSession && currentMedia.isPlaying) || timerRunning
+    );
+    const intent = resolveRightClickIntent({
+      islandMode,
+      isMiniProgressBar,
+      hasActiveMediaOrLive,
+    });
+
+    if (intent === 'dismiss') {
+      if (notifTimerRef.current) {
+        clearTimeout(notifTimerRef.current);
+        notifTimerRef.current = null;
+      }
+      if (hudTimerRef.current) {
+        clearTimeout(hudTimerRef.current);
+        hudTimerRef.current = null;
+      }
+      if (hudVisibleTimerRef.current) {
+        clearTimeout(hudVisibleTimerRef.current);
+        hudVisibleTimerRef.current = null;
+      }
+      if (batteryTimerRef.current) {
+        clearTimeout(batteryTimerRef.current);
+        batteryTimerRef.current = null;
+      }
+      notifRemainingMsRef.current = 0;
+      isShowingNotifToastRef.current = false;
+      setIslandMode(resolvedCollapsedModeRef.current);
+      return;
+    }
+
+    if (intent === 'restore-from-mini') {
       setIsMiniProgressBar(false);
-      setIslandMode(currentMedia.hasSession && currentMedia.isPlaying ? 'music-bar' : 'idle');
-    } else {
+      setIslandMode(currentMedia.hasSession && currentMedia.isPlaying ? 'music-bar' : resolvedCollapsedModeRef.current);
+      return;
+    }
+
+    if (intent === 'mini-progress') {
       setIsMiniProgressBar(true);
       setShowMenu(false);
       setIslandMode('mini-progress');
+      return;
     }
+
+    setShowMenu(false);
+    setNotificationHistoryOpen(false);
+    setShowMusicServicePicker(false);
+    window.twocode?.hideIsland?.();
   };
 
   // Media transport controls
@@ -4402,7 +4476,7 @@ export default function App() {
     >
       <div
         ref={morphShellRef}
-        className={`notch-morph-shell state-${islandMode} mode-${activeTab} ${isPointerYielding ? 'is-pointer-yielding' : ''} ${tourActive ? 'is-tour-active' : ''} ${isShellMorphing ? 'is-morphing' : ''} ${hasRestingSlots ? 'has-resting-slots' : ''} ${islandSettings.islandStyle === 'Floating' ? 'style-floating' : 'style-attached'} ${islandSettings.islandSize === 'Compact' ? 'size-compact' : islandSettings.islandSize === 'Large' ? 'size-large' : 'size-normal'} ${Number(islandSettings.islandSeeThrough ?? 4) >= 10 ? 'is-see-through' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : ''} ${activeTab === 'home' && isCustomizingClock ? 'customizing-clock' : ''
+        className={`notch-morph-shell state-${islandMode} mode-${activeTab} ${isPointerYielding ? 'is-pointer-yielding' : ''} ${isIslandTucked ? 'is-tucked' : ''} ${isIslandUntucking ? 'is-untucking' : ''} ${tourActive ? 'is-tour-active' : ''} ${isShellMorphing ? 'is-morphing' : ''} ${hasRestingSlots ? 'has-resting-slots' : ''} ${islandSettings.islandStyle === 'Floating' ? 'style-floating' : 'style-attached'} ${islandSettings.islandSize === 'Compact' ? 'size-compact' : islandSettings.islandSize === 'Large' ? 'size-large' : 'size-normal'} ${Number(islandSettings.islandSeeThrough ?? 4) >= 10 ? 'is-see-through' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : ''} ${activeTab === 'home' && isCustomizingClock ? 'customizing-clock' : ''
           } ${activeTab === 'robo' && !bedoStatus.paused && (roboLoading || bedoStatus.jarvisState === 'THINKING') ? 'is-bedo-thinking' : ''
           } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'hud' && hudOverlay.ghelper?.category === 'aura'
             ? `has-aura-hud effect-${hudOverlay.ghelper.effectType || 'static'}`
