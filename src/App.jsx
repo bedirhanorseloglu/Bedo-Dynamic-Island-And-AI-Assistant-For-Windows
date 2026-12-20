@@ -6103,7 +6103,10 @@ export default function App() {
               </div>
             );
           })() : islandOverlay === 'mirror' ? (
-            <MirrorOverlay onClose={() => setIslandOverlay(null)} />
+            <MirrorOverlay
+              onClose={() => setIslandOverlay(null)}
+              soundEnabled={islandSettings.soundEffects !== false}
+            />
           ) : (
             <>
               {/* MAIN TAB CONTENT AREA */}

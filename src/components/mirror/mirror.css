@@ -1,0 +1,584 @@
+/* =========================================================
+   MIRROR STUDIO — Apple Optical Viewfinder & Liquid Glass HUD
+   ========================================================= */
+
+.mirror-studio {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(255, 255, 255, 0.045) 0%, rgba(10, 11, 15, 0.98) 65%),
+    #07080b;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 10px 28px rgba(0, 0, 0, 0.36);
+  isolation: isolate;
+}
+
+/* Live Video Feed */
+.mirror-studio-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition:
+    opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.26s ease;
+  will-change: transform, filter;
+}
+
+.mirror-studio-video.is-ready {
+  opacity: 1;
+}
+
+/* Subtle Optical Vignette + Inner Specular Rim */
+.mirror-studio-vignette {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 86% 82% at 50% 48%,
+    transparent 58%,
+    rgba(0, 0, 0, 0.34) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  z-index: 2;
+}
+
+/* Dynamic Studio Ring Light */
+.mirror-studio-ring-light {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 0 0 6px var(--mirror-ring-color, transparent),
+    inset 0 0 26px 8px color-mix(in srgb, var(--mirror-ring-color, transparent) 78%, transparent),
+    inset 0 0 62px 10px color-mix(in srgb, var(--mirror-ring-color, transparent) 38%, transparent);
+}
+
+.mirror-studio-ring-light.is-on {
+  opacity: var(--mirror-ring-alpha, 0.78);
+}
+
+/* Rule-of-Thirds & Optical Center Reticle */
+.mirror-studio-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.mirror-grid-line {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.mirror-grid-line.is-v1 {
+  top: 0;
+  bottom: 0;
+  left: 33.333%;
+  width: 1px;
+}
+
+.mirror-grid-line.is-v2 {
+  top: 0;
+  bottom: 0;
+  left: 66.666%;
+  width: 1px;
+}
+
+.mirror-grid-line.is-h1 {
+  left: 0;
+  right: 0;
+  top: 33.333%;
+  height: 1px;
+}
+
+.mirror-grid-line.is-h2 {
+  left: 0;
+  right: 0;
+  top: 66.666%;
+  height: 1px;
+}
+
+.mirror-grid-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+}
+
+.mirror-grid-reticle::before,
+.mirror-grid-reticle::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 255, 255, 0.48);
+  border-radius: 1px;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.45);
+}
+
+.mirror-grid-reticle::before {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.mirror-grid-reticle::after {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+}
+
+/* Optical Shutter Flash */
+.mirror-studio-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  pointer-events: none;
+  z-index: 9;
+}
+
+/* Connecting & Error States */
+.mirror-studio-state {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 24px 52px;
+  text-align: center;
+}
+
+.mirror-aperture-orb {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mirror-aperture-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.mirror-aperture-ring.is-outer {
+  inset: 0;
+  border-top-color: rgba(255, 255, 255, 0.52);
+  animation: mirror-aperture-spin 2.2s linear infinite;
+}
+
+.mirror-aperture-ring.is-mid {
+  inset: 7px;
+  border-color: rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(255, 255, 255, 0.36);
+  animation: mirror-aperture-spin 3.4s linear infinite reverse;
+}
+
+.mirror-aperture-core {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.14));
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.22);
+  animation: mirror-aperture-pulse 1.8s ease-in-out infinite;
+}
+
+.mirror-state-title {
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.mirror-error-emblem {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.mirror-error-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mirror-error-copy strong {
+  font-size: 13px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.mirror-error-copy span {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.mirror-retry-pill {
+  margin-top: 2px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.mirror-retry-pill:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* Top Spatial HUD */
+.mirror-studio-top-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.mirror-studio.is-hud-calm .mirror-studio-top-hud {
+  opacity: 0.55;
+}
+
+.mirror-status-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(12, 13, 18, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.mirror-status-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  display: block;
+}
+
+.mirror-status-pill.is-live .mirror-status-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+  animation: mirror-live-breathe 2.2s ease-in-out infinite;
+}
+
+.mirror-status-pill.is-frozen .mirror-status-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+}
+
+.mirror-meta-pill,
+.mirror-toast-pill {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(12, 13, 18, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 10.5px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+}
+
+.mirror-meta-pill span + span {
+  position: relative;
+  padding-left: 7px;
+}
+
+.mirror-meta-pill span + span::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  transform: translateY(-50%);
+}
+
+.mirror-toast-pill {
+  background: rgba(24, 27, 36, 0.78);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #ecfdf5;
+}
+
+.mirror-toast-pill svg {
+  color: #34d399;
+}
+
+/* Bottom Floating Liquid-Glass Control Dock */
+.mirror-studio-dock-wrap {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 7;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mirror-studio.is-hud-calm .mirror-studio-dock-wrap {
+  opacity: 0.44;
+  transform: translateY(2px);
+}
+
+.mirror-studio-dock {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(14, 15, 20, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.mirror-dock-chip {
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  outline: none;
+}
+
+.mirror-dock-chip:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+
+.mirror-dock-chip.is-active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.mirror-zoom-label {
+  font-variant-numeric: tabular-nums;
+  min-width: 20px;
+  text-align: center;
+}
+
+.mirror-look-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.mirror-dock-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.mirror-dock-icon {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+}
+
+.mirror-dock-icon:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.mirror-dock-icon.is-active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.mirror-dock-icon.is-light-on {
+  background: color-mix(in srgb, var(--dock-accent, #ffffff) 26%, rgba(255, 255, 255, 0.12));
+  color: var(--dock-accent, #ffffff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 10px color-mix(in srgb, var(--dock-accent, #ffffff) 35%, transparent);
+}
+
+.mirror-dock-icon.is-frozen {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+}
+
+.mirror-dock-icon.is-shutter:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.mirror-dock-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #090a0e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+  outline: none;
+}
+
+.mirror-dock-close:hover {
+  background: #ffffff;
+}
+
+.mirror-dock-chip:focus-visible,
+.mirror-dock-icon:focus-visible,
+.mirror-dock-close:focus-visible,
+.mirror-retry-pill:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+/* Light Theme Refinements (Optical Viewport stays deep dark for camera fidelity, glass accents adapt cleanly) */
+:root[data-theme="light"] .mirror-studio {
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 23, 42, 0.16),
+    0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+@keyframes mirror-aperture-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mirror-aperture-pulse {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes mirror-live-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror-studio-video,
+  .mirror-studio-ring-light,
+  .mirror-studio-top-hud,
+  .mirror-studio-dock-wrap,
+  .mirror-dock-chip,
+  .mirror-dock-icon,
+  .mirror-dock-close {
+    transition: none;
+  }
+
+  .mirror-aperture-ring.is-outer,
+  .mirror-aperture-ring.is-mid,
+  .mirror-aperture-core,
+  .mirror-status-pill.is-live .mirror-status-dot {
+    animation: none;
+  }
+}
