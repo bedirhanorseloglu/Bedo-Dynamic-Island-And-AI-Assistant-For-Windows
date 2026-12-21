@@ -152,6 +152,7 @@ public sealed class PeekSelectionWatcherWindow : NativeWindow, IDisposable {
     private readonly int _electronPid;
     private readonly System.Windows.Forms.Timer _selectionDebounceTimer;
     private readonly object _stdoutLock = new object();
+    private readonly StreamWriter _utf8Out;
 
     private readonly LowLevelHookProc _mouseProc;
     private readonly LowLevelHookProc _keyboardProc;
@@ -180,6 +181,8 @@ public sealed class PeekSelectionWatcherWindow : NativeWindow, IDisposable {
 
     public PeekSelectionWatcherWindow(int electronPid) {
         _electronPid = electronPid;
+        _utf8Out = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+        _utf8Out.AutoFlush = true;
         _mouseProc = MouseHookCallback;
         _keyboardProc = KeyboardHookCallback;
         _winEventProc = WinEventCallback;
@@ -453,8 +456,8 @@ public sealed class PeekSelectionWatcherWindow : NativeWindow, IDisposable {
         sb.Append('}');
 
         lock (_stdoutLock) {
-            Console.Out.WriteLine(sb.ToString());
-            Console.Out.Flush();
+            _utf8Out.WriteLine(sb.ToString());
+            _utf8Out.Flush();
         }
     }
 
@@ -530,6 +533,9 @@ public sealed class PeekSelectionWatcherWindow : NativeWindow, IDisposable {
         CleanupHooks();
         if (_selectionDebounceTimer != null) {
             try { _selectionDebounceTimer.Dispose(); } catch { }
+        }
+        if (_utf8Out != null) {
+            try { _utf8Out.Flush(); _utf8Out.Dispose(); } catch { }
         }
         if (this.Handle != IntPtr.Zero) {
             try { DestroyHandle(); } catch { }
