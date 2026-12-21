@@ -7,27 +7,29 @@ param(
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-try {
-    Add-Type -TypeDefinition @'
-    using System;
-    using System.Runtime.InteropServices;
-    public static class WinMediaKey {
-        [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, uint dwExtraInfo);
-        public static void SendNext() {
-            keybd_event(0xB0, 0, 0, 0);
-            keybd_event(0xB0, 0, 2, 0);
+if ($Action -in @('playpause', 'next', 'prev')) {
+    try {
+        Add-Type -TypeDefinition @'
+        using System;
+        using System.Runtime.InteropServices;
+        public static class WinMediaKey {
+            [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, uint dwExtraInfo);
+            public static void SendNext() {
+                keybd_event(0xB0, 0, 0, 0);
+                keybd_event(0xB0, 0, 2, 0);
+            }
+            public static void SendPrev() {
+                keybd_event(0xB1, 0, 0, 0);
+                keybd_event(0xB1, 0, 2, 0);
+            }
+            public static void SendPlayPause() {
+                keybd_event(0xB3, 0, 0, 0);
+                keybd_event(0xB3, 0, 2, 0);
+            }
         }
-        public static void SendPrev() {
-            keybd_event(0xB1, 0, 0, 0);
-            keybd_event(0xB1, 0, 2, 0);
-        }
-        public static void SendPlayPause() {
-            keybd_event(0xB3, 0, 0, 0);
-            keybd_event(0xB3, 0, 2, 0);
-        }
-    }
 '@
-} catch {}
+    } catch {}
+}
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 
@@ -156,8 +158,15 @@ try {
         }
     }
 
+    $sourceAppStr = [string]$session.SourceAppUserModelId
+    $sameTrackCached = (
+        -not [string]::IsNullOrWhiteSpace($LastTitle) -and
+        $LastTitle -eq $titleStr -and
+        ([string]::IsNullOrWhiteSpace($LastSourceApp) -or $LastSourceApp -eq $sourceAppStr)
+    )
+
     $thumbBase64 = ""
-    if ($null -ne $props.Thumbnail) {
+    if (-not $sameTrackCached -and $null -ne $props.Thumbnail) {
         try {
             $stream = Await-WinRT ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
             $asStreamMethod = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 } | Select-Object -First 1
@@ -167,6 +176,13 @@ try {
             $bytes = $ms.ToArray()
             if ($bytes.Length -gt 0) {
                 $mime = if ($stream.ContentType) { $stream.ContentType } else { "image/jpeg" }
+                if ($bytes.Length -ge 8 -and $bytes[0] -eq 0x89 -and $bytes[1] -eq 0x50 -and $bytes[2] -eq 0x4E -and $bytes[3] -eq 0x47) {
+                    $mime = "image/png"
+                } elseif ($bytes.Length -ge 3 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xD8 -and $bytes[2] -eq 0xFF) {
+                    $mime = "image/jpeg"
+                } elseif ($bytes.Length -ge 12 -and $bytes[0] -eq 0x52 -and $bytes[1] -eq 0x49 -and $bytes[2] -eq 0x46 -and $bytes[3] -eq 0x46 -and $bytes[8] -eq 0x57 -and $bytes[9] -eq 0x45 -and $bytes[10] -eq 0x42 -and $bytes[11] -eq 0x50) {
+                    $mime = "image/webp"
+                }
                 $thumbBase64 = "data:" + $mime + ";base64," + [Convert]::ToBase64String($bytes)
             }
             $ms.Dispose()

@@ -197,6 +197,21 @@ class BridgeUI:
             self._api_key_ready.wait(timeout=poll_interval)
         return ""
 
+    @staticmethod
+    def _reset_ai_caches() -> None:
+        if "actions.rag" in sys.modules:
+            try:
+                from actions.rag import clear_rag_caches
+                clear_rag_caches()
+            except Exception:
+                pass
+        if "memory.mem0_layer" in sys.modules:
+            try:
+                from memory.mem0_layer import reset_mem0_client
+                reset_mem0_client()
+            except Exception:
+                pass
+
     # ── Electron -> Python komut işleme ─────────────────────────────────────
 
     def handle_command(self, cmd: dict[str, Any]) -> bool:
@@ -265,32 +280,32 @@ class BridgeUI:
             if key:
                 os.environ["BEDO_GEMINI_API_KEY"] = key
                 self._api_key_ready.set()
-                if "actions.rag" in sys.modules:
-                    try:
-                        from actions.rag import clear_rag_caches
-                        clear_rag_caches()
-                    except Exception:
-                        pass
+                self._reset_ai_caches()
                 self.emit("api_key_updated", ok=True)
             return True
 
         if action == "set_provider_keys":
-            g = str(cmd.get("gemini_api_key") or "").strip()
-            o = str(cmd.get("openai_api_key") or "").strip()
-            a = str(cmd.get("anthropic_api_key") or "").strip()
-            if g:
-                os.environ["BEDO_GEMINI_API_KEY"] = g
-                self._api_key_ready.set()
-            if o:
-                os.environ["BEDO_OPENAI_API_KEY"] = o
-            if a:
-                os.environ["BEDO_ANTHROPIC_API_KEY"] = a
-            if "actions.rag" in sys.modules:
-                try:
-                    from actions.rag import clear_rag_caches
-                    clear_rag_caches()
-                except Exception:
-                    pass
+            for field_name, env_name in (
+                ("gemini_api_key", "BEDO_GEMINI_API_KEY"),
+                ("openai_api_key", "BEDO_OPENAI_API_KEY"),
+                ("anthropic_api_key", "BEDO_ANTHROPIC_API_KEY"),
+                ("tavily_api_key", "BEDO_TAVILY_API_KEY"),
+                ("serper_api_key", "BEDO_SERPER_API_KEY"),
+            ):
+                if field_name not in cmd:
+                    continue
+                val = str(cmd.get(field_name) or "").strip()
+                if val:
+                    os.environ[env_name] = val
+                    if field_name == "gemini_api_key":
+                        self._api_key_ready.set()
+                else:
+                    os.environ.pop(env_name, None)
+            rag_dirs = cmd.get("rag_directories")
+            if isinstance(rag_dirs, list):
+                cleaned_dirs = [str(d or "").strip() for d in rag_dirs if str(d or "").strip()]
+                os.environ["BEDO_RAG_DIRS"] = os.pathsep.join(cleaned_dirs)
+            self._reset_ai_caches()
             self.emit("api_key_updated", ok=True)
             return True
 

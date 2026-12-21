@@ -81,7 +81,7 @@ contextBridge.exposeInMainWorld('twocode', {
   testAgentIntegration: (agent) => ipcRenderer.invoke('test-agent-integration', agent),
   getGHelperBridgeStatus: () => ipcRenderer.invoke('get-ghelper-bridge-status'),
   getWindowsBannerStatus: () => ipcRenderer.invoke('get-windows-banner-status'),
-  setWindowsBannerSuppression: (enabled) => ipcRenderer.invoke('set-windows-banner-suppression', enabled),
+  setWindowsBannerSuppression: (enabled, opts) => ipcRenderer.invoke('set-windows-banner-suppression', enabled, opts),
   openWindowsNotificationSettings: () => ipcRenderer.invoke('open-windows-notification-settings'),
   onWindowsBannerStatusUpdate: (cb) => {
     const listener = (_event, data) => cb(data);
@@ -163,6 +163,7 @@ contextBridge.exposeInMainWorld('twocode', {
   getDropShareStatus: () => ipcRenderer.invoke('get-drop-share-status'),
   toggleDropShareServer: (enabled) => ipcRenderer.invoke('toggle-drop-share-server', enabled),
   openDropFile: (filePath) => ipcRenderer.invoke('open-drop-file', filePath),
+  openDropFolder: () => ipcRenderer.invoke('open-drop-folder'),
   saveAllDropFiles: () => ipcRenderer.invoke('save-all-drop-files'),
   startDropDrag: (filePath) => ipcRenderer.sendSync('start-drop-drag', filePath),
   onDropShelfUpdate: (cb) => {
@@ -259,6 +260,8 @@ contextBridge.exposeInMainWorld('twocode', {
   bedoSyncIslandState: (state) => ipcRenderer.invoke('bedo:island-state', state),
   bedoPreviewVoice: (opts) => ipcRenderer.invoke('bedo:preview-voice', opts),
   startBedoBuddy: () => ipcRenderer.invoke('bedo-buddy:start'),
+  captureBedoScreen: () => ipcRenderer.invoke('bedo-buddy:capture-screen'),
+  readClipboardImage: () => ipcRenderer.invoke('clipboard:read-image'),
   askRoboVision: (payload) => ipcRenderer.invoke('ask-robo-vision', payload),
   onBedoBuddyCaptured: (cb) => {
     const listener = (_event, payload) => cb(payload);
@@ -299,5 +302,30 @@ contextBridge.exposeInMainWorld('twocode', {
     ipcRenderer.on('island-revealed', listener);
     return () => ipcRenderer.removeListener('island-revealed', listener);
   },
+  // [Bedo Operator]
+  operatorStartTask: (opts) => ipcRenderer.invoke('operator:start', opts),
+  operatorSteerTask: (opts) => ipcRenderer.invoke('operator:steer', opts),
+  operatorStopTask: (source) => ipcRenderer.invoke('operator:stop', source),
+  operatorResolveApproval: (payload) => ipcRenderer.invoke('operator:approve', payload),
+  operatorGetStatus: () => ipcRenderer.invoke('operator:status'),
+  operatorSetAgentMode: (enabled) => ipcRenderer.invoke('operator:set-agent-mode', enabled),
+  onOperatorEvent: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on('operator-event', listener);
+    return () => ipcRenderer.removeListener('operator-event', listener);
+  },
+  onOperatorStatus: (cb) => {
+    const listener = (_event, status) => cb(status);
+    ipcRenderer.on('operator-status', listener);
+    return () => ipcRenderer.removeListener('operator-status', listener);
+  },
+  // [/Bedo Operator]
+  onPeekTrigger: (cb) => {
+    const listener = (_event, payload) => cb(payload);
+    ipcRenderer.on('peek-trigger', listener);
+    return () => ipcRenderer.removeListener('peek-trigger', listener);
+  },
+  peekGetFxRates: (opts) => ipcRenderer.invoke('peek:get-fx-rates', opts),
+  peekSuppressCopy: (text) => ipcRenderer.invoke('peek:suppress-copy', text),
   quitApp: () => ipcRenderer.send('quit-app'),
 });

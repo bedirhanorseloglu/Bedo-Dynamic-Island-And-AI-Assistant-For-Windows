@@ -1,4 +1,4 @@
-export const DISMISSIBLE_RIGHT_CLICK_MODES = new Set(['notif-toast', 'hud', 'battery']);
+export const DISMISSIBLE_RIGHT_CLICK_MODES = new Set(['notif-toast', 'hud', 'battery', 'peek']);
 
 /**
  * Determines the direct 1-click right-click gesture on the island (no popup menu):

@@ -9,11 +9,20 @@ const STAGE_ROOT = path.join(ROOT, 'build', 'release-stage');
 const STAGE_ELECTRON = path.join(STAGE_ROOT, 'electron');
 const STAGE_RUNTIME = path.join(STAGE_ROOT, 'bedo-runtime');
 
-const EXCLUDED_RUNTIME_DIRS = new Set(['venv', '__pycache__', '.git']);
+const EXCLUDED_RUNTIME_DIRS = new Set([
+  'venv',
+  '__pycache__',
+  '.git',
+  'rag_index',
+  'models_cache',
+  'mem0_qdrant',
+]);
 const EXCLUDED_RUNTIME_REL = new Set([
   'config/api_keys.json',
   'memory/memory.json',
   'memory/phone_book.json',
+  'memory/mem0_history.db',
+  'wake-debug.log',
   'OKU_BENI.txt',
   'pyrightconfig.json',
   '.gitignore',
@@ -31,7 +40,7 @@ function copyFilteredRuntime(srcDir, dstDir, relBase = '') {
       copyFilteredRuntime(srcPath, dstPath, rel);
     } else {
       if (EXCLUDED_RUNTIME_REL.has(rel)) continue;
-      if (/\.bat$/i.test(entry.name)) continue;
+      if (/\.(bat|log)$/i.test(entry.name)) continue;
       fs.copyFileSync(srcPath, dstPath);
     }
   }

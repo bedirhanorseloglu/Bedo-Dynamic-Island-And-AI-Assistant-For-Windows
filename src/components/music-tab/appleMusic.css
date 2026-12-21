@@ -1,0 +1,540 @@
+/* ==========================================================================
+   Apple Music Inspired Full-Glass Layout for Bedo Music Tab
+   Modular stylesheet scoped via .music-view.theme-apple-music so it can be
+   toggled or reverted cleanly without modifying monolithic styles.css.
+   ========================================================================== */
+
+.music-view.theme-apple-music {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 20px;
+  padding: 6px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+/* Bottom-up ambient album-art glow anchored behind the dock inside .layer-expanded.
+   Uses vertical alpha masking + translucent opacity so Liquid Glass see-through is preserved. */
+.music-ambient-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 78%;
+  border-radius: 0 0 28px 28px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.56;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.68) 18%,
+    rgba(0, 0, 0, 0.34) 40%,
+    rgba(0, 0, 0, 0.12) 64%,
+    rgba(0, 0, 0, 0.03) 84%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.68) 18%,
+    rgba(0, 0, 0, 0.34) 40%,
+    rgba(0, 0, 0, 0.12) 64%,
+    rgba(0, 0, 0, 0.03) 84%,
+    transparent 100%
+  );
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.music-ambient-dock.is-paused {
+  opacity: 0.28;
+}
+
+.music-ambient-dock-img {
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  bottom: -48%;
+  width: 128%;
+  height: 190%;
+  object-fit: cover;
+  object-position: center bottom;
+  filter: blur(36px) saturate(1.85) brightness(0.92);
+  transform: translate3d(0, 0, 0) scale(1.06);
+  opacity: 0.85;
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease;
+}
+
+.music-ambient-dock.is-paused .music-ambient-dock-img {
+  transform: translate3d(0, 6px, 0) scale(1);
+  opacity: 0.65;
+}
+
+.music-ambient-dock-tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(var(--music-accent-rgb, 110, 142, 185), 0.3) 0%,
+    rgba(var(--music-accent-rgb, 110, 142, 185), 0.1) 44%,
+    transparent 100%
+  );
+}
+
+/* ---- Left Album Art ---- */
+.music-view.theme-apple-music .music-art-column {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 136px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.music-view.theme-apple-music .music-cover-art {
+  width: 136px;
+  height: 136px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(155deg, rgba(44, 46, 56, 0.85) 0%, rgba(20, 21, 28, 0.94) 100%);
+  transform-origin: center center;
+  transform: scale(1);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),
+    0 18px 34px -6px rgba(0, 0, 0, 0.55),
+    0 6px 14px rgba(var(--music-accent-rgb, 110, 142, 185), 0.2);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease;
+}
+
+.music-view.theme-apple-music.is-playing .music-cover-art.has-art {
+  transform: scale(1);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
+    0 20px 38px -8px rgba(0, 0, 0, 0.62),
+    0 8px 26px rgba(var(--music-accent-rgb, 110, 142, 185), 0.28);
+}
+
+.music-view.theme-apple-music.is-paused .music-cover-art {
+  transform: scale(0.9);
+  opacity: 0.9;
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 8px 18px -4px rgba(0, 0, 0, 0.42);
+}
+
+.music-view.theme-apple-music .music-cover-art:hover {
+  transform: scale(1.025);
+  opacity: 1;
+}
+
+.music-view.theme-apple-music.is-paused .music-cover-art:hover {
+  transform: scale(0.93);
+}
+
+/* ---- Right Panel ---- */
+.music-view.theme-apple-music .music-right-panel {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 136px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: visible;
+}
+
+/* Hide EQ bars inside the expanded Apple Music card */
+.music-view.theme-apple-music .music-header-eq {
+  display: none;
+}
+
+/* ---- Track Metadata & Lyrics ---- */
+.music-view.theme-apple-music .music-track-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.music-view.theme-apple-music .music-track-header {
+  gap: 7px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.music-view.theme-apple-music .music-track-title-inline {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.music-view.theme-apple-music .music-track-artist {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.music-view.theme-apple-music .music-primary-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.music-view.theme-apple-music .music-lyrics-box {
+  margin: 0;
+  gap: 3px;
+  justify-content: center;
+}
+
+.music-view.theme-apple-music .lyric-line-active {
+  font-size: clamp(15.5px, 2.3vw, 17.5px);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.96);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25);
+}
+
+.music-view.theme-apple-music .lyric-line-next {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.66);
+  line-height: 1.3;
+}
+
+/* Bigger expressive active line only when synced lyrics view is active */
+.music-view.theme-apple-music.is-lyrics-mode .lyric-line-active {
+  font-size: clamp(16.5px, 2.5vw, 18.5px);
+  font-weight: 700;
+  -webkit-line-clamp: 1;
+}
+
+.music-view.theme-apple-music.is-lyrics-mode .lyric-line-next {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.44);
+}
+
+/* ---- Full-Width Apple Music Scrubber (timestamps underneath) ---- */
+.music-view.theme-apple-music .music-progress-row.am-scrubber {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.music-view.theme-apple-music .music-scrubber-track {
+  flex: none;
+  width: 100%;
+  height: 14px;
+}
+
+.music-view.theme-apple-music .music-scrubber-rail {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: height 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+
+.music-view.theme-apple-music .music-scrubber-track:not(.is-disabled):hover .music-scrubber-rail,
+.music-view.theme-apple-music .music-scrubber-track.is-scrubbing .music-scrubber-rail {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.music-view.theme-apple-music .music-scrubber-fill {
+  background: rgba(255, 255, 255, 0.88);
+  transition: transform 0.45s linear, background 0.18s ease;
+}
+
+.music-view.theme-apple-music .music-scrubber-track:not(.is-disabled):hover .music-scrubber-fill,
+.music-view.theme-apple-music .music-scrubber-track.is-scrubbing .music-scrubber-fill {
+  background: #ffffff;
+}
+
+.music-view.theme-apple-music .music-scrubber-thumb {
+  width: 11px;
+  height: 11px;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.5);
+  transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.music-view.theme-apple-music .music-scrubber-track.is-scrubbing .music-scrubber-thumb {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.music-am-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1;
+}
+
+.music-view.theme-apple-music .music-time-label {
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.54);
+}
+
+/* ---- Bottom Controls Row (Mathematically Centered Frameless Icons) ---- */
+.music-view.theme-apple-music .music-controls-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.music-view.theme-apple-music .music-controls-row:has(.music-transport-center)::before {
+  content: none;
+  display: none;
+}
+
+.music-view.theme-apple-music .music-controls-row.has-service-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.music-am-left-spacer {
+  min-width: 0;
+}
+
+/* Frameless Apple Music transport */
+.music-view.theme-apple-music .music-transport-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+.music-view.theme-apple-music .transport-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+}
+
+.music-view.theme-apple-music .transport-icon-btn:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.music-view.theme-apple-music .transport-icon-btn:not(:disabled):active {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(0.88);
+}
+
+.music-view.theme-apple-music .transport-play-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.music-view.theme-apple-music .transport-play-circle:hover {
+  background: rgba(255, 255, 255, 0.14);
+  transform: scale(1.07);
+}
+
+.music-view.theme-apple-music .transport-play-circle:active {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(0.88);
+}
+
+/* Right utility actions (Lyrics toggle + AirPlay) */
+.music-am-utils {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.music-am-util-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.16s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.music-am-util-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.music-am-util-btn.is-active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.music-am-util-btn:active {
+  transform: scale(0.88);
+}
+
+.music-view.theme-apple-music .music-device-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.music-view.theme-apple-music .music-device-btn:hover,
+.music-view.theme-apple-music .music-device-btn.is-open {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  transform: none;
+}
+
+.music-view.theme-apple-music .music-device-btn:active {
+  transform: scale(0.88);
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 540px) {
+  .music-view.theme-apple-music {
+    gap: 14px;
+    padding: 10px 12px;
+  }
+
+  .music-view.theme-apple-music .music-art-column {
+    flex-basis: 100px;
+  }
+
+  .music-view.theme-apple-music .music-cover-art {
+    width: 100px;
+    height: 100px;
+    border-radius: 12px;
+  }
+
+  .music-view.theme-apple-music .music-right-panel {
+    height: 104px;
+  }
+
+  .music-view.theme-apple-music .music-transport-center {
+    gap: 10px;
+  }
+}
+
+/* ---- Light Theme Harmony ---- */
+:root[data-theme="light"] .music-ambient-dock {
+  opacity: 0.36;
+}
+
+:root[data-theme="light"] .music-ambient-dock.is-paused {
+  opacity: 0.18;
+}
+
+:root[data-theme="light"] .music-ambient-dock-img {
+  filter: blur(40px) saturate(1.55) brightness(1.06);
+}
+
+:root[data-theme="light"] .music-ambient-dock-tint {
+  background: linear-gradient(
+    to top,
+    rgba(var(--music-accent-rgb, 110, 142, 185), 0.22) 0%,
+    rgba(var(--music-accent-rgb, 110, 142, 185), 0.06) 45%,
+    transparent 100%
+  );
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-track-title-inline,
+:root[data-theme="light"] .music-view.theme-apple-music .lyric-line-active {
+  color: rgba(15, 23, 42, 0.94);
+  text-shadow: none;
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-track-artist,
+:root[data-theme="light"] .music-view.theme-apple-music .lyric-line-next,
+:root[data-theme="light"] .music-view.theme-apple-music .music-time-label {
+  color: rgba(15, 23, 42, 0.58);
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-scrubber-rail {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-scrubber-fill {
+  background: rgba(15, 23, 42, 0.82);
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-transport-center,
+:root[data-theme="light"] .music-view.theme-apple-music .music-device-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .transport-icon-btn,
+:root[data-theme="light"] .music-view.theme-apple-music .transport-play-circle {
+  background: transparent;
+  box-shadow: none;
+  color: rgba(15, 23, 42, 0.92);
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-am-util-btn,
+:root[data-theme="light"] .music-view.theme-apple-music .music-device-btn {
+  color: rgba(15, 23, 42, 0.58);
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .transport-icon-btn:not(:disabled):hover,
+:root[data-theme="light"] .music-view.theme-apple-music .transport-play-circle:hover,
+:root[data-theme="light"] .music-view.theme-apple-music .music-am-util-btn:hover,
+:root[data-theme="light"] .music-view.theme-apple-music .music-device-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .music-view.theme-apple-music .music-am-util-btn.is-active {
+  background: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}

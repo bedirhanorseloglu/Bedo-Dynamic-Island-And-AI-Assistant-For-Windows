@@ -23,6 +23,19 @@ const https = require('https');
 const dns = require('dns');
 const os = require('os');
 const fs = require('fs');
+const { fileURLToPath } = require('url');
+const { executeLocalRagSearch } = require('./local-rag-bridge.cjs');
+const { analyzeScreenImage } = require('./robo-vision.cjs');
+const {
+  isSafeLaunchUri,
+  extractGmailEntryLink,
+  extractExecutableNameFromShortcut,
+  resolveShortcutExecutableName,
+  resolveShortcutToastClsid,
+  parseToastPayloadXml,
+  toastXmlMatchesNotification,
+  resolveNotificationActivationPlan,
+} = require('./notification-activator.cjs');
 const {
   resolveBackgroundPollIntervals,
   computeCursorPollDelay,
@@ -73,14 +86,34 @@ const {
 } = require('./ghelper-service.cjs');
 const { createPerfMonitor } = require('./perf-monitor.cjs');
 const { BedoService } = require('./bedo-service.cjs');
+// [Bedo Operator]
+const { OperatorBridge } = require('./operator-bridge.cjs');
+// [/Bedo Operator]
 const { ensurePythonRuntimeBackground, getAvailablePythonExe, getPythonBootstrapStatus } = require('./python-bootstrap.cjs');
 const { isKickStream, fetchKickStreamerCover } = require('./kick-cover.cjs');
+const { fetchYouTubeHdThumbnail } = require('./youtube-cover.cjs');
 const { queryWindowsBatteryEta } = require('./battery-eta.cjs');
 const { createWindowsBannerSuppressor } = require('./win-banner-suppressor.cjs');
 const { syncWindowsStartup } = require('./startup-policy.cjs');
+const { createPeekWatcher } = require('./peek-watcher.cjs');
+const { createFxService } = require('./peek-fx-service.cjs');
+const {
+  DEFAULT_GEMINI_FALLBACK_CHAIN,
+  PREFERRED_FAST_GEMINI,
+  DEFAULT_GEMINI_AUDIO_TRANSCRIPTION_MODELS,
+  parseGeminiVersionTuple,
+  compareGeminiVersionTuples,
+  rankGeminiModels,
+  isGeminiAuthError,
+  isGeminiModelUnavailableError,
+} = require('./gemini-models.cjs');
 const perfMonitor = createPerfMonitor();
 let bedoService = null;
+// [Bedo Operator]
+let operatorBridge = null;
+// [/Bedo Operator]
 let windowsBannerSuppressor = null;
+let modeBannerSuppressionOverride = false;
 
 function getWindowsBannerSuppressor() {
   if (!windowsBannerSuppressor) {
@@ -101,8 +134,11 @@ function broadcastWindowsBannerStatus() {
 
 function syncWindowsBannerSuppressorBackground() {
   try {
+    const effectiveBannerSettings = modeBannerSuppressionOverride
+      ? { ...userSettings, suppressWindowsBanners: true, windowsNotifications: true }
+      : userSettings;
     return getWindowsBannerSuppressor()
-      .syncWithSettings(userSettings)
+      .syncWithSettings(effectiveBannerSettings)
       .then((res) => {
         broadcastWindowsBannerStatus();
         return res;
@@ -405,11 +441,28 @@ function hasConfiguredGeminiKey() {
   return Boolean(String(userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '').trim());
 }
 
+function getLocalRagEnvOverrides() {
+  const dirs = Array.isArray(userSettings.ragDirectories)
+    ? userSettings.ragDirectories.map((d) => String(d || '').trim()).filter(Boolean)
+    : [];
+  return {
+    BEDO_GEMINI_API_KEY: userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '',
+    BEDO_OPENAI_API_KEY: userSettings.codexApiKey || userSettings.openaiApiKey || process.env.OPENAI_API_KEY || '',
+    BEDO_ANTHROPIC_API_KEY: userSettings.claudeApiKey || process.env.ANTHROPIC_API_KEY || '',
+    BEDO_TAVILY_API_KEY: userSettings.tavilyApiKey || process.env.TAVILY_API_KEY || '',
+    BEDO_SERPER_API_KEY: userSettings.serperApiKey || process.env.SERPER_API_KEY || '',
+    ...(dirs.length > 0 ? { BEDO_RAG_DIRS: dirs.join(path.delimiter) } : {}),
+  };
+}
+
 function buildDefaultBedoStartOptions({ startPaused = true } = {}) {
   return {
     apiKey: userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '',
-    openaiApiKey: userSettings.codexApiKey || process.env.OPENAI_API_KEY || '',
+    openaiApiKey: userSettings.codexApiKey || userSettings.openaiApiKey || process.env.OPENAI_API_KEY || '',
     anthropicApiKey: userSettings.claudeApiKey || process.env.ANTHROPIC_API_KEY || '',
+    tavilyApiKey: userSettings.tavilyApiKey || process.env.TAVILY_API_KEY || '',
+    serperApiKey: userSettings.serperApiKey || process.env.SERPER_API_KEY || '',
+    ragDirectories: Array.isArray(userSettings.ragDirectories) ? userSettings.ragDirectories : [],
     voice: userSettings.bedoVoice || 'Charon',
     speakerVolume: Number.isFinite(Number(userSettings.bedoSpeakerVolume))
       ? Number(userSettings.bedoSpeakerVolume)
@@ -452,6 +505,40 @@ function getBedoService() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('bedo-event', msg);
     }
+    // [Bedo Operator]
+    if (msg?.type === 'operator_voice_task') {
+      const voiceGoal = String(msg.goal || '').trim();
+      if (voiceGoal) {
+        try {
+          // Pause live microphone listening while Operator executes multi-step GUI actions
+          try { bedoService?.setPaused?.(true); } catch {}
+          const preferredVoiceOpProvider =
+            userSettings.geminiApiKey && userSettings.geminiEnabled !== false
+              ? 'gemini'
+              : (userSettings.codexApiKey || userSettings.openaiApiKey) && userSettings.codexEnabled !== false
+                ? 'openai'
+                : 'anthropic';
+          const bridge = getOperatorBridge();
+          const curState = bridge.getStatus()?.state;
+          if (curState === 'running' || curState === 'awaiting_approval') {
+            bridge.steerTask({
+              text: voiceGoal,
+              provider: preferredVoiceOpProvider,
+              language: normalizeLanguage(userSettings.language) || 'tr',
+              source: 'voice',
+            });
+          } else {
+            bridge.startTask({
+              goal: voiceGoal,
+              provider: preferredVoiceOpProvider,
+              language: normalizeLanguage(userSettings.language) || 'tr',
+              source: 'voice',
+            });
+          }
+        } catch {}
+      }
+    }
+    // [/Bedo Operator]
   });
   bedoService.on('status', (status) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -463,6 +550,74 @@ function getBedoService() {
   });
   return bedoService;
 }
+
+// [Bedo Operator]
+function getOperatorBridge() {
+  if (operatorBridge) return operatorBridge;
+  operatorBridge = new OperatorBridge({
+    electronApp: app,
+    BrowserWindow,
+    globalShortcut,
+    screen,
+    getSettingsFn: () => userSettings,
+    onRevealIslandFn: () => {
+      try {
+        showIslandWindow?.({ focus: false });
+      } catch {}
+    },
+    onPrepareDesktopTaskFn: () => {
+      let mainHwnd = 0;
+      try {
+        mainHwnd = Number(getMainWindowHwndString()) || 0;
+      } catch {}
+      try {
+        // Release keyboard/OS focus from Dynamic Island back to the underlying user window
+        if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
+          mainWindow.blur();
+        }
+      } catch {}
+      return { mainHwnd };
+    },
+  });
+  operatorBridge.on('event', (ev) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.webContents.send('operator-event', ev);
+      } catch {}
+    }
+    try {
+      if (ev?.type === 'task_completed' || ev?.type === 'task_error' || ev?.type === 'task_stopped') {
+        const goal = String(ev.goal || '').trim();
+        const assistantText =
+          ev.type === 'task_completed'
+            ? String(ev.summary || '').trim()
+            : ev.type === 'task_error'
+              ? String(ev.error || '').trim()
+              : String(ev.reason || '').trim();
+        if (goal && assistantText) {
+          appendBedoChatEntry({
+            userText: goal,
+            assistantText,
+            provider: 'Bedo Operator',
+            source: 'text',
+          });
+        }
+      }
+    } catch {}
+  });
+  operatorBridge.on('status', (status) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.webContents.send('operator-status', status);
+      } catch {}
+    }
+  });
+  operatorBridge.on('stderr', (line) => {
+    console.warn('[Operator]', line);
+  });
+  return operatorBridge;
+}
+// [/Bedo Operator]
 
 const earlyGpuSettings = (() => {
   try {
@@ -583,8 +738,32 @@ const MODE_DIMENSIONS = {
   'focus-bar': { bodyWidth: 110, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
   'focus-bar-media': { bodyWidth: 104, height: 26, earRadius: 8, bottomRadius: 13, droplet: 1 },
   'bedo-live': { bodyWidth: 256, height: 32, earRadius: 10, bottomRadius: 16, droplet: 0 },
+  // [Bedo Operator]
+  'operator-live': { bodyWidth: 344, height: 36, earRadius: 10, bottomRadius: 18, droplet: 0 },
+  // [/Bedo Operator]
+  peek: { bodyWidth: 420, height: 68, earRadius: 0, bottomRadius: 24, droplet: 0 },
   expanded: { bodyWidth: 620, height: 286, earRadius: 0, bottomRadius: 24, droplet: 0 },
 };
+
+let peekFxService = null;
+let peekWatcher = null;
+
+function getPeekFxService() {
+  if (!peekFxService) {
+    peekFxService = createFxService({
+      cacheFilePath: path.join(app.getPath('userData'), 'peek-fx-cache.json'),
+    });
+  }
+  return peekFxService;
+}
+
+function syncPeekWatcherState() {
+  if (!peekWatcher) return;
+  peekWatcher.syncActiveState({
+    enabled: userSettings.contextualPeekEnabled !== false,
+    blocked: Boolean(gameModeActive || isSystemLockedOrSuspended || isIslandManuallyHidden),
+  });
+}
 
 let mainWindow = null;
 let settingsWindow = null;
@@ -597,6 +776,7 @@ let lastMediaArtist = '';
 let lastMediaSourceApp = '';
 let cachedThumbnail = '';
 let cachedThumbnailIsKick = false;
+let hdCoverAttemptedKey = '';
 let cachedLyrics = [];
 let lyricsCacheMap = new Map();
 let lyricsRequestId = 0;
@@ -609,7 +789,50 @@ function setBoundedCache(cache, key, value, limit) {
   while (cache.size > limit) cache.delete(cache.keys().next().value);
 }
 
-async function fetchAlbumCover(title, artist, album) {
+function getDataUrlMinDimension(dataUrl) {
+  try {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return 0;
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return 0;
+    const buf = Buffer.from(dataUrl.slice(commaIdx + 1), 'base64');
+    if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+      const w = buf.readUInt32BE(16);
+      const h = buf.readUInt32BE(20);
+      if (w > 0 && h > 0) return Math.min(w, h);
+    }
+    const img = nativeImage.createFromBuffer(buf);
+    if (!img || img.isEmpty()) return 0;
+    const size = img.getSize();
+    return Math.min(size.width || 0, size.height || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function normalizeMatchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/\(.*?\)|\[.*?\]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isCoverMetadataMatch(queryTitle, queryArtist, candTitle, candArtist) {
+  const qt = normalizeMatchText(queryTitle);
+  const qa = normalizeMatchText(queryArtist);
+  const ct = normalizeMatchText(candTitle);
+  const ca = normalizeMatchText(candArtist);
+  if (!qt || !ct) return false;
+  const titleMatch = ct === qt || ct.includes(qt) || qt.includes(ct);
+  if (!titleMatch) return false;
+  if (!qa) return true;
+  if (!ca) return false;
+  return ca === qa || ca.includes(qa) || qa.includes(ca);
+}
+
+async function fetchAlbumCover(title, artist, album, options = {}) {
+  const { requireExactMatch = false } = options;
   if (!title) return '';
   if (isKickStream(title, artist, album)) {
     const kickCacheKey = `kick__${artist || ''}__${title}`.toLowerCase();
@@ -633,7 +856,7 @@ async function fetchAlbumCover(title, artist, album) {
     .replace(/VEVO$/i, '')
     .trim();
 
-  const cacheKey = `${cleanArtist}__${cleanTitle}`.toLowerCase();
+  const cacheKey = `${requireExactMatch ? 'exact__' : ''}${cleanArtist}__${cleanTitle}`.toLowerCase();
   if (coverCacheMap.has(cacheKey)) {
     return coverCacheMap.get(cacheKey);
   }
@@ -658,8 +881,15 @@ async function fetchAlbumCover(title, artist, album) {
             res.on('end', () => {
               try {
                 const parsed = JSON.parse(body);
-                if (parsed.results && parsed.results.length > 0 && parsed.results[0].artworkUrl100) {
-                  return resolve(parsed.results[0].artworkUrl100.replace('100x100bb', '600x600bb'));
+                const first = parsed.results && parsed.results[0];
+                if (first && first.artworkUrl100) {
+                  if (
+                    requireExactMatch &&
+                    !isCoverMetadataMatch(cleanTitle, cleanArtist, first.trackName, first.artistName)
+                  ) {
+                    return resolve('');
+                  }
+                  return resolve(first.artworkUrl100.replace('100x100bb', '600x600bb'));
                 }
               } catch {}
               resolve('');
@@ -691,8 +921,16 @@ async function fetchAlbumCover(title, artist, album) {
             res.on('end', () => {
               try {
                 const parsed = JSON.parse(body);
-                if (parsed.data && parsed.data.length > 0 && parsed.data[0].album && parsed.data[0].album.cover_big) {
-                  return resolve(parsed.data[0].album.cover_big);
+                const first = parsed.data && parsed.data[0];
+                const hiResCover = first && first.album && (first.album.cover_xl || first.album.cover_big);
+                if (hiResCover) {
+                  if (
+                    requireExactMatch &&
+                    !isCoverMetadataMatch(cleanTitle, cleanArtist, first.title, first.artist && first.artist.name)
+                  ) {
+                    return resolve('');
+                  }
+                  return resolve(hiResCover);
                 }
               } catch {}
               resolve('');
@@ -840,6 +1078,7 @@ let userSettings = {
   eyeColorHex: '#ffffff',
   suppressWindowsBanners: false,
   lastSeenReleaseVersion: '',
+  contextualPeekEnabled: true,
   gameOptEnabled: true,
   gameOptHideIsland: true,
   gameOptPauseAnimations: true,
@@ -1123,7 +1362,29 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
   const prevOnboarding = Boolean(userSettings.onboardingCompleted);
   const prevSuppressBanners = Boolean(userSettings.suppressWindowsBanners);
   const prevWinNotifs = userSettings.windowsNotifications !== false;
+  const prevGeminiKey = String(userSettings.geminiApiKey || '').trim();
   userSettings = { ...userSettings, ...(nextSettings || {}) };
+  if (
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiApiKey') &&
+    String(userSettings.geminiApiKey || '').trim() !== prevGeminiKey
+  ) {
+    _lastWorkingModel.gemini = '';
+    for (const k of _discoveredModelCache.keys()) {
+      if (String(k).startsWith('gemini:')) _discoveredModelCache.delete(k);
+    }
+    for (const k of _modelCooldownUntil.keys()) {
+      const ks = String(k);
+      if (
+        ks.startsWith('gemini-') ||
+        ks.endsWith(':react') ||
+        ks.endsWith(':native_search') ||
+        ks.endsWith(':synth') ||
+        ks.endsWith(':vision')
+      ) {
+        _modelCooldownUntil.delete(k);
+      }
+    }
+  }
   if (!prevOnboarding && userSettings.onboardingCompleted === true && !userSettings.lastSeenReleaseVersion) {
     // Fresh installs completing onboarding shouldn't immediately be shown a release popup too.
     userSettings.lastSeenReleaseVersion = app.getVersion();
@@ -1148,16 +1409,25 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
     registerGlobalShortcuts();
   }
   if (
-    (Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiApiKey') ||
-      Object.prototype.hasOwnProperty.call(nextSettings || {}, 'codexApiKey') ||
-      Object.prototype.hasOwnProperty.call(nextSettings || {}, 'claudeApiKey')) &&
-    bedoService
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiApiKey') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'codexApiKey') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'openaiApiKey') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'claudeApiKey') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'anthropicApiKey') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiEnabled') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'codexEnabled') ||
+    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'claudeEnabled')
   ) {
-    bedoService.setProviderKeys({
-      geminiApiKey: userSettings.geminiApiKey || '',
-      openaiApiKey: userSettings.codexApiKey || '',
-      anthropicApiKey: userSettings.claudeApiKey || '',
-    });
+    if (bedoService) {
+      bedoService.setProviderKeys({
+        geminiApiKey: userSettings.geminiApiKey || '',
+        openaiApiKey: userSettings.codexApiKey || userSettings.openaiApiKey || '',
+        anthropicApiKey: userSettings.claudeApiKey || userSettings.anthropicApiKey || '',
+      });
+    }
+    try {
+      operatorBridge?.updateApiKeys?.();
+    } catch {}
   }
   if (
     Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiApiKey') &&
@@ -1210,6 +1480,7 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
     settingsWindow.webContents.send('settings-updated', userSettings);
   }
   syncGameModeState();
+  syncPeekWatcherState();
   if (normalizeLanguage(userSettings.language) !== prevLang && tray) {
     buildTrayContextMenu();
   }
@@ -1698,7 +1969,7 @@ async function fetchLyricsFromLrclib(title, artist) {
     ? titleParts.join(' - ').trim()
     : cleanTitle;
 
-  const cacheKey = `${cleanArtist}__${cleanTitle}`.toLowerCase();
+  const cacheKey = `${requireExactMatch ? 'exact__' : ''}${cleanArtist}__${cleanTitle}`.toLowerCase();
   if (lyricsCacheMap.has(cacheKey)) {
     return lyricsCacheMap.get(cacheKey);
   }
@@ -1745,15 +2016,268 @@ async function fetchLyricsFromLrclib(title, artist) {
 let isPollingMedia = false;
 let pendingMediaRepoll = false;
 let lastMediaPollAt = 0;
+let mediaControlSeq = 0;
+let lastMediaControlAt = 0;
+const pendingFastMediaCommands = new Map();
+
+function broadcastMediaState() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('media-update', lastMediaState);
+  }
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.webContents.send('media-update', lastMediaState);
+  }
+}
+
+async function applyMediaSnapshot(data, action = 'status') {
+  let sessionActive = Boolean(data && data.hasSession);
+  // Only check closed browser tabs on passive background status polls — NEVER block user transport clicks!
+  if (
+    action === 'status' &&
+    Date.now() - lastMediaControlAt > 4000 &&
+    sessionActive &&
+    !data.isPlaying &&
+    data.title &&
+    isBrowserMediaSource(data.sourceApp)
+  ) {
+    const tabExists = await checkBrowserMediaTabExists(data.sourceApp, data.title, data.artist);
+    if (!tabExists) {
+      sessionActive = false;
+    }
+  }
+
+  let titleChanged = false;
+  if (sessionActive) {
+    titleChanged = data.title !== lastMediaTitle || data.artist !== lastMediaArtist;
+    if (
+      action === 'status' &&
+      titleChanged &&
+      !data.isPlaying &&
+      lastMediaState.hasSession
+    ) {
+      return { state: lastMediaState, titleChanged: false };
+    }
+    lastMediaSourceApp = data.sourceApp || '';
+    if (titleChanged) {
+      lastMediaTitle = data.title;
+      lastMediaArtist = data.artist || '';
+      cachedThumbnail = '';
+      cachedThumbnailIsKick = false;
+      hdCoverAttemptedKey = '';
+      cachedLyrics = [];
+      lyricsLookupKey = `${data.artist || ''}__${data.title || ''}`.toLowerCase();
+      lyricsRequestId += 1;
+      lastMediaState = { ...lastMediaState, lyrics: [] };
+    }
+
+    // 1. Resolve Cover Art (Kick streamer avatar takes priority over browser SMTC icon; otherwise SMTC or iTunes/Deezer)
+    const kickStream = isKickStream(data.title, data.artist, data.album);
+    if (kickStream) {
+      if (!cachedThumbnailIsKick) {
+        const requestedTitle = data.title;
+        const requestedArtist = data.artist || '';
+        fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
+          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+          if (coverUrl) {
+            cachedThumbnail = coverUrl;
+            cachedThumbnailIsKick = true;
+            if (lastMediaState.thumbnail !== coverUrl) {
+              lastMediaState.thumbnail = coverUrl;
+              broadcastMediaState();
+            }
+          }
+        });
+      }
+    } else if (data.thumbnail && data.thumbnail.startsWith('data:image/')) {
+      const currentIsHiResRemote = /^https?:\/\//i.test(cachedThumbnail);
+      if (!currentIsHiResRemote) {
+        cachedThumbnail = data.thumbnail;
+      }
+      const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
+      const minSide = getDataUrlMinDimension(data.thumbnail);
+      if (minSide > 0 && minSide < 320 && hdCoverAttemptedKey !== trackKey) {
+        hdCoverAttemptedKey = trackKey;
+        const requestedTitle = data.title;
+        const requestedArtist = data.artist || '';
+        const requestedSourceApp = data.sourceApp || '';
+        (async () => {
+          let coverUrl = '';
+          const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
+            requestedSourceApp
+          );
+          if (prefersMusicCatalog) {
+            coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+          } else {
+            coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist);
+            if (!coverUrl) {
+              coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+            }
+          }
+          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+          if (coverUrl && lastMediaState.thumbnail !== coverUrl) {
+            cachedThumbnail = coverUrl;
+            lastMediaState.thumbnail = coverUrl;
+            broadcastMediaState();
+          }
+        })();
+      }
+    } else if (cachedThumbnail && cachedThumbnail.startsWith('data:image/')) {
+      const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
+      const minSide = getDataUrlMinDimension(cachedThumbnail);
+      if (minSide > 0 && minSide < 320 && hdCoverAttemptedKey !== trackKey) {
+        hdCoverAttemptedKey = trackKey;
+        const requestedTitle = data.title;
+        const requestedArtist = data.artist || '';
+        const requestedSourceApp = data.sourceApp || '';
+        (async () => {
+          let coverUrl = '';
+          const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
+            requestedSourceApp
+          );
+          if (prefersMusicCatalog) {
+            coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+          } else {
+            coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist);
+            if (!coverUrl) {
+              coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+            }
+          }
+          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+          if (coverUrl && lastMediaState.thumbnail !== coverUrl) {
+            cachedThumbnail = coverUrl;
+            lastMediaState.thumbnail = coverUrl;
+            broadcastMediaState();
+          }
+        })();
+      }
+    } else if (titleChanged || !cachedThumbnail) {
+      const requestedTitle = data.title;
+      const requestedArtist = data.artist || '';
+      fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
+        if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+        if (coverUrl && (!lastMediaState.thumbnail || lastMediaState.thumbnail !== coverUrl)) {
+          cachedThumbnail = coverUrl;
+          lastMediaState.thumbnail = coverUrl;
+          broadcastMediaState();
+        }
+      });
+    }
+
+    // 2. Resolve Lyrics
+    if (titleChanged || (!lyricsLookupKey && data.title)) {
+      const requestId = lyricsRequestId;
+      const requestedTitle = data.title;
+      const requestedArtist = data.artist || '';
+      fetchLyricsFromLrclib(requestedTitle, requestedArtist).then((lrc) => {
+        if (
+          requestId !== lyricsRequestId ||
+          requestedTitle !== lastMediaTitle ||
+          requestedArtist !== lastMediaArtist
+        ) return;
+        cachedLyrics = lrc || [];
+        lastMediaState = { ...lastMediaState, lyrics: cachedLyrics };
+        broadcastMediaState();
+      });
+    }
+
+    lastMediaState = {
+      ...data,
+      thumbnail: kickStream ? (cachedThumbnail || '') : (cachedThumbnail || data.thumbnail || ''),
+      lyrics: cachedLyrics,
+    };
+  } else {
+    lastMediaTitle = '';
+    lastMediaArtist = '';
+    lastMediaSourceApp = '';
+    cachedThumbnail = '';
+    cachedThumbnailIsKick = false;
+    hdCoverAttemptedKey = '';
+    cachedLyrics = [];
+    lyricsLookupKey = '';
+    lastMediaState = { ...EMPTY_MEDIA_STATE };
+  }
+
+  broadcastMediaState();
+  return { state: lastMediaState, titleChanged };
+}
+
+function sendFastMediaControl(rawAction, value = null) {
+  const action = String(rawAction || '').trim().toLowerCase();
+  if (!action) return Promise.resolve(lastMediaState);
+
+  lastMediaControlAt = Date.now();
+  const seq = ++mediaControlSeq;
+
+  // Immediate optimistic update on main-process state so renderer responds at 0ms
+  if (lastMediaState && lastMediaState.hasSession) {
+    if (action === 'playpause') {
+      lastMediaState = { ...lastMediaState, isPlaying: !lastMediaState.isPlaying };
+      broadcastMediaState();
+    } else if (action === 'seek' && typeof value === 'number' && Number.isFinite(value)) {
+      const dur = Number(lastMediaState.duration) || 0;
+      const clamped = dur > 0 ? Math.max(0, Math.min(dur, value)) : Math.max(0, value);
+      lastMediaState = { ...lastMediaState, position: Math.round(clamped * 10) / 10 };
+      broadcastMediaState();
+    } else if (action === 'next' || action === 'prev') {
+      lastMediaState = { ...lastMediaState, position: 0 };
+      broadcastMediaState();
+    }
+  }
+
+  const canUseFastWatcher = Boolean(
+    process.platform === 'win32' &&
+      systemWatcherProc &&
+      systemWatcherProc.stdin &&
+      !systemWatcherProc.stdin.destroyed
+  );
+
+  if (!canUseFastWatcher) {
+    return pollWindowsMedia(action, value).then((res) => {
+      scheduleNextMediaPoll(action === 'next' || action === 'prev' ? 350 : undefined);
+      return res;
+    });
+  }
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      if (!pendingFastMediaCommands.has(seq)) return;
+      pendingFastMediaCommands.delete(seq);
+      // Fallback to win-media.ps1 only if watcher didn't answer in time
+      pollWindowsMedia(action, value).then((res) => {
+        scheduleNextMediaPoll();
+        resolve(res);
+      });
+    }, 900);
+
+    pendingFastMediaCommands.set(seq, { resolve, timer, action });
+    try {
+      const posArg = action === 'seek' && typeof value === 'number' && Number.isFinite(value)
+        ? String(Math.max(0, value))
+        : '';
+      const safeSource = String(lastMediaSourceApp || '').replace(/[\r\n]/g, '');
+      systemWatcherProc.stdin.write(`media-cmd:${seq}:${action}:${posArg}:${safeSource}\n`);
+    } catch {
+      clearTimeout(timer);
+      pendingFastMediaCommands.delete(seq);
+      pollWindowsMedia(action, value).then((res) => {
+        scheduleNextMediaPoll();
+        resolve(res);
+      });
+    }
+  });
+}
+
 function pollWindowsMedia(action = 'status', value = null) {
   return new Promise((resolve) => {
-    if (gameModeActive && action === 'status') return resolve(lastMediaState);
-    if (isPollingMedia && action === 'status') {
+    const normalizedAction = String(action || 'status').trim().toLowerCase();
+    if (gameModeActive && normalizedAction === 'status') return resolve(lastMediaState);
+    if (isPollingMedia && normalizedAction === 'status') {
       pendingMediaRepoll = true;
       return resolve(lastMediaState);
     }
     isPollingMedia = true;
-    lastMediaPollAt = Date.now();
+    const pollStartedAt = Date.now();
+    lastMediaPollAt = pollStartedAt;
     const scriptPath = resolveScriptPath('win-media.ps1');
     const args = [
       '-WindowStyle',
@@ -1764,13 +2288,13 @@ function pollWindowsMedia(action = 'status', value = null) {
       '-File',
       scriptPath,
       '-Action',
-      action,
+      normalizedAction,
       '-LastTitle',
       cachedThumbnail ? lastMediaTitle || '' : '',
       '-LastSourceApp',
       lastMediaSourceApp || '',
     ];
-    if (action === 'seek' && typeof value === 'number') {
+    if (normalizedAction === 'seek' && typeof value === 'number') {
       args.push('-Position', String(Math.max(0, value)));
     }
 
@@ -1783,131 +2307,15 @@ function pollWindowsMedia(action = 'status', value = null) {
       if (err || !stdout) {
         return resolve(lastMediaState);
       }
+      // Drop stale passive status poll if the user clicked a media control while this poll was in flight
+      if (normalizedAction === 'status' && lastMediaControlAt > pollStartedAt) {
+        return resolve(lastMediaState);
+      }
       try {
         const line = stdout.trim().split(/\r?\n/).pop();
         const data = JSON.parse(line);
-        let sessionActive = Boolean(data && data.hasSession);
-        if (sessionActive && !data.isPlaying && data.title && isBrowserMediaSource(data.sourceApp)) {
-          const tabExists = await checkBrowserMediaTabExists(data.sourceApp, data.title, data.artist);
-          if (!tabExists) {
-            sessionActive = false;
-          }
-        }
-        if (sessionActive) {
-          const titleChanged = data.title !== lastMediaTitle || data.artist !== lastMediaArtist;
-          if (
-            action === 'status' &&
-            titleChanged &&
-            !data.isPlaying &&
-            lastMediaState.hasSession
-          ) {
-            return resolve(lastMediaState);
-          }
-          lastMediaSourceApp = data.sourceApp || '';
-          if (titleChanged) {
-            lastMediaTitle = data.title;
-            lastMediaArtist = data.artist || '';
-            cachedThumbnail = '';
-            cachedThumbnailIsKick = false;
-            cachedLyrics = [];
-            lyricsLookupKey = `${data.artist || ''}__${data.title || ''}`.toLowerCase();
-            lyricsRequestId += 1;
-            lastMediaState = { ...lastMediaState, lyrics: [] };
-          }
-
-          // 1. Resolve Cover Art (Kick streamer avatar takes priority over browser SMTC icon; otherwise SMTC or iTunes/Deezer)
-          const kickStream = isKickStream(data.title, data.artist, data.album);
-          if (kickStream) {
-            if (!cachedThumbnailIsKick) {
-              const requestedTitle = data.title;
-              const requestedArtist = data.artist || '';
-              fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
-                if (
-                  requestedTitle !== lastMediaTitle ||
-                  requestedArtist !== lastMediaArtist
-                ) return;
-                if (coverUrl) {
-                  cachedThumbnail = coverUrl;
-                  cachedThumbnailIsKick = true;
-                  if (lastMediaState.thumbnail !== coverUrl) {
-                    lastMediaState.thumbnail = coverUrl;
-                    if (mainWindow && !mainWindow.isDestroyed()) {
-                      mainWindow.webContents.send('media-update', lastMediaState);
-                    }
-                    if (settingsWindow && !settingsWindow.isDestroyed()) {
-                      settingsWindow.webContents.send('media-update', lastMediaState);
-                    }
-                  }
-                }
-              });
-            }
-          } else if (data.thumbnail && data.thumbnail.startsWith('data:image/')) {
-            cachedThumbnail = data.thumbnail;
-          } else if (titleChanged || !cachedThumbnail) {
-            const requestedTitle = data.title;
-            const requestedArtist = data.artist || '';
-            fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
-              if (
-                requestedTitle !== lastMediaTitle ||
-                requestedArtist !== lastMediaArtist
-              ) return;
-              if (coverUrl && (!lastMediaState.thumbnail || lastMediaState.thumbnail !== coverUrl)) {
-                cachedThumbnail = coverUrl;
-                lastMediaState.thumbnail = coverUrl;
-                if (mainWindow && !mainWindow.isDestroyed()) {
-                  mainWindow.webContents.send('media-update', lastMediaState);
-                }
-                if (settingsWindow && !settingsWindow.isDestroyed()) {
-                  settingsWindow.webContents.send('media-update', lastMediaState);
-                }
-              }
-            });
-          }
-
-          // 2. Resolve Lyrics
-          if (titleChanged || (!lyricsLookupKey && data.title)) {
-            const requestId = lyricsRequestId;
-            const requestedTitle = data.title;
-            const requestedArtist = data.artist || '';
-            fetchLyricsFromLrclib(requestedTitle, requestedArtist).then((lrc) => {
-              if (
-                requestId !== lyricsRequestId ||
-                requestedTitle !== lastMediaTitle ||
-                requestedArtist !== lastMediaArtist
-              ) return;
-              cachedLyrics = lrc || [];
-              lastMediaState = { ...lastMediaState, lyrics: cachedLyrics };
-              if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('media-update', lastMediaState);
-              }
-              if (settingsWindow && !settingsWindow.isDestroyed()) {
-                settingsWindow.webContents.send('media-update', lastMediaState);
-              }
-            });
-          }
-
-          lastMediaState = {
-            ...data,
-            thumbnail: kickStream ? (cachedThumbnail || '') : (cachedThumbnail || data.thumbnail || ''),
-            lyrics: cachedLyrics,
-          };
-        } else {
-          lastMediaTitle = '';
-          lastMediaArtist = '';
-          lastMediaSourceApp = '';
-          cachedThumbnail = '';
-          cachedThumbnailIsKick = false;
-          cachedLyrics = [];
-          lyricsLookupKey = '';
-          lastMediaState = { ...EMPTY_MEDIA_STATE };
-        }
+        await applyMediaSnapshot(data, normalizedAction);
       } catch {}
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-update', lastMediaState);
-      }
-      if (settingsWindow && !settingsWindow.isDestroyed()) {
-        settingsWindow.webContents.send('media-update', lastMediaState);
-      }
       resolve(lastMediaState);
     });
   });
@@ -2167,13 +2575,14 @@ function openOrFocusSettingsWindow(tabId = 'home') {
     }
   });
 
+  const initialTab = String(tabId || 'home');
   const distHtml = path.join(__dirname, '../dist/index.html');
   if (process.env.VITE_DEV_SERVER_URL) {
-    settingsWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}?window=settings`);
+    settingsWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}?window=settings&tab=${encodeURIComponent(initialTab)}`);
   } else if (fs.existsSync(distHtml)) {
-    settingsWindow.loadFile(distHtml, { query: { window: 'settings' } });
+    settingsWindow.loadFile(distHtml, { query: { window: 'settings', tab: initialTab } });
   } else {
-    settingsWindow.loadURL('http://localhost:5173/?window=settings');
+    settingsWindow.loadURL(`http://localhost:5173/?window=settings&tab=${encodeURIComponent(initialTab)}`);
   }
 
   settingsWindow.webContents.on('did-finish-load', () => {
@@ -2432,6 +2841,7 @@ function updateIslandYieldState(shouldYield) {
 
 function hideIslandWindow() {
   isIslandManuallyHidden = true;
+  syncPeekWatcherState();
   isContextMenuOpen = false;
   isHoveringNotch = false;
   if (leaveTimer) {
@@ -2453,6 +2863,7 @@ function hideIslandWindow() {
 
 function showIslandWindow({ focus = false, suppressExpandMs = 0 } = {}) {
   isIslandManuallyHidden = false;
+  syncPeekWatcherState();
   if (suppressExpandMs > 0) {
     tuckWakeSuppressExpandUntil = Date.now() + suppressExpandMs;
   }
@@ -2492,10 +2903,18 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
         ? Math.min(460, Math.max(180, Math.round(customBodyWidth)))
         : modeKey === 'battery' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
         ? Math.min(460, Math.max(366, Math.round(customBodyWidth)))
+        // [Bedo Operator]
+        : modeKey === 'operator-live' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
+        ? Math.min(500, Math.max(320, Math.round(customBodyWidth)))
+        // [/Bedo Operator]
+        : modeKey === 'peek' && typeof customBodyWidth === 'number' && customBodyWidth >= 200
+        ? Math.min(480, Math.max(340, Math.round(customBodyWidth)))
         : baseTarget.bodyWidth,
     height:
       modeKey === 'expanded' && typeof customHeight === 'number' && customHeight >= 240
         ? Math.min(CANVAS_HEIGHT - 16, Math.max(baseTarget.height, Math.round(customHeight)))
+        : modeKey === 'peek' && typeof customHeight === 'number' && customHeight >= 40
+        ? Math.min(80, Math.max(62, Math.round(customHeight)))
         : baseTarget.height,
     droplet: hasDroplet ? 1 : baseTarget.droplet,
   };
@@ -2837,7 +3256,11 @@ function registerGlobalShortcuts() {
         }
       });
     }
-  } catch {}
+  } catch {} finally {
+    // [Bedo Operator]
+    operatorBridge?.syncEscapeShortcut?.();
+    // [/Bedo Operator]
+  }
 }
 
 let systemWatcherProc = null;
@@ -3081,6 +3504,7 @@ function setGameModeActive(active) {
   gameModeActive = nextActive;
 
   if (nextActive) {
+    syncPeekWatcherState();
     gameModeSettingsWasVisible = Boolean(
       settingsWindow &&
         !settingsWindow.isDestroyed() &&
@@ -3106,6 +3530,7 @@ function setGameModeActive(active) {
     clearTimeout(gameModeHideTimer);
     gameModeHideTimer = null;
   }
+  syncPeekWatcherState();
   startBackgroundPolling();
   if (gameModePausedBedoVoice) {
     gameModePausedBedoVoice = false;
@@ -3277,10 +3702,37 @@ function startSystemWatcher() {
                 isInit: false,
               });
             }
+          } else if (ev.event === 'media-state') {
+            const seqNum = Number(ev.seq);
+            const pending = pendingFastMediaCommands.get(seqNum);
+            if (pending) {
+              clearTimeout(pending.timer);
+              pendingFastMediaCommands.delete(seqNum);
+            }
+            // Ignore outdated out-of-order responses if a newer control command was already issued
+            if (!seqNum || seqNum >= mediaControlSeq) {
+              applyMediaSnapshot(ev, ev.action || 'status')
+                .then(({ state, titleChanged }) => {
+                  // When track changed (next/prev), fetch fresh SMTC artwork asynchronously without delaying control response
+                  if (titleChanged || ev.action === 'next' || ev.action === 'prev') {
+                    scheduleNextMediaPoll(260);
+                  } else {
+                    scheduleNextMediaPoll();
+                  }
+                  if (pending) pending.resolve(state);
+                })
+                .catch(() => {
+                  if (pending) pending.resolve(lastMediaState);
+                });
+            } else if (pending) {
+              pending.resolve(lastMediaState);
+            }
           } else if (ev.event === 'media-changed') {
-            scheduleNextMediaPoll(40);
+            if (Date.now() - lastMediaControlAt > 450) {
+              scheduleNextMediaPoll(40);
+            }
           } else if (ev.event === 'notification') {
-            if (userSettings.suppressWindowsBanners && userSettings.windowsNotifications !== false && ev.appId) {
+            if (((userSettings.suppressWindowsBanners && userSettings.windowsNotifications !== false) || modeBannerSuppressionOverride) && ev.appId) {
               getWindowsBannerSuppressor()
                 .ensureAppSuppressed(ev.appId)
                 .then((r) => {
@@ -3307,11 +3759,33 @@ function startSystemWatcher() {
             }
             if (!isGameOptHudAllowed()) continue;
             if (gameModeActive) showWindowForGameModeOverlay();
-            const toastLaunch = lookupWindowsToastLaunchPayload({
+            const toastMeta = lookupWindowsToastLaunchPayload({
               id: ev.id,
               appId: ev.appId || '',
               title: ev.title || '',
+              body: ev.body || '',
             });
+            if (ev.id && (toastMeta.launch || toastMeta.protocolUrl || toastMeta.localFilePath)) {
+              rememberNotificationPayload(ev.id, toastMeta);
+            } else if (ev.id && ev.appId) {
+              const retryId = String(ev.id);
+              const retryAppId = String(ev.appId);
+              const retryTitle = String(ev.title || '');
+              const retryBody = String(ev.body || '');
+              setTimeout(() => {
+                try {
+                  const lateMeta = lookupWindowsToastLaunchPayload({
+                    id: retryId,
+                    appId: retryAppId,
+                    title: retryTitle,
+                    body: retryBody,
+                  });
+                  if (lateMeta.launch || lateMeta.protocolUrl || lateMeta.localFilePath) {
+                    rememberNotificationPayload(retryId, lateMeta);
+                  }
+                } catch {}
+              }, 400);
+            }
             mainWindow.webContents.send('windows-notification', {
               id: ev.id,
               app: isEmail ? 'Gmail' : ev.app || 'Windows',
@@ -3321,8 +3795,9 @@ function startSystemWatcher() {
               profileImage: ev.profileImage || ev.avatar || '',
               notificationKind: ev.notificationKind || '',
               callKind: ev.callKind || '',
-              targetUrl: ev.targetUrl || '',
-              toastLaunch: toastLaunch || '',
+              targetUrl: ev.targetUrl || toastMeta.protocolUrl || '',
+              toastLaunch: toastMeta.launch || '',
+              toastActivationType: toastMeta.activationType || '',
               title: ev.title || ev.app || 'Notification',
               body: ev.body || '',
             });
@@ -3371,9 +3846,17 @@ app.on('will-quit', () => {
   if (bedoService) {
     try { bedoService.stop(); } catch {}
   }
+  // [Bedo Operator]
+  if (operatorBridge) {
+    try { operatorBridge.stop(); } catch {}
+  }
+  // [/Bedo Operator]
   if (speechWorkerProc) {
     try { speechWorkerProc.kill(); } catch {}
     speechWorkerProc = null;
+  }
+  if (peekWatcher) {
+    try { peekWatcher.stop(); } catch {}
   }
   if (gmailPollTimer) clearInterval(gmailPollTimer);
 });
@@ -3505,6 +3988,9 @@ app.whenReady().then(() => {
   applyStartWithWindows(userSettings.startWithWindows !== false);
   loadSavedGoogleSession();
   createWindow();
+  // [Bedo Operator]
+  getOperatorBridge();
+  // [/Bedo Operator]
   createTray();
   if (!userSettings.onboardingCompleted) {
     setTimeout(() => {
@@ -3589,14 +4075,19 @@ ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
 
   // Pause background polling on system suspend or screen lock to save power/CPU
   const handlePowerPause = () => {
+    // [Bedo Operator]
+    try { operatorBridge?.abortOnPowerPause?.(); } catch {}
+    // [/Bedo Operator]
     if (isSystemLockedOrSuspended) return;
     isSystemLockedOrSuspended = true;
+    syncPeekWatcherState();
     stopBackgroundPolling();
     trimWorkingSetAndGC({ trimWorkingSet: true });
   };
   const handlePowerResume = () => {
     if (!isSystemLockedOrSuspended) return;
     isSystemLockedOrSuspended = false;
+    syncPeekWatcherState();
     if (!gameModeActive) startBackgroundPolling();
     if (!systemWatcherProc || systemWatcherProc.killed || systemWatcherProc.exitCode !== null) {
       startSystemWatcher();
@@ -3629,6 +4120,23 @@ ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
   registerGlobalShortcuts();
   startGoogleMailAndAgendaWatcher();
   startBackgroundPolling();
+  getPeekFxService();
+  peekWatcher = createPeekWatcher({
+    electronPid: process.pid,
+    resolveScriptPath: (name) => resolveScriptPath(name),
+    enabled: userSettings.contextualPeekEnabled !== false,
+    blocked: Boolean(gameModeActive || isSystemLockedOrSuspended || isIslandManuallyHidden),
+    onTrigger: (payload) => {
+      if (gameModeActive || isSystemLockedOrSuspended || isIslandManuallyHidden) return;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('peek-trigger', payload);
+      }
+    },
+    onError: (err) => {
+      console.warn('[PeekWatcher]', err?.message || err);
+    },
+  });
+  syncPeekWatcherState();
 });
 
 function scheduleTrimWorkingSetAndGC() {
@@ -3670,8 +4178,14 @@ ipcMain.handle('get-windows-banner-status', async () => {
   return getWindowsBannerSuppressor().getStatus();
 });
 
-ipcMain.handle('set-windows-banner-suppression', async (_event, enabled) => {
+ipcMain.handle('set-windows-banner-suppression', async (_event, enabled, opts) => {
   const wantEnabled = Boolean(enabled);
+  if (opts?.transient) {
+    modeBannerSuppressionOverride = wantEnabled;
+    const res = await syncWindowsBannerSuppressorBackground();
+    const status = getWindowsBannerSuppressor().getStatusSync();
+    return { ...status, ok: res?.ok !== false, error: res?.error || '' };
+  }
   const patch = wantEnabled
     ? { suppressWindowsBanners: true, windowsNotifications: true }
     : { suppressWindowsBanners: false };
@@ -3826,9 +4340,7 @@ ipcMain.handle('test-agent-integration', async (_event, agent = 'Codex') => {
 });
 
 ipcMain.handle('media-control', async (_event, action, value) => {
-  const res = await pollWindowsMedia(action, value);
-  scheduleNextMediaPoll(100);
-  return res;
+  return await sendFastMediaControl(action, value);
 });
 
 function getGHelperCandidatePaths() {
@@ -3950,6 +4462,7 @@ ipcMain.handle('get-media-status', async () => {
 
 ipcMain.handle('copy-text', (_event, text) => {
   lastClipboardText = text || '';
+  peekWatcher?.markSelfCopy(text || '');
   clipboard.writeText(text || '');
   return true;
 });
@@ -3968,6 +4481,7 @@ ipcMain.handle('copy-clip', (_event, clip = {}) => {
     }
     if (typeof clip.text === 'string' && clip.text) {
       lastClipboardText = clip.text;
+      peekWatcher?.markSelfCopy(clip.text);
       clipboard.writeText(clip.text);
       return true;
     }
@@ -3975,6 +4489,15 @@ ipcMain.handle('copy-clip', (_event, clip = {}) => {
     console.warn('Could not copy clip:', error.message);
   }
   return false;
+});
+
+ipcMain.handle('peek:get-fx-rates', async (_event, opts = {}) => {
+  return getPeekFxService().getFxRates(opts || {});
+});
+
+ipcMain.handle('peek:suppress-copy', (_event, text) => {
+  peekWatcher?.markSelfCopy(text);
+  return true;
 });
 
 ipcMain.handle('clear-clips', () => {
@@ -4171,7 +4694,7 @@ ipcMain.handle('transcribe-audio', async (_event, payload = {}) => {
 
   const geminiKey = userSettings.geminiApiKey || process.env.GEMINI_API_KEY;
   if (geminiKey) {
-    for (const modelId of ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash']) {
+    for (const modelId of DEFAULT_GEMINI_AUDIO_TRANSCRIPTION_MODELS) {
       try {
         const resp = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`,
@@ -4197,10 +4720,15 @@ ipcMain.handle('transcribe-audio', async (_event, payload = {}) => {
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
           if (text) return { ok: true, text, provider: modelId };
         } else {
+          const errText = await resp.text().catch(() => '');
           console.warn(`${modelId} audio transcription HTTP ${resp.status}`);
+          if (isGeminiAuthError(resp.status, errText) || resp.status === 401 || resp.status === 403) {
+            break;
+          }
         }
       } catch (error) {
         console.warn(`${modelId} audio transcription failed, trying fallback:`, error.message);
+        if (isGeminiAuthError(error)) break;
       }
     }
   }
@@ -4221,6 +4749,10 @@ ipcMain.handle('transcribe-audio', async (_event, payload = {}) => {
 ipcMain.handle('open-external', (_event, url) => {
   if (url && /^https?:\/\//i.test(url)) {
     shell.openExternal(url);
+  } else if (url && /^file:\/\//i.test(url)) {
+    try {
+      shell.openPath(fileURLToPath(url));
+    } catch {}
   } else if (url) {
     shell.openPath(url);
   }
@@ -4434,36 +4966,30 @@ ipcMain.handle('get-installed-apps', async (_event, opts = {}) => {
   }
 });
 
-function decodeXmlAttrEntities(raw) {
-  if (!raw) return '';
-  return String(raw)
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(parseInt(dec, 10)))
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
+const notificationPayloadCache = new Map();
+
+function rememberNotificationPayload(id, meta) {
+  const key = String(id || '').trim();
+  if (!key || !meta) return;
+  notificationPayloadCache.delete(key);
+  notificationPayloadCache.set(key, meta);
+  while (notificationPayloadCache.size > 300) {
+    notificationPayloadCache.delete(notificationPayloadCache.keys().next().value);
+  }
 }
 
-function extractToastLaunchFromXml(xmlText) {
-  if (!xmlText || typeof xmlText !== 'string') return '';
-  const m = xmlText.match(/<toast\b[^>]*?\blaunch\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-  if (!m) return '';
-  return decodeXmlAttrEntities(m[1] !== undefined ? m[1] : m[2]);
-}
-
-function lookupWindowsToastLaunchPayload({ id, appId, title } = {}) {
-  if (process.platform !== 'win32') return '';
+function lookupWindowsToastLaunchPayload({ id, appId, title, body } = {}) {
+  const empty = { launch: '', activationType: '', protocolUrl: '', localFilePath: '', fallbackUrl: '' };
+  if (process.platform !== 'win32') return empty;
   let DatabaseSync;
   try {
     ({ DatabaseSync } = require('node:sqlite'));
   } catch {
-    return '';
+    return empty;
   }
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const srcDb = path.join(localAppData, 'Microsoft', 'Windows', 'Notifications', 'wpndatabase.db');
-  if (!fs.existsSync(srcDb)) return '';
+  if (!fs.existsSync(srcDb)) return empty;
 
   const tmpBase = path.join(os.tmpdir(), `tc_wpn_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.db`);
   let db = null;
@@ -4487,48 +5013,53 @@ function lookupWindowsToastLaunchPayload({ id, appId, title } = {}) {
     const numericId = /^\d+$/.test(String(id || '').trim()) ? Number(String(id).trim()) : null;
     if (numericId !== null && Number.isSafeInteger(numericId)) {
       const row = db.prepare('SELECT Payload FROM Notification WHERE Id = ? LIMIT 1').get(numericId);
-      const launch = extractToastLaunchFromXml(decodePayload(row?.Payload));
-      if (launch) return launch;
+      const parsed = parseToastPayloadXml(decodePayload(row?.Payload));
+      if (parsed.launch || parsed.protocolUrl || parsed.localFilePath) return parsed;
     }
 
     const cleanAppId = String(appId || '').trim();
     if (cleanAppId) {
       const rows = db
         .prepare(
-          'SELECT n.Payload FROM Notification n JOIN NotificationHandler h ON n.HandlerId = h.RecordId WHERE LOWER(h.PrimaryId) = LOWER(?) ORDER BY n.Id DESC LIMIT 20'
+          "SELECT n.Payload FROM Notification n JOIN NotificationHandler h ON n.HandlerId = h.RecordId WHERE LOWER(h.PrimaryId) = LOWER(?) AND n.Type = 'toast' AND n.Payload IS NOT NULL ORDER BY n.Id DESC LIMIT 25"
         )
         .all(cleanAppId);
-      const cleanTitle = String(title || '').trim().toLowerCase();
-      let firstLaunch = '';
+      const hasCriteria = Boolean(String(title || '').trim() || String(body || '').trim());
       for (const r of rows) {
         const xml = decodePayload(r?.Payload);
-        const launch = extractToastLaunchFromXml(xml);
-        if (!launch) continue;
-        if (!firstLaunch) firstLaunch = launch;
-        if (cleanTitle && xml.toLowerCase().includes(cleanTitle)) {
-          return launch;
+        const parsed = parseToastPayloadXml(xml);
+        if (!parsed.launch && !parsed.protocolUrl && !parsed.localFilePath) continue;
+        if (!hasCriteria || toastXmlMatchesNotification(xml, { title, body })) {
+          return parsed;
         }
       }
-      if (firstLaunch) return firstLaunch;
     }
   } catch {
-    return '';
+    return empty;
   } finally {
     try { db?.close(); } catch {}
     for (const ext of ['', '-wal', '-shm', '-journal']) {
       try { if (fs.existsSync(tmpBase + ext)) fs.unlinkSync(tmpBase + ext); } catch {}
     }
   }
-  return '';
+  return empty;
 }
+
+const resolvedToastClsidCache = new Map();
 
 function resolveToastActivatorClsid(appId) {
   const lower = String(appId || '').trim().toLowerCase();
   if (!lower) return '';
+  if (resolvedToastClsidCache.has(lower)) {
+    return resolvedToastClsidCache.get(lower);
+  }
   try {
-    const shortcuts = getStartMenuShortcuts();
-    const match = shortcuts.find((s) => s.appIdLower === lower && s.toastActivatorClsid);
-    return match ? match.toastActivatorClsid : '';
+    const matchedClsid = resolveShortcutToastClsid(appId, getStartMenuShortcuts());
+    if (matchedClsid) {
+      resolvedToastClsidCache.set(lower, matchedClsid);
+      return matchedClsid;
+    }
+    return '';
   } catch {
     return '';
   }
@@ -4538,7 +5069,12 @@ function runPowerShellJsonScript(scriptName, namedParams = {}, timeoutMs = 6000)
   const scriptPath = resolveScriptPath(scriptName);
   const cliArgs = [];
   for (const [key, val] of Object.entries(namedParams)) {
-    const str = val !== undefined && val !== null ? String(val) : '';
+    if (val === true) {
+      cliArgs.push(`-${key}`);
+      continue;
+    }
+    if (val === false || val === undefined || val === null) continue;
+    const str = String(val);
     if (str.length > 0) {
       cliArgs.push(`-${key}`, str);
     }
@@ -4562,16 +5098,6 @@ function runPowerShellJsonScript(scriptName, namedParams = {}, timeoutMs = 6000)
 
 ipcMain.handle('open-notification-target', async (_event, target = {}) => {
   try {
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
-      mainWindow.blur();
-    }
-    if (typeof target.url === 'string' && target.url) {
-      const parsed = new URL(target.url);
-      if (!['https:', 'http:'].includes(parsed.protocol)) return false;
-      await shell.openExternal(parsed.toString());
-      return true;
-    }
-
     const cleanAppId = typeof target.appId === 'string' ? target.appId.trim() : '';
     const appName = typeof target.app === 'string' ? target.app.trim() : '';
     const notifTitle = typeof target.title === 'string' ? target.title.trim() : '';
@@ -4581,34 +5107,134 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
       /^(chrome|msedge|microsoftedge|brave|comet|firefox|opera|vivaldi|arc|zen|thorium|chromium|waterfox|librewolf|floorp)(\.|$)/i.test(cleanAppId) ||
       /\b(chrome|edge|brave|comet|firefox|opera|vivaldi|arc|zen)\b/i.test(appName);
 
-    // 1. Native Windows Action Center COM activation (switches directly to the exact open browser tab / notification context)
+    const cachedToastMeta = notifId ? notificationPayloadCache.get(notifId) || null : null;
+    const dbToastMeta =
+      cleanAppId && !/[\r\n\0"<>|&^;]/.test(cleanAppId)
+        ? lookupWindowsToastLaunchPayload({ id: notifId, appId: cleanAppId, title: notifTitle, body: notifBody })
+        : null;
+    const mergedXmlMeta = {
+      launch: cachedToastMeta?.launch || dbToastMeta?.launch || '',
+      activationType: cachedToastMeta?.activationType || dbToastMeta?.activationType || '',
+      protocolUrl: cachedToastMeta?.protocolUrl || dbToastMeta?.protocolUrl || '',
+      localFilePath: cachedToastMeta?.localFilePath || dbToastMeta?.localFilePath || '',
+      fallbackUrl: cachedToastMeta?.fallbackUrl || dbToastMeta?.fallbackUrl || '',
+    };
+
+    const plan = resolveNotificationActivationPlan({
+      url: target.url || '',
+      appId: cleanAppId,
+      app: appName,
+      title: notifTitle,
+      toastLaunch: target.toastLaunch || '',
+      toastActivationType: target.toastActivationType || '',
+      body: notifBody,
+      xmlPayload: mergedXmlMeta,
+    });
+
+    const focusSource = cleanAppId || appName;
+    const resolvedProcessHint = focusSource
+      ? resolveShortcutExecutableName(cleanAppId, appName, getStartMenuShortcuts())
+      : '';
+
+    const ensureAppWindowForeground = async (activatedPid = 0, delayMs = 140) => {
+      if (!focusSource && !activatedPid) return;
+      if (delayMs > 0) {
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+      await runPowerShellJsonScript(
+        'win-focus-media.ps1',
+        {
+          SourceApp: focusSource,
+          AppName: appName,
+          ProcessHint: resolvedProcessHint,
+          Title: notifTitle,
+          Artist: notifBody,
+          SiteHint: plan.siteHint || '',
+          TargetPid: activatedPid > 0 ? activatedPid : '',
+          NotificationMode: true,
+          FocusOnly: true,
+        },
+        4500
+      );
+    };
+
+    // 1. Direct protocol / deep-link URI activation (e.g., https://..., antigravity-ide://..., vscode://..., tg://..., discord://...)
+    if (plan.protocolUrl && isSafeLaunchUri(plan.protocolUrl)) {
+      try {
+        await shell.openExternal(plan.protocolUrl);
+        if (focusSource && (isBrowserApp || !/^https?:\/\//i.test(plan.protocolUrl))) {
+          await ensureAppWindowForeground(0, 140);
+        }
+        return true;
+      } catch {}
+    }
+
+    // 1b. Safe local document path from toast payload (e.g., WhatsApp downloaded PDF/PPT/image)
+    if (plan.localFilePath && fs.existsSync(plan.localFilePath)) {
+      try {
+        const openErr = await shell.openPath(plan.localFilePath);
+        if (!openErr) return true;
+      } catch {}
+    }
+
+    // 2. Native Windows Toast Activation:
+    //    - Win32 & Packaged MSIX COM INotificationActivationCallback (WhatsApp, Teams, Outlook, Chrome/Edge/Brave/Comet/Firefox, System Toasts)
+    //    - UWP/MSIX IApplicationActivationManager::ActivateApplication fallback (Telegram Store, Claude, Codex, Store apps)
     if (cleanAppId && !/[\r\n\0"<>|&^;]/.test(cleanAppId)) {
-      const invokedArgs =
-        (typeof target.toastLaunch === 'string' && target.toastLaunch) ||
-        lookupWindowsToastLaunchPayload({ id: notifId, appId: cleanAppId, title: notifTitle });
       const clsid = resolveToastActivatorClsid(cleanAppId);
-      if (invokedArgs || (clsid && !isBrowserApp)) {
-        const comRes = await runPowerShellJsonScript('win-activate-notification.ps1', {
-          Clsid: clsid,
-          AppId: cleanAppId,
-          InvokedArgs: invokedArgs || '',
-        });
-        if (comRes?.ok) return true;
+      const shouldTryNativeActivator =
+        Boolean(plan.invokedArgs) ||
+        plan.isPackaged ||
+        (Boolean(clsid) && !isBrowserApp);
+      if (shouldTryNativeActivator) {
+        const invokedArgsBase64 = plan.invokedArgs
+          ? Buffer.from(plan.invokedArgs, 'utf8').toString('base64')
+          : '';
+        const comRes = await runPowerShellJsonScript(
+          'win-activate-notification.ps1',
+          {
+            Clsid: clsid,
+            AppId: cleanAppId,
+            InvokedArgsBase64: invokedArgsBase64,
+            TimeoutMs: 2500,
+          },
+          6500
+        );
+        if (comRes?.ok) {
+          if (comRes.clsid && cleanAppId) {
+            resolvedToastClsidCache.set(cleanAppId.toLowerCase(), String(comRes.clsid));
+          }
+          // Already-open (minimized or background) apps often switch chats/tabs in-place without
+          // winning Windows' foreground lock; ensure the activated app window is raised to front.
+          await ensureAppWindowForeground(Number(comRes.pid) || 0, 140);
+          return true;
+        }
       }
     }
 
-    // 2. Focus already-open window / matching tab instead of spawning a duplicate blank browser window
-    const focusSource = cleanAppId || appName;
+    // 3. Embedded web URL fallback (e.g., web-push origin/link if COM activator failed)
+    if (plan.fallbackUrl && isSafeLaunchUri(plan.fallbackUrl)) {
+      try {
+        await shell.openExternal(plan.fallbackUrl);
+        return true;
+      } catch {}
+    }
+
+    // 4. Focus already-open window / matching browser tab (NotificationMode prevents music-tab hijacking)
     if (focusSource) {
       const focusRes = await runPowerShellJsonScript('win-focus-media.ps1', {
         SourceApp: focusSource,
+        AppName: appName,
+        ProcessHint: resolvedProcessHint,
         Title: notifTitle,
         Artist: notifBody,
+        SiteHint: plan.siteHint || '',
+        NotificationMode: true,
       });
       if (focusRes?.ok) return true;
     }
 
-    // 3. Last resort: launch app via shell:AppsFolder when not currently open
+    // 5. Last resort: launch app via shell:AppsFolder when not currently open
     if (cleanAppId && !/[\r\n\0"<>|&^;]/.test(cleanAppId)) {
       const child = spawn('explorer.exe', [`shell:AppsFolder\\${cleanAppId}`], {
         detached: true,
@@ -4904,11 +5530,12 @@ function cacheDropFileIcons(paths = []) {
 let dropShareServerInstance = null;
 function getDropShareServer() {
   if (!dropShareServerInstance) {
-    const uploadDir = path.join(app.getPath('downloads'), 'TwoCode Drop');
+    const uploadDir = path.join(app.getPath('downloads'), 'Bedo Drop');
     dropShareServerInstance = new DropShareServer({
     uploadDir,
     port: 4343,
     getLanguage: () => userSettings.language,
+    getAppearance: () => ({ eyeColorHex: userSettings.eyeColorHex, bodyColor: userSettings.bodyColor }),
   });
     dropShareServerInstance.on('change', (files) => {
       cacheDropFileIcons(files.map((f) => f.path));
@@ -4993,6 +5620,19 @@ ipcMain.handle('open-drop-file', async (_event, filePath) => {
   if (!filePath || !fs.existsSync(filePath)) return false;
   shell.showItemInFolder(filePath);
   return true;
+});
+
+ipcMain.handle('open-drop-folder', async () => {
+  const srv = getDropShareServer();
+  const dir = srv.uploadDir;
+  if (!dir) return false;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    await shell.openPath(dir);
+    return true;
+  } catch {
+    return false;
+  }
 });
 
 ipcMain.handle('save-all-drop-files', async () => {
@@ -5335,6 +5975,7 @@ async function pollGmailAtomFeed() {
       const author = entry.match(/<author\b[^>]*>([\s\S]*?)<\/author>/i)?.[1] || '';
       return {
         id: readAtomTag(entry, 'id'),
+        link: extractGmailEntryLink(entry),
         sender: readAtomTag(author, 'name') || readAtomTag(author, 'email') || 'Google Mail',
         subject: readAtomTag(entry, 'title') || 'Yeni e-posta',
         snippet: readAtomTag(entry, 'summary'),
@@ -5367,7 +6008,7 @@ async function pollGmailAtomFeed() {
             appId: 'com.google.gmail',
             sender: mail.sender,
             notificationKind: 'message',
-            targetUrl: 'https://mail.google.com/',
+            targetUrl: mail.link || 'https://mail.google.com/',
             title: `${mail.sender} (Gmail)`,
             body: mail.subject + (mail.snippet ? ` — ${mail.snippet}` : ''),
           });
@@ -5455,6 +6096,7 @@ ipcMain.handle('test-mail-notif', async () => {
       id: 'notif_mail_' + Date.now(),
       app: 'Gmail',
       appId: 'com.google.gmail',
+      targetUrl: 'https://mail.google.com/',
       logo: '',
       title: 'Google Mail (' + (localGoogleState.account || 'Gelen Kutusu') + ')',
       body: newMail.subject,
@@ -5527,6 +6169,8 @@ ipcMain.handle('get-file-icon', async (_event, filePath) => {
 const appLogoCache = new Map();
 const appLogoInFlight = new Map();
 let startMenuLnkCache = null;
+let startMenuLnkCachedAt = 0;
+const START_MENU_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const APP_ICON_ALIASES = {
   'visual studio code': ['code', 'visual studio code'],
@@ -5547,7 +6191,9 @@ const APP_ICON_ALIASES = {
 };
 
 function getStartMenuShortcuts() {
-  if (Array.isArray(startMenuLnkCache)) return startMenuLnkCache;
+  if (Array.isArray(startMenuLnkCache) && Date.now() - startMenuLnkCachedAt < START_MENU_CACHE_TTL_MS) {
+    return startMenuLnkCache;
+  }
   const results = [];
   const roots = [
     process.env.APPDATA ? path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs') : '',
@@ -5569,15 +6215,18 @@ function getStartMenuShortcuts() {
       } else if (entry.isFile() && /\.lnk$/i.test(entry.name)) {
         let appIdLower = '';
         let toastActivatorClsid = '';
+        let exeName = '';
         try {
           const sl = shell.readShortcutLink(fullPath);
           appIdLower = String(sl?.appUserModelId || '').trim().toLowerCase();
           toastActivatorClsid = String(sl?.toastActivatorClsid || '').trim();
+          exeName = extractExecutableNameFromShortcut({ target: sl?.target, args: sl?.args });
         } catch {}
         results.push({
           nameLower: entry.name.replace(/\.lnk$/i, '').toLowerCase(),
           appIdLower,
           toastActivatorClsid,
+          exeName,
           path: fullPath,
         });
       }
@@ -5586,6 +6235,7 @@ function getStartMenuShortcuts() {
 
   for (const root of roots) walk(root, 0);
   startMenuLnkCache = results;
+  startMenuLnkCachedAt = Date.now();
   return results;
 }
 
@@ -6286,21 +6936,8 @@ function httpsStreamSseIpv4(urlStr, headers, bodyStr, onEventJson, firstByteTime
 const _discoveredModelCache = new Map();
 const MODEL_CACHE_TTL_MS = 15 * 60 * 1000;
 
-function _parseVersionTuple(modelId) {
-  const stripped = String(modelId || '').replace(/[-_]?20\d{2}(?:[-_]?\d{2}){1,2}\b/g, '');
-  const matches = stripped.match(/\d+/g);
-  return matches ? matches.slice(0, 3).map((n) => Number(n)) : [0];
-}
-
-function _compareVersionTuples(a, b) {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const da = a[i] || 0;
-    const db = b[i] || 0;
-    if (da !== db) return db - da;
-  }
-  return 0;
-}
+const _parseVersionTuple = parseGeminiVersionTuple;
+const _compareVersionTuples = compareGeminiVersionTuples;
 
 const _modelCooldownUntil = new Map();
 
@@ -6308,15 +6945,6 @@ async function resolveGeminiModels(apiKey) {
   const cacheKey = `gemini:${String(apiKey || '').slice(-8)}`;
   const cached = _discoveredModelCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < MODEL_CACHE_TTL_MS) return cached.models;
-
-  // Primary Gemini 4 + Gemini 3 models that support "Gemini 3 and newer" Search Grounding and have Free + Paid tier quota
-  const priorityChain = [
-    'gemini-4-hydrogen',
-    'gemini-3.8-flash',
-    'gemini-3.6-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
-  ];
 
   try {
     const allModels = [];
@@ -6335,45 +6963,12 @@ async function resolveGeminiModels(apiKey) {
     }
 
     if (allModels.length > 0) {
-      const excluded = [
-        'embedding', 'imagen', 'veo', 'tts', 'audio', 'robotics', 'aqa', 'live',
-        'learnlm', 'gemma', 'thinking', 'pro', 'ultra', 'carbon', 'argon',
-        'image', 'computer', 'native', 'dialog', 'transcribe', 'translate', 'banana', 'lyria', 'omni',
-      ];
-      const discovered = [];
-      for (const m of allModels) {
-        const methods = m?.supportedGenerationMethods || [];
-        if (methods.length && !methods.some((x) => String(x).toLowerCase().includes('generatecontent'))) continue;
-        const id = String(m?.name || '').replace(/^models\//, '').trim();
-        const low = id.toLowerCase();
-        if (!low.startsWith('gemini-') || excluded.some((bad) => low.includes(bad))) continue;
-        if (low.includes('exp')) continue;
-        const ver = _parseVersionTuple(low);
-        // Prefer Gemini 4 Hydrogen & Gemini 3.x Flash/Lite (which have active quota + Gemini 3+ Search Grounding)
-        if ((ver[0] || 0) < 3) continue;
-        const tier = low.includes('hydrogen')
-          ? 6
-          : low.includes('flash') && !low.includes('lite')
-            ? 5
-            : low.includes('flash-lite')
-              ? 4
-              : low.includes('neon')
-                ? 3
-                : 2;
-        discovered.push({ id, ver, tier });
-      }
-      discovered.sort((x, y) => _compareVersionTuples(x.ver, y.ver) || y.tier - x.tier);
-      const ranked = [
-        ...new Set([
-          ...priorityChain,
-          ...discovered.slice(0, 4).map((c) => c.id),
-        ]),
-      ];
+      const ranked = rankGeminiModels(allModels);
       _discoveredModelCache.set(cacheKey, { ts: Date.now(), models: ranked });
       return ranked;
     }
   } catch {}
-  return priorityChain;
+  return [...DEFAULT_GEMINI_FALLBACK_CHAIN];
 }
 
 async function resolveClaudeModels(apiKey) {
@@ -7112,6 +7707,25 @@ const GEMINI_AGENT_FUNCTION_DECLARATIONS = [
       required: ['urls'],
     },
   },
+  {
+    name: 'local_rag_search',
+    description:
+      'Searches the user\'s local computer documents (PDF, DOCX, Markdown, TXT, CSV, JSON, code on Desktop/Documents/Downloads or a specific path) using Hybrid Dense Vector + BM25 search and Cross-Encoder reranking. Call this whenever the user asks about their local files, notes, reports, or personal project documents.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: {
+          type: 'STRING',
+          description: 'Focused search question or keywords to match in local documents.',
+        },
+        scope: {
+          type: 'STRING',
+          description: 'Optional scope: "all" (default), "desktop", "documents", "downloads", or file/folder path.',
+        },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 async function _executeAgentWebSearch(args, onProgress) {
@@ -7227,7 +7841,7 @@ function buildLiveSystemInstruction(mode = 'agent') {
       mode === 'native_search'
         ? '- Güncel veya zamana duyarlı her bilgide canlı web aramasını kullan.'
         : mode === 'agent'
-          ? '- Güncel olaylar, tarihler, fiyatlar, kurlar, takvimler, sürümler veya kesinliğinden emin olmadığın her olgu için eğitim belleğine güvenme; `web_search` aracını çağır. Arama özetleri (snippet) tek başına yeterli detayı içermiyorsa en alakalı URL\'leri `read_webpage` ile açıp tam metni/tabloyu oku; gerekirse farklı açılardan ek `web_search` çağrısı yap.'
+          ? '- Güncel olaylar, tarihler, fiyatlar, kurlar, takvimler, sürümler veya kesinliğinden emin olmadığın her olgu için eğitim belleğine güvenme; `web_search` aracını çağır. Arama özetleri (snippet) tek başına yeterli detayı içermiyorsa en alakalı URL\'leri `read_webpage` ile açıp tam metni/tabloyu oku; gerekirse farklı açılardan ek `web_search` çağrısı yap. Kullanıcının kendi bilgisayarındaki yerel belgeler, notlar, PDF/DOCX raporlar veya dosyalarla ilgili sorularda `local_rag_search` aracını çağır; yerel sonuçta `needsWebSearch: true` dönerse güncel bilgiyle tamamlamak için `web_search` ile birleştir (yerel kaynakları `[DosyaAdı](file:///...)` olarak Kaynaklar altında göster).'
           : '- Yanıtını yalnızca doğrulanmış bilgilere dayandır.';
     return (
       `[BUGÜNÜN TARİHİ: ${nowStr}]\n${memBlock}${base}\n` +
@@ -7261,9 +7875,13 @@ const SEARCH_BLOCK_MS = 30 * 60 * 1000;
 
 // Zero-example ReAct research controller (fast JSON mode, ~600-900ms/step, avoids Gemini Free-Tier functionDeclarations SSE stalls)
 async function _runGeminiReactStep(apiKey, controllerModels, statePrompt) {
-  for (const modelId of controllerModels) {
+  const now = Date.now();
+  let activeModels = (controllerModels || []).filter((m) => (_modelCooldownUntil.get(`${m}:react`) || 0) <= now);
+  if (activeModels.length === 0 && controllerModels?.length > 0) {
+    activeModels = [controllerModels[0]];
+  }
+  for (const modelId of activeModels) {
     const coolKey = `${modelId}:react`;
-    if ((_modelCooldownUntil.get(coolKey) || 0) > Date.now()) continue;
     const t0 = Date.now();
     const r = await httpsRequestTextIpv4(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`,
@@ -7284,11 +7902,20 @@ async function _runGeminiReactStep(apiKey, controllerModels, statePrompt) {
     if (process.env.BEDO_DEBUG_LLM) {
       console.log(`[react] ${modelId} status=${r.status} ${Date.now() - t0}ms`);
     }
-    if (r.status === 429 || r.status === 404 || r.status === 503 || r.status === 0) {
-      _modelCooldownUntil.set(coolKey, Date.now() + 90000);
+    if (!r.ok) {
+      if (isGeminiAuthError(r.status, r.text)) {
+        throw new Error(`${r.status}: ${r.text || `HTTP ${r.status}`}`);
+      }
+      const isUnavailable = r.status === 404 || isGeminiModelUnavailableError(r.status, r.text);
+      if (isUnavailable || r.status === 429 || r.status === 503 || r.status === 0) {
+        _modelCooldownUntil.set(coolKey, Date.now() + 90000);
+        if (isUnavailable && _lastWorkingModel.gemini === modelId) {
+          _lastWorkingModel.gemini = '';
+        }
+        continue;
+      }
       continue;
     }
-    if (!r.ok) continue;
     try {
       const parsed = JSON.parse(r.text || '{}');
       const txt = (parsed?.candidates?.[0]?.content?.parts || [])
@@ -7334,6 +7961,8 @@ async function _runUniversalResearchLoop(question, historyTurns, runStepFn, onPr
       `  {"action": "answer"}\n` +
       `- If you need to search the web (resolve pronouns from conversation history, fix typos, include current year when time-sensitive, use 1 to 4 targeted queries, include an English query for global topics):\n` +
       `  {"action": "web_search", "queries": ["query 1", "query 2"]}\n` +
+      `- If the user asks about local documents, personal notes, PDFs, reports, or files on their computer:\n` +
+      `  {"action": "local_rag_search", "query": "focused query", "scope": "all"}\n` +
       `- If search snippets were retrieved but lack exact details (e.g. full table rows, exact schedule opponent/time, full article body, exact specs/pricing), pick 1 to 4 most promising URLs from the observations to read in full:\n` +
       `  {"action": "read_webpage", "urls": ["https://..."], "focus": "exact info to extract"}`;
 
@@ -7380,6 +8009,30 @@ async function _runUniversalResearchLoop(question, historyTurns, runStepFn, onPr
       continue;
     }
 
+    if (decision.action === 'local_rag_search' && decision.query) {
+      const localKey = `local:${String(decision.query).trim().toLowerCase()}`;
+      if (searchedQueries.has(localKey)) break;
+      searchedQueries.add(localKey);
+      const localRes = await executeLocalRagSearch(
+        { query: decision.query, scope: decision.scope || 'all' },
+        {
+          onProgress,
+          envOverrides: getLocalRagEnvOverrides(),
+        }
+      );
+      const localSummary = (localRes.chunks || [])
+        .map(
+          (c) =>
+            `[${c.refId}] ${c.fileName} (Section: ${c.section}${c.pageNumber ? `, p.${c.pageNumber}` : ''}${c.modifiedAt ? `, Date: ${c.modifiedAt}` : ''}) | URI: ${c.fileUri}\n${c.text}`
+        )
+        .join('\n\n');
+      observations.push({
+        kind: `local_rag_search(${decision.query}) [grade=${localRes.status}, conf=${localRes.confidence}, needsWebSearch=${localRes.needsWebSearch}]`,
+        summary: localSummary || 'No matching local documents.',
+      });
+      continue;
+    }
+
     if (decision.action === 'read_webpage' && Array.isArray(decision.urls)) {
       const freshUrls = decision.urls
         .map((u) => String(u || '').trim())
@@ -7417,15 +8070,20 @@ function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProg
   return (async () => {
     const cleanKey = String(apiKey || '').trim();
     const discoveredModels = await resolveGeminiModels(cleanKey);
-    const controllerModels = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    const controllerModels = [
+      ...new Set([
+        ...PREFERRED_FAST_GEMINI.filter((m) => discoveredModels.includes(m)),
+        ...discoveredModels.slice(0, 3),
+        ...PREFERRED_FAST_GEMINI,
+      ]),
+    ];
     const synthesisOrder = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
-      'gemini-4-hydrogen',
-      'gemini-3.8-flash',
-      'gemini-3.6-flash',
-      ...discoveredModels,
-      'gemma-4-31b-it',
+      ...new Set([
+        ...PREFERRED_FAST_GEMINI.filter((m) => discoveredModels.includes(m)),
+        ...discoveredModels,
+        ...PREFERRED_FAST_GEMINI,
+        'gemma-4-31b-it',
+      ]),
     ];
     const models = _lastWorkingModel.gemini
       ? [...new Set([_lastWorkingModel.gemini, ...synthesisOrder])]
@@ -7443,10 +8101,14 @@ function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProg
 
     // 1) Paid / Tier-1 Native Google Search Grounding (skipped for 30m once Free Tier returns 429/400)
     if (Date.now() >= _searchToolBlockedUntil.gemini) {
-      for (const modelId of models) {
-        if (modelId.startsWith('gemma-')) continue;
+      const nonGemmaModels = models.filter((m) => !m.startsWith('gemma-'));
+      const nowSearch = Date.now();
+      let searchCandidates = nonGemmaModels.filter((m) => (_modelCooldownUntil.get(`${m}:native_search`) || 0) <= nowSearch);
+      if (searchCandidates.length === 0 && nonGemmaModels.length > 0) {
+        searchCandidates = [nonGemmaModels[0]];
+      }
+      for (const modelId of searchCandidates) {
         const coolKey = `${modelId}:native_search`;
-        if ((_modelCooldownUntil.get(coolKey) || 0) > Date.now()) continue;
         let acc = '';
         const _t0 = Date.now();
         try {
@@ -7474,16 +8136,22 @@ function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProg
             _lastWorkingModel.gemini = modelId;
             return sanitizeModelAnswer(acc).trim();
           }
+          const errMsg = res.errJson?.error?.message || res.errRaw || '';
+          if (isGeminiAuthError(res.status, errMsg)) {
+            throw new Error(`${res.status}: ${errMsg || `HTTP ${res.status}`}`);
+          }
           if (res.status === 429 || res.status === 400) {
             _searchToolBlockedUntil.gemini = Date.now() + SEARCH_BLOCK_MS;
             break;
           }
-          if (res.status === 401 || res.status === 403) {
-            throw new Error(`${res.status}: ${res.errJson?.error?.message || `HTTP ${res.status}`}`);
+          if (res.status === 404 || isGeminiModelUnavailableError(res.status, errMsg)) {
+            _modelCooldownUntil.set(coolKey, Date.now() + 90000);
+            if (_lastWorkingModel.gemini === modelId) _lastWorkingModel.gemini = '';
+            continue;
           }
           break;
         } catch (err) {
-          if (/^(401|403):/.test(err?.message || '')) throw err;
+          if (isGeminiAuthError(err) || /^(401|403):/.test(err?.message || '')) throw err;
           break;
         }
       }
@@ -7501,10 +8169,14 @@ function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProg
     const sysText = buildLiveSystemInstruction('plain');
     const finalUserText = `${webContext}${prompt}`;
 
-    for (const modelId of models) {
+    const nowSynth = Date.now();
+    let synthCandidates = models.filter((m) => (_modelCooldownUntil.get(`${m}:synth`) || 0) <= nowSynth);
+    if (synthCandidates.length === 0 && models.length > 0) {
+      synthCandidates = [models[0]];
+    }
+    for (const modelId of synthCandidates) {
       const isGemma = modelId.startsWith('gemma-');
       const coolKey = `${modelId}:synth`;
-      if ((_modelCooldownUntil.get(coolKey) || 0) > Date.now()) continue;
       const _t0 = Date.now();
       try {
         let acc = '';
@@ -7534,16 +8206,17 @@ function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProg
         );
         if (process.env.BEDO_DEBUG_LLM) console.log(`[llm] ${modelId} mode=synth status=${res.status} ${Date.now() - _t0}ms`);
         if (!res.ok) {
-          const msg = res.errJson?.error?.message || `HTTP ${res.status}`;
+          const msg = res.errJson?.error?.message || res.errRaw || `HTTP ${res.status}`;
           lastError = new Error(`${res.status}: ${msg}`);
-          if (res.status === 429 || res.status === 404 || res.status === 503) {
+          if (isGeminiAuthError(res.status, msg)) throw lastError;
+          const isUnavailable = res.status === 404 || isGeminiModelUnavailableError(res.status, msg);
+          if (res.status === 429 || res.status === 503 || isUnavailable) {
             _modelCooldownUntil.set(coolKey, Date.now() + 90000);
           }
-          if (_lastWorkingModel.gemini === modelId && (res.status === 429 || res.status === 503)) {
+          if (_lastWorkingModel.gemini === modelId && (res.status === 429 || res.status === 503 || isUnavailable)) {
             _lastWorkingModel.gemini = '';
           }
-          if (res.status === 401 || res.status === 403) throw lastError;
-          if (retryableStatuses.has(res.status)) continue;
+          if (retryableStatuses.has(res.status) || isUnavailable) continue;
           throw lastError;
         }
         const cleanAnswer = sanitizeModelAnswer(acc).trim();
@@ -7561,7 +8234,7 @@ function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProg
           if (_lastWorkingModel.gemini === modelId) _lastWorkingModel.gemini = '';
           continue;
         }
-        if (/^(401|403):/.test(error?.message || '') || /güvenlik filtresine/i.test(error?.message || '')) {
+        if (isGeminiAuthError(error) || /^(401|403):/.test(error?.message || '') || /güvenlik filtresine/i.test(error?.message || '')) {
           throw error;
         }
         lastError = error;
@@ -7680,7 +8353,9 @@ async function callClaudeApi(apiKey, prompt, onDelta = null, historyTurns = [], 
                 const out =
                   tu.name === 'web_search'
                     ? await _executeAgentWebSearch(tu.input, onProgress)
-                    : await _executeAgentReadWebpage(tu.input, onProgress);
+                    : tu.name === 'local_rag_search'
+                      ? await executeLocalRagSearch(tu.input, { onProgress, envOverrides: getLocalRagEnvOverrides() })
+                      : await _executeAgentReadWebpage(tu.input, onProgress);
                 return { type: 'tool_result', tool_use_id: tu.id, content: JSON.stringify(out) };
               })
             );
@@ -7829,7 +8504,9 @@ async function callOpenAiApi(apiKey, prompt, onDelta = null, historyTurns = [], 
             const out =
               tc.name === 'web_search'
                 ? await _executeAgentWebSearch(parsedArgs, onProgress)
-                : await _executeAgentReadWebpage(parsedArgs, onProgress);
+                : tc.name === 'local_rag_search'
+                  ? await executeLocalRagSearch(parsedArgs, { onProgress, envOverrides: getLocalRagEnvOverrides() })
+                  : await _executeAgentReadWebpage(parsedArgs, onProgress);
             chatMessages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(out) });
           }
           if (typeof onProgress === 'function') {
@@ -8237,6 +8914,32 @@ ipcMain.handle('ask-robo', async (_event, payload = {}) => {
     return { error: fullErr };
   }
 });
+
+// [Bedo Operator]
+ipcMain.handle('operator:start', async (_event, opts = {}) => {
+  return getOperatorBridge().startTask(opts);
+});
+
+ipcMain.handle('operator:steer', async (_event, opts = {}) => {
+  return getOperatorBridge().steerTask(opts);
+});
+
+ipcMain.handle('operator:stop', async (_event, source = 'stop_button') => {
+  return getOperatorBridge().stopTask(source);
+});
+
+ipcMain.handle('operator:approve', async (_event, payload = {}) => {
+  return getOperatorBridge().resolveApproval(payload);
+});
+
+ipcMain.handle('operator:status', async () => {
+  return getOperatorBridge().getStatus();
+});
+
+ipcMain.handle('operator:set-agent-mode', async (_event, enabled) => {
+  return getOperatorBridge().setAgentMode(Boolean(enabled));
+});
+// [/Bedo Operator]
 
 ipcMain.handle('bedo:start', async (_event, opts = {}) => {
   const svc = getBedoService();
@@ -8688,86 +9391,98 @@ ipcMain.handle('bedo-buddy:start', async () => {
   return { ok: true };
 });
 
-ipcMain.handle('ask-robo-vision', async (_event, payload = {}) => {
-  const apiKey = String(userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
-  const isTr = normalizeLanguage(userSettings.language) === 'tr';
-  if (!apiKey) {
-    return {
-      ok: false,
-      error: isTr
-        ? 'Ekran analizi için Ayarlar → AI & Sohbet bölümünden Gemini API anahtarı ekleyin.'
-        : 'Add a Gemini API key in Settings → AI & Chat to analyze screen captures.',
-    };
-  }
-  const dataUrl = String(payload.imageDataUrl || '');
-  const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
-  const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
-  const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-  if (!base64) return { ok: false, error: 'Görüntü verisi bulunamadı.' };
-
-  const prompt = String(
-    payload.question ||
-      (isTr
-        ? 'Bu ekran görüntüsündeki içeriği incele. Metin varsa yazım/dilbilgisi kontrolü veya gerekiyorsa çeviri yap; kod, hata mesajı veya görselse kısa, net ve anlaşılır şekilde kesinlikle Türkçe olarak açıkla.'
-        : 'Analyze this screen capture. If it contains text, check spelling/grammar or translate if foreign; if it is code, an error, or a chart, explain it clearly and concisely in English.')
-  );
-
-  const models = await resolveGeminiModels(apiKey);
-  const retryableStatuses = new Set([404, 429, 500, 502, 503, 504]);
-  const body = JSON.stringify({
-    contents: [
-      {
-        parts: [
-          { text: prompt },
-          { inlineData: { mimeType, data: base64 } },
-        ],
-      },
-    ],
-    generationConfig: { maxOutputTokens: 700 },
-  });
-
-  let lastErr = 'Analiz yapılamadı.';
-  for (let i = 0; i < models.length; i += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
-    try {
-      const res = await net.fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${models[i]}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body,
-          signal: controller.signal,
-        }
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        lastErr = data?.error?.message || `HTTP ${res.status}`;
-        if (retryableStatuses.has(res.status) && i < models.length - 1) continue;
-        return { ok: false, error: lastErr };
-      }
-      const text = (data?.candidates?.[0]?.content?.parts || [])
-        .map((p) => p.text || '')
-        .join('')
-        .trim();
-      if (text) {
-        appendBedoChatEntry({
-          userText: String(payload.question || '').trim() || (isTr ? 'Ekrandan seçilen bölge' : 'Selected screen region'),
-          assistantText: text,
-          provider: 'Gemini Vision',
-          source: 'vision',
-        });
-        return { ok: true, text };
-      }
-      return { ok: false, error: 'Yanıt boş döndü.' };
-    } catch (err) {
-      lastErr = err?.message || 'Bağlantı hatası.';
-      if (i === models.length - 1) return { ok: false, error: lastErr };
-    } finally {
-      clearTimeout(timeout);
+ipcMain.handle('clipboard:read-image', async () => {
+  try {
+    const img = clipboard.readImage();
+    if (!img || img.isEmpty()) return { ok: false };
+    const size = img.getSize();
+    let target = img;
+    if (size.width > 1600) {
+      target = img.resize({ width: 1600 });
     }
+    const jpgBuf = target.toJPEG(88);
+    return {
+      ok: true,
+      imageDataUrl: `data:image/jpeg;base64,${jpgBuf.toString('base64')}`,
+    };
+  } catch {
+    return { ok: false };
   }
-  return { ok: false, error: lastErr };
+});
+
+ipcMain.handle('bedo-buddy:capture-screen', async () => {
+  try {
+    const cursorPoint = screen.getCursorScreenPoint();
+    const display = screen.getDisplayNearestPoint(cursorPoint);
+    const { x: dx, y: dy, width: dw, height: dh } = display.bounds;
+    const scaleFactor = display.scaleFactor || 1;
+    let wasVisible = false;
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+      wasVisible = true;
+      try { mainWindow.setOpacity(0); } catch {}
+      await new Promise((r) => setTimeout(r, 35));
+    }
+    let imageDataUrl = null;
+    try {
+      if (process.platform === 'win32') {
+        const physRect = typeof screen.dipToScreenRect === 'function'
+          ? screen.dipToScreenRect(null, { x: dx, y: dy, width: dw, height: dh })
+          : {
+              x: Math.round(dx * scaleFactor),
+              y: Math.round(dy * scaleFactor),
+              width: Math.round(dw * scaleFactor),
+              height: Math.round(dh * scaleFactor),
+            };
+        imageDataUrl = await captureWindowsRegionFast(physRect);
+      }
+      if (!imageDataUrl) {
+        const capScale = Math.min(scaleFactor, 1600 / Math.max(dw, 1));
+        const sources = await desktopCapturer.getSources({
+          types: ['screen'],
+          thumbnailSize: {
+            width: Math.max(320, Math.round(dw * capScale)),
+            height: Math.max(200, Math.round(dh * capScale)),
+          },
+        });
+        const match = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
+        if (match) {
+          imageDataUrl = `data:image/jpeg;base64,${match.thumbnail.toJPEG(86).toString('base64')}`;
+        }
+      }
+    } finally {
+      if (wasVisible && mainWindow && !mainWindow.isDestroyed()) {
+        try { mainWindow.setOpacity(1); } catch {}
+      }
+    }
+    if (!imageDataUrl) return { ok: false };
+    return { ok: true, imageDataUrl };
+  } catch {
+    return { ok: false };
+  }
+});
+
+ipcMain.handle('ask-robo-vision', async (_event, payload = {}) => {
+  const isTr = normalizeLanguage(userSettings.language) === 'tr';
+  const res = await analyzeScreenImage({
+    payload,
+    userSettings,
+    isTr,
+    fetchFn: net.fetch.bind(net),
+    resolveGeminiModelsFn: resolveGeminiModels,
+    modelCooldownMap: _modelCooldownUntil,
+    lastWorkingModelObj: _lastWorkingModel,
+  });
+  if (res?.ok && res?.text) {
+    appendBedoChatEntry({
+      userText:
+        String(payload.question || '').trim() ||
+        (isTr ? 'Ekran görüntüsü analizi' : 'Screenshot analysis'),
+      assistantText: res.text,
+      provider: res.provider || 'Gemini Vision',
+      source: 'vision',
+    });
+  }
+  return res;
 });
 
 ipcMain.on('set-context-menu-open', (_event, open) => {

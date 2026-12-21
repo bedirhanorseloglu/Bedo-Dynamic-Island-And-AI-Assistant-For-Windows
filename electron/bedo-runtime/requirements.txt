@@ -16,5 +16,11 @@ pyrnnoise>=0.4.5
 webrtcvad-wheels>=2.0.14
 faster-whisper>=1.2.0
 mem0ai>=0.1.90        # Semantik kalıcı hafıza (yerel on-disk Qdrant + otomatik tercih çıkarımı)
-anthropic>=0.40.0     # Mem0 Claude (Anthropic) LLM sağlayıcısı
-fastembed>=0.4.0      # Claude-only kurulumlarda yerel (API anahtarsız) embedding sağlayıcısı
+anthropic>=0.40.0     # Mem0 & RAG Claude (Anthropic) LLM sağlayıcısı
+fastembed>=0.4.0      # Yerel çok dilli ONNX dense embedding + Cross-Encoder reranker
+qdrant-client>=1.12.0 # Yerel on-disk Qdrant vektör veritabanı (Hibrit RAG + Mem0)
+pypdf>=5.0.0          # Çok sayfalı PDF belge okuma ve sayfa metaverisi çıkarımı
+openai                # OpenAI Operator / Vision sağlayıcısı
+comtypes              # Derin Windows UI Automation (COM) desteği
+uiautomation          # Chromium/Electron/WebView2 derin UIA ağacı
+rapidocr-onnxruntime  # Hafif yerel ONNX OCR metin konumlandırma

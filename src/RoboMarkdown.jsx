@@ -16,7 +16,7 @@ function ensureSelectionCopyShortcut() {
   });
 }
 
-const INLINE_TOKEN = /(\[[^\]]+\]\(https?:\/\/(?:[^\s()]+|\([^\s()]*\))+\)|https?:\/\/[^\s<>]+|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`]+`|\*(?!\s)[^*]+\*|_(?!\s)[^_]+_)/g;
+const INLINE_TOKEN = /(\[[^\]]+\]\((?:https?|file):\/\/(?:[^\s()]+|\([^\s()]*\))+\)|https?:\/\/[^\s<>]+|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`]+`|\*(?!\s)[^*]+\*|_(?!\s)[^_]+_)/g;
 
 function openInDefaultBrowser(event, url) {
   event.preventDefault();
@@ -27,6 +27,7 @@ function openInDefaultBrowser(event, url) {
 }
 
 function getCleanHostname(url) {
+  if (/^file:\/\//i.test(url || '')) return 'Yerel Belge';
   try {
     return new URL(url).hostname.replace(/^www\./i, '');
   } catch {
@@ -58,16 +59,24 @@ function normalizeInlineMarkdown(raw) {
 }
 
 function extractLinksFromLine(line) {
-  const cleaned = String(line || '').replace(/^[-*+•]\s+|^\d+[.)]\s+/, '').trim();
+  const cleaned = String(line || '')
+    .replace(/^[-*+•]\s+|^\d+[.)]\s+/, '')
+    .replace(/^(?:\*\*)?\[[A-Za-z]{1,2}\d+\](?:\*\*)?\s*/g, '')
+    .trim();
   const links = [];
-  const mdRe = /\[([^\]]+)\]\((https?:\/\/(?:[^\s()]+|\([^\s()]*\))+)\)/g;
+  const mdRe = /\[([^\]]+)\]\(((?:https?|file):\/\/(?:[^\s()]+|\([^\s()]*\))+)\)/g;
   let m;
   while ((m = mdRe.exec(cleaned)) !== null) {
     links.push({ label: m[1].trim(), url: m[2].trim() });
   }
   if (links.length > 0) {
-    const leftover = cleaned.replace(mdRe, '').replace(/[,;·|\s-]+/g, '').trim();
-    if (leftover.length <= 12) return links;
+    const leftover = cleaned.replace(mdRe, '').replace(/[,;·|\s—–*-]+/g, ' ').trim();
+    if (leftover.length <= 110) {
+      if (leftover && links.length === 1) {
+        links[0].meta = leftover.replace(/^\(|\)$/g, '').trim();
+      }
+      return links;
+    }
   }
   return null;
 }
@@ -75,7 +84,7 @@ function extractLinksFromLine(line) {
 function renderInline(text, keyPrefix) {
   return String(text).split(INLINE_TOKEN).filter(Boolean).map((part, index) => {
     const key = `${keyPrefix}-${index}`;
-    const link = part.match(/^\[([^\]]+)\]\((https?:\/\/(?:[^\s()]+|\([^\s()]*\))+)\)$/);
+    const link = part.match(/^\[([^\]]+)\]\(((?:https?|file):\/\/(?:[^\s()]+|\([^\s()]*\))+)\)$/);
     if (link) {
       return (
         <a
@@ -285,13 +294,14 @@ export default function RoboMarkdown({ content }) {
         <div className="robo-sources-chips">
           {sourceItems.map((src, idx) => {
             const host = getCleanHostname(src.url);
+            const tooltip = [src.label, src.meta || host].filter(Boolean).join(' · ');
             return (
               <a
                 key={`${src.url}-${idx}`}
                 href={src.url}
                 target="_blank"
                 rel="noreferrer"
-                title={host ? `${src.label} (${host})` : src.label}
+                title={tooltip}
                 className="robo-source-chip"
                 onClick={(e) => openInDefaultBrowser(e, src.url)}
               >

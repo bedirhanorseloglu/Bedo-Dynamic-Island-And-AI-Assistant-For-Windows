@@ -3,8 +3,40 @@ import { AnimatePresence, motion } from 'motion/react';
 import RealAppIcon from './RealAppIcon';
 import './components/island-yield/island-yield.css';
 import { resolveRightClickIntent } from './components/island-context-menu/contextMenuPolicy.mjs';
+import {
+  evaluateHoverCollapse,
+  isBedoTurnBusy,
+  POST_REPLY_AUTO_PAUSE_DELAY_MS,
+  shouldAutoPauseBedo,
+  TURN_ACTIVITY_GRACE_MS,
+} from './components/island-hover/hoverCollapsePolicy.mjs';
 import { shouldPersistNotification, shouldSuppressPowerNotificationToast } from './notification-history-policy.mjs';
+import {
+  buildFocusCompletionNotification,
+  isFocusCompletionNotification,
+  resolvePostToastMode,
+  shouldBypassNotificationFilters,
+  shouldSyncCollapsedIslandMode,
+} from './focus/focusCompletionPolicy.mjs';
+import { resolveRulerMinutesFromRatio } from './focus/focusRuler.mjs';
+import FocusTabView from './components/focus/FocusTabView.jsx';
+import ModesTabView, { getModeIconComponent } from './components/modes/ModesTabView.jsx';
+import {
+  getActiveModeRuleCount,
+  getModeDefinition,
+  getNormalModeSettingsReset,
+  planModeTransition,
+  readModePreferences,
+  resolveEffectiveModeEffects,
+  toggleModeRule,
+  writeModePreferences,
+} from './modes/modesState.mjs';
 import MusicTabView, { formatMMSS, useIsolatedMediaPosition } from './components/MusicTabView.jsx';
+import MusicAmbientDock from './components/music-tab/MusicAmbientDock.jsx';
+import {
+  applyOptimisticMediaAction,
+  reconcileIncomingMediaState,
+} from './components/media/mediaControlState.mjs';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
 import {
   resolveEffectiveClockColor,
@@ -45,8 +77,6 @@ import {
   X,
   Mic,
   ArrowUp,
-  Briefcase,
-  BookOpen,
   Gamepad2,
   Shield,
   Bell,
@@ -63,7 +93,7 @@ import {
   Trash2,
   Search,
   ExternalLink,
-  Radio,
+  Target,
   Tag,
   Bot,
   Sunrise,
@@ -89,10 +119,34 @@ import MirrorOverlay from './components/MirrorOverlay';
 import PerfMonitorTab from './components/PerfMonitorTab';
 import DropShareTab from './components/DropShareTab';
 import NotifToastContent from './components/NotifToastContent';
+import FocusCompleteBadge from './components/focus/FocusCompleteBadge';
 import BedoStage from './components/BedoStage';
 import BedoIslandOverlay from './components/BedoIslandOverlay';
 import BedoTourOverlay from './components/BedoTourOverlay';
 import BedoLogoMark from './components/BedoLogoMark';
+import { evaluatePeek } from './peek/index.mjs';
+import PeekCard, { computePeekDimensions } from './components/peek/PeekCard.jsx';
+// [Bedo Operator]
+import OperatorLiveStrip from './components/operator/OperatorLiveStrip';
+import {
+  useOperatorState,
+  useOperatorSync,
+  startOperatorTask,
+  steerOperatorTask,
+} from './components/operator/useOperatorController';
+import {
+  shouldTriggerOperator,
+  shouldRouteImageToOperator,
+} from './operator/intentClassifier.mjs';
+import {
+  extractImageFromFileList,
+  hasImageInFileList,
+} from './operator/imageAttachment.mjs';
+import {
+  reduceOperatorStatus,
+  isOperatorActive,
+} from './operator/operatorState.mjs';
+// [/Bedo Operator]
 import { hasUnseenRelease, resolveActiveRelease } from './releases/releaseState.mjs';
 import {
   HomeLiveAndContextStrip,
@@ -280,6 +334,16 @@ function resolveNotifBrand(banner, logoAccent) {
   const genericApp = /^(windows|notification|unknown|app)?\s*$/i.test(banner?.app || '');
   const fallbackText = genericApp ? `${banner?.title || ''} ${banner?.body || ''}` : '';
   const identity = `${appIdentity} ${fallbackText}`;
+
+  if (isFocusCompletionNotification(banner)) {
+    return {
+      rgb: '176, 133, 245',
+      hex: '#B085F5',
+      secondaryRgb: '139, 92, 246',
+      secondaryHex: '#8B5CF6',
+      brand: 'focus-complete',
+    };
+  }
 
   const knownBrand = NOTIFICATION_BRANDS.find(({ match }) => match.test(identity));
   const customAccentRgb = String(banner?.accentRgb || '');
@@ -498,6 +562,10 @@ function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance }) {
         </svg>
       </div>
     );
+  }
+
+  if (brand === 'focus-complete' || isFocusCompletionNotification(banner)) {
+    return <FocusCompleteBadge key={banner?.id || 'focus-complete'} />;
   }
 
   const b = String(brand || '').toLowerCase();
@@ -848,21 +916,6 @@ const CLOCK_COLORS = [
   '#c2a5f9',
 ];
 
-const MODE_PRESETS = {
-  Work: { blockSocial: true, onlyClaude: true, keepMusic: true },
-  Study: { blockSocial: true, onlyClaude: false, keepMusic: true },
-  Sleep: { blockSocial: true, onlyClaude: false, keepMusic: false },
-  Game: { blockSocial: false, onlyClaude: false, keepMusic: true },
-  Serbest: { blockSocial: false, onlyClaude: false, keepMusic: true },
-};
-const MODE_OPTIONS = [
-  { id: 'Work', label: 'Work', icon: Briefcase, color: '#74a9ff' },
-  { id: 'Study', label: 'Study', icon: BookOpen, color: '#bd9bff' },
-  { id: 'Sleep', label: 'Sleep', icon: Moon, color: '#8d91ff' },
-  { id: 'Game', label: 'Game', icon: Gamepad2, color: '#ffad66' },
-  { id: 'Serbest', label: 'Serbest', icon: Radio, color: '#75e6ad' },
-];
-
 const GHELPER_PERF_MODES = {
   0: { name: 'Dengeli', color: '#38a6ff', icon: Car },
   1: { name: 'Turbo', color: '#ff453a', icon: Rocket },
@@ -922,16 +975,6 @@ function AiProviderLogo({ provider, size = 18 }) {
       <path fill="currentColor" d="M22.282 9.821a6 6 0 0 0-.516-4.91a6.05 6.05 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a6 6 0 0 0-3.998 2.9a6.05 6.05 0 0 0 .743 7.097a5.98 5.98 0 0 0 .51 4.911a6.05 6.05 0 0 0 6.515 2.9A6 6 0 0 0 13.26 24a6.06 6.06 0 0 0 5.772-4.206a6 6 0 0 0 3.997-2.9a6.06 6.06 0 0 0-.747-7.073M13.26 22.43a4.48 4.48 0 0 1-2.876-1.04l.141-.081l4.779-2.758a.8.8 0 0 0 .392-.681v-6.737l2.02 1.168a.07.07 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494M3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085l4.783 2.759a.77.77 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646M2.34 7.896a4.5 4.5 0 0 1 2.366-1.973V11.6a.77.77 0 0 0 .388.677l5.815 3.354l-2.02 1.168a.08.08 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.08.08 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667m2.01-3.023l-.141-.085l-4.774-2.782a.78.78 0 0 0-.785 0L9.409 9.23V6.897a.07.07 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zM8.306 12.863l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.376-3.454l-.142.081L8.704 5.46a.8.8 0 0 0-.393.681zm1.098-2.365l2.602-1.5l2.607 1.5v2.999l-2.597 1.5l-2.607-1.5z" />
     </svg>
   );
-}
-
-function readModePreferences() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('twocode-mode-preferences') || '{}');
-    const name = MODE_PRESETS[saved.selectedModeName] ? saved.selectedModeName : 'Work';
-    return { selectedModeName: name, modeToggles: { ...MODE_PRESETS[name], ...(saved.modeToggles || {}) } };
-  } catch {
-    return { selectedModeName: 'Work', modeToggles: { ...MODE_PRESETS.Work } };
-  }
 }
 
 function readClockPreferences() {
@@ -1020,6 +1063,15 @@ export default function App() {
   const untuckAnimTimerRef = useRef(null);
   const islandModeRef = useRef(islandMode);
   islandModeRef.current = islandMode;
+  // [Bedo Operator]
+  const {
+    operatorState,
+    setOperatorState,
+    operatorStateRef,
+    operatorActive,
+    dynamicOperatorWidth,
+  } = useOperatorState();
+  // [/Bedo Operator]
   const [isShellMorphing, setIsShellMorphing] = useState(false);
   const hasMountedModeRef = useRef(false);
   useEffect(() => {
@@ -1340,6 +1392,7 @@ export default function App() {
     thumbnail: '',
     lyrics: [],
   });
+  const pendingMediaActionRef = useRef(null);
 
   // Focus / Timer state
   const [focusMinutes, setFocusMinutes] = useState(25);
@@ -1369,6 +1422,8 @@ export default function App() {
   const previousTabRef = useRef(activeTab);
   const previousTimerRunningRef = useRef(timerRunning);
   const previousTimerSecondsRef = useRef(timerSeconds);
+  const focusNaturalCompleteRef = useRef(false);
+  const showIslandNotificationRef = useRef(null);
   const previousBatteryChargingRef = useRef(batteryCharging);
   const previousBatteryLowRef = useRef(batteryPercent <= 20);
   const previousClipboardIdRef = useRef(null);
@@ -1404,13 +1459,20 @@ export default function App() {
     paused: true,
     webcamActive: false,
   });
+  const bedoStatusRef = useRef(bedoStatus);
+  bedoStatusRef.current = bedoStatus;
   const [bedoWebcamFrame, setBedoWebcamFrame] = useState(null);
   const [bedoUserTranscript, setBedoUserTranscript] = useState('');
   const [pendingBuddyImage, setPendingBuddyImage] = useState(null);
+  const [voiceSteerActive, setVoiceSteerActive] = useState(false);
+  const voiceSteerActiveRef = useRef(false);
+  voiceSteerActiveRef.current = voiceSteerActive;
+  const lastVisionContextRef = useRef({ imageDataUrl: null, turns: [] });
   const [bedoMicLevel, setBedoMicLevel] = useState(0);
   const [bedoThinkingHint, setBedoThinkingHint] = useState('');
   const bedoPausedMediaRef = useRef(false);
   const lastBedoWakeAtRef = useRef(0);
+  const lastBedoTurnActivityRef = useRef(0);
   const currentMediaRef = useRef({ hasSession: false, isPlaying: false });
 
   const pauseMediaForBedo = useCallback(() => {
@@ -1440,10 +1502,11 @@ export default function App() {
     }, 8500);
     const t3 = setTimeout(() => {
       setBedoThinkingHint('');
+      setRoboLoading(false);
       setRoboMood('listening');
       setRoboReply('Yanıt gecikti, tekrar deneyebilirsiniz.');
       setBedoStatus((prev) => ({ ...prev, jarvisState: 'LISTENING' }));
-    }, 18000);
+    }, 28000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -1488,6 +1551,10 @@ export default function App() {
         prevPaused &&
         !nowPaused &&
         islandModeRef.current !== 'expanded' &&
+        // [Bedo Operator]
+        islandModeRef.current !== 'operator-live' &&
+        !isOperatorActive(operatorStateRef.current) &&
+        // [/Bedo Operator]
         Date.now() - appMountedAtRef.current > 4000
       ) {
         lastBedoWakeAtRef.current = Date.now();
@@ -1495,8 +1562,9 @@ export default function App() {
         setIslandMode('bedo-live');
         window.twocode?.setIslandMode?.('bedo-live');
       }
+      const becamePaused = !prevPaused && nowPaused;
       prevPaused = nowPaused;
-      if (nowPaused) {
+      if (becamePaused) {
         setRoboLoading(false);
         setBedoThinkingHint('');
       }
@@ -1513,12 +1581,16 @@ export default function App() {
         pauseMediaForBedo();
         suppressHoverCollapseUntilRef.current = Date.now() + 9000;
         suppressHoverExpandUntilRef.current = Date.now() + 600;
-        setShowMenu(false);
-        setNotificationHistoryOpen(false);
-        setIslandOverlay(null);
-        islandModeRef.current = 'bedo-live';
-        setIslandMode('bedo-live');
-        window.twocode?.setIslandMode?.('bedo-live');
+        // [Bedo Operator]
+        if (islandModeRef.current !== 'operator-live' && !isOperatorActive(operatorStateRef.current)) {
+          setShowMenu(false);
+          setNotificationHistoryOpen(false);
+          setIslandOverlay(null);
+          islandModeRef.current = 'bedo-live';
+          setIslandMode('bedo-live');
+          window.twocode?.setIslandMode?.('bedo-live');
+        }
+        // [/Bedo Operator]
         setSelectedAiProvider('Bedo');
         setRoboMood('listening');
         setBedoThinkingHint('');
@@ -1530,7 +1602,11 @@ export default function App() {
         resumeMediaAfterBedo();
         setRoboLoading(false);
         setBedoThinkingHint('');
-        setIslandMode(resolvedCollapsedModeRef.current || 'idle');
+        // [Bedo Operator]
+        if (islandModeRef.current !== 'operator-live' && !isOperatorActive(operatorStateRef.current)) {
+          setIslandMode(resolvedCollapsedModeRef.current || 'idle');
+        }
+        // [/Bedo Operator]
       } else if (ev.type === 'island_action') {
         const act = String(ev.action || '').trim().toLowerCase();
         const val = String(ev.value || '').trim();
@@ -1573,14 +1649,19 @@ export default function App() {
         const hintText = String(ev.text || '').trim();
         if (hintText) setBedoThinkingHint(hintText);
       } else if (ev.type === 'state') {
+        if (isOperatorActive(operatorStateRef.current) || islandModeRef.current === 'operator-live') {
+          return;
+        }
         if (ev.state !== 'THINKING') {
           setBedoThinkingHint('');
         }
         if (ev.state === 'SPEAKING') {
+          lastBedoTurnActivityRef.current = Date.now();
           setRoboMood('speaking');
           triggerRoboReaction('speaking', 4, 2400);
           setRoboLoading(false);
         } else if (ev.state === 'THINKING') {
+          lastBedoTurnActivityRef.current = Date.now();
           setRoboMood('thinking');
           triggerRoboReaction('thinking', 4, 2600);
         } else if (ev.state === 'ERROR') {
@@ -1595,6 +1676,9 @@ export default function App() {
         triggerRoboReaction('happy', 4, 1500);
         playRoboSound('happy', islandSettings.soundEffects !== false);
       } else if (ev.type === 'user_transcript') {
+        if (isOperatorActive(operatorStateRef.current) || islandModeRef.current === 'operator-live') {
+          return;
+        }
         const cleanUser = String(ev.text || '').trim();
         if (cleanUser) {
           if (ev.new_turn) {
@@ -1605,18 +1689,39 @@ export default function App() {
           setBedoUserTranscript(cleanUser);
         }
       } else if (ev.type === 'assistant_transcript') {
+        if (isOperatorActive(operatorStateRef.current) || islandModeRef.current === 'operator-live') {
+          return;
+        }
         const cleanAssistant = String(ev.text || '').trim();
         if (cleanAssistant) {
+          lastBedoTurnActivityRef.current = Date.now();
           setRoboReply(cleanAssistant);
           setRoboReplyProvider('Bedo');
           setRoboLoading(false);
         }
       } else if (ev.type === 'log') {
+        if (isOperatorActive(operatorStateRef.current) || islandModeRef.current === 'operator-live') {
+          if (ev.role === 'user' && ev.source === 'voice' && voiceSteerActiveRef.current) {
+            const spokenSteer = String(ev.text || '').replace(/^Siz:\s*/i, '').trim();
+            if (spokenSteer) {
+              voiceSteerActiveRef.current = false;
+              setVoiceSteerActive(false);
+              Promise.resolve(window.twocode?.bedoSetPaused?.(true)).catch(() => {});
+              window.twocode?.operatorSteerTask?.({
+                text: spokenSteer,
+                language: langCode,
+                source: 'voice_steer',
+              });
+            }
+          }
+          return;
+        }
         if (ev.role === 'user') {
           const cleanUser = String(ev.text || '').replace(/^Siz:\s*/i, '').trim();
           if (cleanUser) {
             setBedoUserTranscript(cleanUser);
             if (ev.source !== 'voice') {
+              lastBedoTurnActivityRef.current = Date.now();
               setRoboReply(null);
               setRoboLoading(true);
               setRoboMood('curious');
@@ -1624,6 +1729,7 @@ export default function App() {
           }
         } else if (ev.role === 'assistant') {
           const clean = String(ev.text || '').replace(/^Bedo:\s*/i, '').trim();
+          lastBedoTurnActivityRef.current = Date.now();
           if (clean) {
             setRoboReply(clean);
             setRoboReplyProvider('Bedo');
@@ -1652,6 +1758,7 @@ export default function App() {
     const unsubChatSync = api.onBedoChatSync?.((ev) => {
       if (!ev || typeof ev !== 'object') return;
       if (ev.type === 'turn-start') {
+        lastBedoTurnActivityRef.current = Date.now();
         if (ev.userText) setBedoUserTranscript(ev.userText);
         setRoboReply(null);
         setRoboResearchState(null);
@@ -1669,6 +1776,7 @@ export default function App() {
           setRoboStreaming(true);
         }
       } else if (ev.type === 'turn-done' && ev.entry) {
+        lastBedoTurnActivityRef.current = Date.now();
         if (ev.entry.userText) setBedoUserTranscript(ev.entry.userText);
         setRoboReply(ev.entry.assistantText || null);
         setRoboReplyProvider(ev.entry.provider || 'Bedo');
@@ -1709,21 +1817,66 @@ export default function App() {
     };
   }, []);
 
-  // Siri modu: Ada kapalıyken veya Bedo görünümü dışındayken otomatik uyku moduna geç
+  const isBedoBusy = isBedoTurnBusy({
+    roboLoading,
+    roboStreaming,
+    jarvisState: bedoStatus.jarvisState,
+    paused: bedoStatus.paused,
+  });
+
+  // Siri modu: Ada kapalıyken veya Bedo görünümü dışındayken otomatik uyku moduna geç;
+  // ancak aktif bir soru/yanıt veya araç-yanıt geçişi sürerken imleç çekilse bile Bedo'yu ASLA kesme!
   useEffect(() => {
-    const inBedoView = islandMode === 'bedo-live' || (islandMode === 'expanded' && activeTab === 'robo');
-    const isTransientToast = islandMode === 'notif-toast' || islandMode === 'hud' || islandMode === 'battery';
-    if (!inBedoView && !isTransientToast && bedoStatus.running && !bedoStatus.paused) {
-      if (Date.now() - lastBedoWakeAtRef.current < 1500) return;
-      window.twocode?.bedoSetPaused?.(true);
+    if (!bedoStatus.running || bedoStatus.paused || isBedoBusy) {
+      return undefined;
     }
-  }, [islandMode, activeTab, bedoStatus.running, bedoStatus.paused]);
+    const inBedoView =
+      islandMode === 'bedo-live' || (islandMode === 'expanded' && activeTab === 'robo');
+    const isTransientToast =
+      islandMode === 'notif-toast' ||
+      islandMode === 'hud' ||
+      islandMode === 'battery' ||
+      islandMode === 'peek';
+    if (inBedoView || isTransientToast) {
+      return undefined;
+    }
+
+    const nowMs = Date.now();
+    const wakeRemaining = Math.max(0, 1500 - (nowMs - lastBedoWakeAtRef.current));
+    const turnRemaining =
+      lastBedoTurnActivityRef.current > 0
+        ? Math.max(0, TURN_ACTIVITY_GRACE_MS - (nowMs - lastBedoTurnActivityRef.current))
+        : 0;
+    const delayMs = Math.max(wakeRemaining, turnRemaining, POST_REPLY_AUTO_PAUSE_DELAY_MS);
+
+    const timer = setTimeout(() => {
+      if (
+        shouldAutoPauseBedo({
+          islandMode: islandModeRef.current,
+          activeTab,
+          bedoRunning: bedoStatus.running,
+          bedoPaused: bedoStatus.paused,
+          busy: isBedoTurnBusy({
+            roboLoading,
+            roboStreaming,
+            jarvisState: bedoStatus.jarvisState,
+            paused: bedoStatus.paused,
+          }),
+          lastWakeAtMs: lastBedoWakeAtRef.current,
+          lastTurnActivityMs: lastBedoTurnActivityRef.current,
+        })
+      ) {
+        window.twocode?.bedoSetPaused?.(true);
+      }
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [islandMode, activeTab, bedoStatus.running, bedoStatus.paused, bedoStatus.jarvisState, roboLoading, roboStreaming, isBedoBusy]);
 
   // Siri otomatik kapanma: bedo-live modunda 9 sn sessizlik olursa (kamera kapalıyken) adayı kapat
   useEffect(() => {
     if (islandMode !== 'bedo-live') return undefined;
-    if (bedoStatus.paused || bedoStatus.webcamActive) return undefined;
-    if (bedoStatus.jarvisState === 'SPEAKING' || bedoStatus.jarvisState === 'THINKING') return undefined;
+    if (bedoStatus.paused || bedoStatus.webcamActive || isBedoBusy) return undefined;
     if (bedoMicLevel > 0.24) return undefined;
 
     const timer = setTimeout(() => {
@@ -1824,9 +1977,18 @@ export default function App() {
     }
     if (
       !timerRunning && previousTimerRunningRef.current &&
-      previousTimerSecondsRef.current <= 1 && timerSeconds === focusMinutes * 60
+      (focusNaturalCompleteRef.current || (previousTimerSecondsRef.current <= 1 && timerSeconds === focusMinutes * 60))
     ) {
+      focusNaturalCompleteRef.current = false;
       triggerRoboReaction('focus-complete', 3, 1650);
+      playRoboSound('happy', islandSettingsRef.current?.soundEffects !== false);
+      setRoboMood('happy');
+      showIslandNotificationRef.current?.(
+        buildFocusCompletionNotification({
+          focusMinutes,
+          language: normalizeLanguage(islandSettingsRef.current?.language),
+        })
+      );
     }
     previousTimerRunningRef.current = timerRunning;
     previousTimerSecondsRef.current = timerSeconds;
@@ -1846,12 +2008,54 @@ export default function App() {
   }, [batteryCharging, batteryPercent, triggerRoboReaction]);
 
   // MODES tab state
-  const [selectedModeName, setSelectedModeName] = useState(() => readModePreferences().selectedModeName);
-  const [modeToggles, setModeToggles] = useState(() => readModePreferences().modeToggles);
+  const [modePrefs, setModePrefs] = useState(() => readModePreferences());
+  const activeMode = modePrefs.activeMode;
+  const modeEffects = useMemo(
+    () => resolveEffectiveModeEffects(modePrefs.activeMode, modePrefs.rulesByMode),
+    [modePrefs]
+  );
+  const modeEffectsRef = useRef(modeEffects);
+  modeEffectsRef.current = modeEffects;
+  const prevModeEffectsRef = useRef(resolveEffectiveModeEffects('normal', {}));
+  const modeOwnedRef = useRef({
+    pausedBedo: false,
+    suppressedBanners: false,
+    startedTimer: false,
+  });
 
   useEffect(() => {
-    try { localStorage.setItem('twocode-mode-preferences', JSON.stringify({ selectedModeName, modeToggles })); } catch { }
-  }, [selectedModeName, modeToggles]);
+    writeModePreferences(modePrefs);
+  }, [modePrefs]);
+
+  useEffect(() => {
+    const prevEffects = prevModeEffectsRef.current;
+    prevModeEffectsRef.current = modeEffects;
+    const { actions, nextOwned } = planModeTransition(
+      prevEffects,
+      modeEffects,
+      {
+        isMediaPlaying: Boolean(currentMediaRef.current?.hasSession && currentMediaRef.current?.isPlaying),
+        isBedoPaused: Boolean(bedoStatusRef.current?.paused),
+        isTimerRunning: Boolean(timerRunningRef.current),
+        settingsSuppressWindowsBanners: Boolean(islandSettingsRef.current?.suppressWindowsBanners),
+      },
+      modeOwnedRef.current
+    );
+    modeOwnedRef.current = nextOwned;
+
+    if (actions.pauseMedia) {
+      window.twocode?.mediaControl?.('playPause');
+    }
+    if (actions.setBedoPaused !== null) {
+      window.twocode?.bedoSetPaused?.(actions.setBedoPaused);
+    }
+    if (actions.setWindowsBannerSuppression !== null) {
+      window.twocode?.setWindowsBannerSuppression?.(actions.setWindowsBannerSuppression, { transient: true });
+    }
+    if (actions.setTimerRunning !== null) {
+      setTimerRunning(actions.setTimerRunning);
+    }
+  }, [modeEffects]);
 
   // TRAY tab & Global Drag-Drop state
   const morphShellRef = useRef(null);
@@ -2178,6 +2382,7 @@ export default function App() {
     rightOfRobo: 'Nothing',
     roboEyesVisible: true,
     lyricsEnabled: true,
+    contextualPeekEnabled: true,
     soundEffects: true,
     notifSound: 'Ding',
     googleConnected: false,
@@ -2204,24 +2409,27 @@ export default function App() {
   }, [islandSettings.theme]);
 
   useEffect(() => {
-    const isGameIdle = Boolean(gameModeActive && islandMode === 'idle');
+    const manualGameHide = Boolean(modeEffects.hideIslandInGame);
+    const effectiveGameMode = Boolean(gameModeActive || manualGameHide);
+    const isGameIdle = Boolean(effectiveGameMode && islandMode === 'idle');
     document.body.classList.toggle(
       'game-mode-hide-island',
-      isGameIdle && islandSettings.gameOptHideIsland !== false
+      isGameIdle && (manualGameHide || islandSettings.gameOptHideIsland !== false)
     );
     document.body.classList.toggle(
       'game-mode-pause-anims',
-      isGameIdle && islandSettings.gameOptPauseAnimations !== false
+      isGameIdle && (manualGameHide || islandSettings.gameOptPauseAnimations !== false)
     );
     document.body.classList.toggle(
       'game-mode-no-blur',
-      Boolean(gameModeActive && islandSettings.gameOptDisableBlur !== false)
+      Boolean(effectiveGameMode && (manualGameHide || islandSettings.gameOptDisableBlur !== false))
     );
     return () => {
       document.body.classList.remove('game-mode-hide-island', 'game-mode-pause-anims', 'game-mode-no-blur');
     };
   }, [
     gameModeActive,
+    modeEffects.hideIslandInGame,
     islandMode,
     islandSettings.gameOptHideIsland,
     islandSettings.gameOptPauseAnimations,
@@ -2308,6 +2516,20 @@ export default function App() {
   const notifTimerStartedAtRef = useRef(0);
   const notifPrevModeRef = useRef('idle');
   const isShowingNotifToastRef = useRef(false);
+  const PEEK_AUTO_DISMISS_MS = 4500;
+  const [peekData, setPeekData] = useState(null);
+  const [peekHovered, setPeekHovered] = useState(false);
+  const [peekCopiedActionId, setPeekCopiedActionId] = useState(null);
+  const peekTimerRef = useRef(null);
+  const peekRemainingMsRef = useRef(0);
+  const peekTimerStartedAtRef = useRef(0);
+  const peekHoveredRef = useRef(false);
+  const peekCopiedTimerRef = useRef(null);
+  const peekRequestIdRef = useRef(0);
+  const gameModeActiveRef = useRef(gameModeActive);
+  gameModeActiveRef.current = gameModeActive;
+  const isIslandTuckedRef = useRef(isIslandTucked);
+  isIslandTuckedRef.current = isIslandTucked;
   const hoverExpandTimerRef = useRef(null);
   const deferredCollapseTimerRef = useRef(null);
   const isNotchHoveredRef = useRef(false);
@@ -2372,7 +2594,17 @@ export default function App() {
       window.twocode?.openSettingsWindow?.('whats-new');
       return;
     }
-    if (item?.targetUrl || item?.appId || item?.app) {
+    if (isFocusCompletionNotification(item)) {
+      setActiveTab('timer');
+      setIslandMode('expanded');
+      return;
+    }
+    if (String(item?.appId || '').trim().toLowerCase() === 'twocode.calendar') {
+      setActiveTab('calendar');
+      setIslandMode('expanded');
+      return;
+    }
+    if (item?.targetUrl || item?.appId || item?.app || item?.toastLaunch) {
       window.twocode?.openNotificationTarget?.({
         id: item.id || '',
         url: item.targetUrl || '',
@@ -2381,6 +2613,7 @@ export default function App() {
         title: item.title || '',
         body: item.body || '',
         toastLaunch: item.toastLaunch || '',
+        toastActivationType: item.toastActivationType || '',
       });
     }
   };
@@ -2437,8 +2670,10 @@ export default function App() {
     }
 
     const contentWidth = Math.max(titleWidth, subWidth);
-    return Math.round(Math.min(460, Math.max(210, contentWidth + 118)));
-  }, [notifPresentation.title, notifPresentation.subtitle, notifPresentation.app]);
+    const trailingExtra =
+      isFocusCompletionNotification(toastBanner) && toastBanner.durationLabel ? 64 : 0;
+    return Math.round(Math.min(460, Math.max(210, contentWidth + 118 + trailingExtra)));
+  }, [notifPresentation.title, notifPresentation.subtitle, notifPresentation.app, toastBanner]);
 
   const dynamicNotifToastHeight = useMemo(() => {
     const title = String(notifPresentation.title || '').trim();
@@ -2703,9 +2938,212 @@ export default function App() {
     activeTab === 'robo' &&
     (roboReply ||
       bedoUserTranscript ||
+      operatorActive ||
+      pendingBuddyImage ||
       (roboLoading && !bedoStatus.paused) ||
       (!bedoStatus.paused && bedoStatus.running && bedoStatus.jarvisState === 'THINKING'))
   );
+
+  const dynamicPeekSize = useMemo(() => computePeekDimensions(peekData), [peekData]);
+
+  const clearPeekTimers = useCallback(() => {
+    if (peekTimerRef.current) {
+      clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
+    if (peekCopiedTimerRef.current) {
+      clearTimeout(peekCopiedTimerRef.current);
+      peekCopiedTimerRef.current = null;
+    }
+    peekRemainingMsRef.current = 0;
+    peekTimerStartedAtRef.current = 0;
+    peekHoveredRef.current = false;
+  }, []);
+
+  const dismissPeek = useCallback(({ restoreCollapsed = true } = {}) => {
+    peekRequestIdRef.current += 1;
+    clearPeekTimers();
+    setPeekHovered(false);
+    setPeekCopiedActionId(null);
+    setPeekData(null);
+    if (restoreCollapsed) {
+      setIslandMode((curr) => (curr === 'peek' ? resolvedCollapsedModeRef.current : curr));
+    }
+  }, [clearPeekTimers]);
+
+  const startPeekTimer = useCallback((durationMs = PEEK_AUTO_DISMISS_MS) => {
+    if (peekTimerRef.current) {
+      clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
+    const safeMs = Math.max(1200, Number(durationMs) || PEEK_AUTO_DISMISS_MS);
+    peekRemainingMsRef.current = safeMs;
+    peekTimerStartedAtRef.current = Date.now();
+    peekTimerRef.current = setTimeout(() => {
+      peekTimerRef.current = null;
+      peekRemainingMsRef.current = 0;
+      peekTimerStartedAtRef.current = 0;
+      peekHoveredRef.current = false;
+      setPeekHovered(false);
+      setPeekCopiedActionId(null);
+      setPeekData(null);
+      setIslandMode((curr) => (curr === 'peek' ? resolvedCollapsedModeRef.current : curr));
+    }, safeMs);
+  }, []);
+
+  const handlePeekHoverChange = useCallback((hovering) => {
+    const nextHover = Boolean(hovering);
+    peekHoveredRef.current = nextHover;
+    setPeekHovered(nextHover);
+    if (nextHover) {
+      if (peekTimerRef.current) {
+        clearTimeout(peekTimerRef.current);
+        peekTimerRef.current = null;
+        peekRemainingMsRef.current = Math.max(
+          0,
+          peekRemainingMsRef.current - (Date.now() - peekTimerStartedAtRef.current)
+        );
+      }
+    } else if (islandModeRef.current === 'peek' && !peekTimerRef.current) {
+      startPeekTimer(Math.max(1200, peekRemainingMsRef.current));
+    }
+  }, [startPeekTimer]);
+
+  const handlePeekAction = useCallback(async (action) => {
+    if (!action || typeof action !== 'object') return;
+    if (action.id === 'start-focus') {
+      const secs = Math.max(5, Math.round(Number(action.durationSeconds) || 0));
+      if (!secs) return;
+      focusNaturalCompleteRef.current = false;
+      setFocusMinutes(Math.max(1, Math.round(secs / 60)));
+      setTimerSeconds(secs);
+      setTimerRunning(true);
+      peekRequestIdRef.current += 1;
+      clearPeekTimers();
+      setPeekHovered(false);
+      setPeekCopiedActionId(null);
+      setPeekData(null);
+      const nextFocusMode =
+        currentMediaRef.current?.hasSession && currentMediaRef.current?.isPlaying
+          ? 'focus-bar-media'
+          : 'focus-bar';
+      islandModeRef.current = nextFocusMode;
+      setIslandMode(nextFocusMode);
+      playRoboSound('focused', islandSettingsRef.current?.soundEffects !== false);
+      return;
+    }
+
+    if (typeof action.value === 'string' && action.value.length > 0) {
+      try {
+        await window.twocode?.peekSuppressCopy?.(action.value);
+      } catch {}
+      try {
+        if (window.twocode?.copyText) {
+          await window.twocode.copyText(action.value);
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(action.value);
+        }
+      } catch {}
+      if (peekCopiedTimerRef.current) {
+        clearTimeout(peekCopiedTimerRef.current);
+      }
+      setPeekCopiedActionId(action.id);
+      peekCopiedTimerRef.current = setTimeout(() => {
+        peekCopiedTimerRef.current = null;
+        setPeekCopiedActionId((curr) => (curr === action.id ? null : curr));
+      }, 1200);
+    }
+  }, [clearPeekTimers]);
+
+  useEffect(() => {
+    if (islandMode !== 'peek') {
+      if (
+        islandMode === 'expanded' ||
+        islandMode === 'bedo-live' ||
+        islandMode === 'operator-live' ||
+        islandMode === 'notif-toast' ||
+        islandMode === 'hud' ||
+        islandMode === 'battery'
+      ) {
+        peekRequestIdRef.current += 1;
+      }
+      clearPeekTimers();
+      setPeekHovered(false);
+      setPeekCopiedActionId(null);
+      setPeekData((prev) => (prev ? null : prev));
+    }
+  }, [islandMode, clearPeekTimers]);
+
+  useEffect(() => {
+    if (islandSettings.contextualPeekEnabled === false) {
+      dismissPeek({ restoreCollapsed: true });
+    }
+  }, [islandSettings.contextualPeekEnabled, dismissPeek]);
+
+  useEffect(() => {
+    const unsubPeek = window.twocode?.onPeekTrigger?.(async (payload) => {
+      const BLOCKED_MODES = new Set([
+        'expanded',
+        'bedo-live',
+        'operator-live',
+        'notif-toast',
+        'hud',
+        'battery',
+      ]);
+      const canPresentPeek = () => {
+        if (islandSettingsRef.current?.contextualPeekEnabled === false) return false;
+        if (gameModeActiveRef.current || isIslandTuckedRef.current) return false;
+        if (isShowingNotifToastRef.current) return false;
+        if (isOperatorActive(operatorStateRef.current)) return false;
+        if (BLOCKED_MODES.has(islandModeRef.current)) return false;
+        return true;
+      };
+
+      if (!payload || typeof payload.text !== 'string' || !canPresentPeek()) return;
+
+      const reqId = ++peekRequestIdRef.current;
+      const initialLang = normalizeLanguage(islandSettingsRef.current?.language);
+      let result = evaluatePeek(payload.text, { lang: initialLang, allowPendingFx: true });
+      if (!result) return;
+
+      if (result.needsFx) {
+        let fxData = null;
+        try {
+          fxData = await window.twocode?.peekGetFxRates?.();
+        } catch {
+          fxData = null;
+        }
+        if (reqId !== peekRequestIdRef.current || !canPresentPeek()) return;
+        if (!fxData) return;
+        const freshLang = normalizeLanguage(islandSettingsRef.current?.language);
+        result = evaluatePeek(payload.text, { lang: freshLang, fxData, allowPendingFx: false });
+        if (!result) return;
+      }
+
+      if (reqId !== peekRequestIdRef.current || !canPresentPeek()) return;
+
+      const stampedResult = {
+        ...result,
+        triggerTimestamp: payload.timestamp || Date.now(),
+        nonce: reqId,
+      };
+      const { width, height } = computePeekDimensions(stampedResult);
+      clearPeekTimers();
+      setPeekCopiedActionId(null);
+      setPeekHovered(false);
+      peekHoveredRef.current = false;
+      setPeekData(stampedResult);
+      islandModeRef.current = 'peek';
+      setIslandMode('peek');
+      window.twocode?.setIslandMode?.('peek', width, height);
+      startPeekTimer(PEEK_AUTO_DISMISS_MS);
+    });
+
+    return () => {
+      if (unsubPeek) unsubPeek();
+      clearPeekTimers();
+    };
+  }, [clearPeekTimers, startPeekTimer]);
 
   // Sync window shape & 60fps animation with Electron main process whenever islandMode or dynamic widths change
   useEffect(() => {
@@ -2717,8 +3155,14 @@ export default function App() {
       window.twocode?.setIslandMode('hud', dynamicHudSize.width);
     } else if (islandMode === 'battery') {
       window.twocode?.setIslandMode('battery', 366);
+    } else if (islandMode === 'peek') {
+      window.twocode?.setIslandMode('peek', dynamicPeekSize.width, dynamicPeekSize.height);
     } else if (islandMode === 'bedo-live') {
       window.twocode?.setIslandMode('bedo-live');
+    // [Bedo Operator]
+    } else if (islandMode === 'operator-live') {
+      window.twocode?.setIslandMode('operator-live', dynamicOperatorWidth);
+    // [/Bedo Operator]
     } else if (islandMode === 'idle' && hasRestingSlots) {
       window.twocode?.setIslandMode('idle-live');
     } else if (islandMode === 'expanded') {
@@ -2731,17 +3175,15 @@ export default function App() {
     } else {
       window.twocode?.setIslandMode(islandMode);
     }
-  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, dynamicHudSize.width, hasRestingSlots, hasBedoFeed, expandedNotifDroplet]);
+  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, hasRestingSlots, hasBedoFeed, expandedNotifDroplet]);
 
   // Keep collapsed notch updated if media starts/pauses/stops while collapsed
   useEffect(() => {
-    const curr = islandModeRef.current;
     if (
-      curr !== 'expanded' &&
-      curr !== 'bedo-live' &&
-      curr !== 'battery' &&
-      curr !== 'hud' &&
-      curr !== 'notif-toast'
+      shouldSyncCollapsedIslandMode({
+        currentMode: islandModeRef.current,
+        isShowingNotifToast: isShowingNotifToastRef.current,
+      })
     ) {
       setIslandMode(resolvedCollapsedMode);
     }
@@ -2777,11 +3219,12 @@ export default function App() {
         setAppContext(ctx);
 
         const cfg = islandSettingsRef.current;
-        if (!cfg?.focusGuardEnabled) {
+        const modeFocusGuard = Boolean(modeEffectsRef.current?.focusGuardActive);
+        if (!cfg?.focusGuardEnabled && !modeFocusGuard) {
           focusGuardLastAppRef.current = ctx.app || '';
           return;
         }
-        if (cfg.focusGuardOnlyDuringFocus && !timerRunningRef.current) return;
+        if (!modeFocusGuard && cfg?.focusGuardOnlyDuringFocus && !timerRunningRef.current) return;
 
         const rawApp = String(ctx.app || '').trim();
         const lowerApp = rawApp.toLowerCase();
@@ -2840,6 +3283,30 @@ export default function App() {
   useEffect(() => {
     resolvedCollapsedModeRef.current = resolvedCollapsedMode;
   }, [resolvedCollapsedMode]);
+
+  // [Bedo Operator]
+  useOperatorSync({
+    operatorStateRef,
+    setOperatorState,
+    langCode,
+    triggerRoboReaction,
+    resolvedCollapsedModeRef,
+    islandModeRef,
+    setIslandMode,
+    setShowMenu,
+    setNotificationHistoryOpen,
+    setIslandOverlay,
+    setBedoUserTranscript,
+    setRoboReply,
+    setRoboReplyProvider,
+    setRoboLoading,
+    setRoboMood,
+    setJobsToday,
+    playRoboSound,
+    islandSettingsRef,
+    setVoiceSteerActive,
+  });
+  // [/Bedo Operator]
 
   const hasShown20AlertRef = useRef(false);
 
@@ -2955,12 +3422,17 @@ export default function App() {
     const triggerBatteryAlert = (pct) => {
       suppressPowerNotifToastUntilRef.current = Date.now() + 10000;
       clearActiveToastTimer();
+      peekRequestIdRef.current += 1;
+      clearPeekTimers();
+      setPeekHovered(false);
+      setPeekCopiedActionId(null);
+      setPeekData(null);
       setBatteryPercent(pct);
       setBatteryCharging(false);
       setBatteryChargeEta(null);
       setBatteryAlertKind('low');
       setIslandMode((current) => {
-        if (current === 'expanded') return current;
+        if (current === 'expanded' || current === 'operator-live' || isOperatorActive(operatorStateRef.current)) return current;
         return 'battery';
       });
       playRoboSound('surprised', islandSettings.soundEffects !== false);
@@ -2969,9 +3441,14 @@ export default function App() {
     const triggerChargingAlert = () => {
       suppressPowerNotifToastUntilRef.current = Date.now() + 10000;
       clearActiveToastTimer();
+      peekRequestIdRef.current += 1;
+      clearPeekTimers();
+      setPeekHovered(false);
+      setPeekCopiedActionId(null);
+      setPeekData(null);
       setBatteryCharging(true);
       setBatteryAlertKind('charging');
-      setIslandMode((current) => (current === 'expanded' ? current : 'battery'));
+      setIslandMode((current) => (current === 'expanded' || current === 'operator-live' || isOperatorActive(operatorStateRef.current) ? current : 'battery'));
       playRoboSound('happy', islandSettings.soundEffects !== false);
     };
 
@@ -3128,10 +3605,8 @@ export default function App() {
       if (timerRunning) {
         setTimerSeconds((prev) => {
           if (prev <= 1) {
+            focusNaturalCompleteRef.current = true;
             setTimerRunning(false);
-            playNotifSound(islandSettings.notifSound || 'Ding', islandSettings.soundEffects !== false);
-            playRoboSound('happy', islandSettings.soundEffects !== false);
-            setRoboMood('happy');
             return focusMinutes * 60;
           }
           return prev - 1;
@@ -3139,101 +3614,140 @@ export default function App() {
       }
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [islandMode, timerRunning, focusMinutes, islandSettings.notifSound, islandSettings.soundEffects]);
+  }, [islandMode, timerRunning, focusMinutes]);
+
+  const showIslandNotification = useCallback((notif) => {
+    if (!notif || (!notif.title && !notif.body)) return;
+    const liveSettings = islandSettingsRef.current || {};
+    const bypass = shouldBypassNotificationFilters(notif);
+    const isFocusDone = isFocusCompletionNotification(notif);
+    if (
+      (!bypass.bypassDoNotDisturb && liveSettings.doNotDisturb) ||
+      (!bypass.bypassModeMute && modeEffectsRef.current?.muteNotifications) ||
+      (!bypass.bypassWindowsNotificationsToggle && liveSettings.windowsNotifications === false)
+    ) {
+      return;
+    }
+    const isGHelperFeedback = /^(ghelper|g-helper)$/i.test(`${notif.app || ''}`) || /(?:^|[\s_-])g-?helper(?:$|[\s_-])/i.test(`${notif.appId || ''}`);
+    if (
+      !bypass.bypassFocusTimerSuppression &&
+      timerRunningRef.current &&
+      !liveSettings?.notifDuringFocus &&
+      !isGHelperFeedback
+    ) {
+      return;
+    }
+    const hideNotifText = !isFocusDone && liveSettings?.notifShowText === 'Hide';
+    const notifId = notif.id || `notification_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const notification = {
+      id: notifId,
+      app: notif.app || 'Windows',
+      appId: notif.appId || '',
+      accentHex: notif.accentHex || '',
+      accentRgb: notif.accentRgb || '',
+      accentSecondaryHex: notif.accentSecondaryHex || '',
+      accentSecondaryRgb: notif.accentSecondaryRgb || '',
+      logo: notif.logo || notif.appLogoUri || '',
+      profileImage: notif.profileImage || notif.avatar || '',
+      sender: notif.sender || '',
+      notificationKind: notif.notificationKind || '',
+      focusMinutes: notif.focusMinutes || 0,
+      durationLabel: notif.durationLabel || '',
+      callKind: notif.callKind || '',
+      title: hideNotifText ? (notif.app || 'Yeni bildirim') : (notif.title || notif.app || 'Notification'),
+      body: hideNotifText ? '' : (notif.body || ''),
+      targetUrl: notif.targetUrl || '',
+      toastLaunch: notif.toastLaunch || '',
+      toastActivationType: notif.toastActivationType || '',
+      isAgentActivity: Boolean(notif.isAgentActivity),
+    };
+
+    if (
+      shouldSuppressPowerNotificationToast(notification, {
+        islandMode: islandModeRef.current,
+        suppressUntil: suppressPowerNotifToastUntilRef.current,
+        batteryPercent: batteryPercentRef.current,
+        batteryCharging: batteryChargingRef.current,
+        hasShown20Alert: hasShown20AlertRef.current,
+      })
+    ) {
+      return;
+    }
+
+    setToastBanner(notification);
+    if (shouldPersistNotification(notification)) {
+      setNotificationHistory((items) => [{ ...notification, timestamp: Date.now(), isRead: false }, ...items.filter((item) => item.id !== notifId)].slice(0, 100));
+    }
+    if (!notification.logo) {
+      resolveCachedAppLogo(notification.app, notification.appId, notification.title).then((dataUri) => {
+        if (!dataUri) return;
+        setToastBanner((curr) => (curr && curr.id === notifId && !curr.logo ? { ...curr, logo: dataUri } : curr));
+        setExpandedNotifDroplet((curr) => (curr && curr.id === notifId && !curr.logo ? { ...curr, logo: dataUri } : curr));
+        setNotificationHistory((items) =>
+          items.map((item) => (item.id === notifId && !item.logo ? { ...item, logo: dataUri } : item))
+        );
+      });
+    }
+    playNotifSound(liveSettings.notifSound || 'Ding', liveSettings.soundEffects !== false);
+    if (isFocusDone) {
+      setRoboMood('happy');
+      triggerRoboReaction('focus-complete', 4, 1650);
+    } else {
+      setRoboMood('surprised');
+      triggerRoboReaction('notification', 4, 1450);
+    }
+    setTimeout(() => setRoboMood('normal'), 2600);
+
+    const stayMs = Math.max(3000, (Number(liveSettings.notifDurationSec) || 5) * 1000);
+    // [Bedo Operator]
+    if (islandModeRef.current === 'operator-live' || isOperatorActive(operatorStateRef.current)) {
+      return;
+    }
+    // [/Bedo Operator]
+    if (islandModeRef.current === 'expanded') {
+      setExpandedNotifDroplet(notification);
+      if (expandedNotifDropletTimerRef.current) clearTimeout(expandedNotifDropletTimerRef.current);
+      expandedNotifDropletTimerRef.current = setTimeout(() => {
+        expandedNotifDropletTimerRef.current = null;
+        setExpandedNotifDroplet(null);
+      }, stayMs);
+      return;
+    }
+    isShowingNotifToastRef.current = true;
+    peekRequestIdRef.current += 1;
+    clearPeekTimers();
+    setPeekHovered(false);
+    setPeekCopiedActionId(null);
+    setPeekData(null);
+    islandModeRef.current = 'notif-toast';
+    setIslandMode((curr) => {
+      const prevMode =
+        curr === 'notif-toast' || curr === 'hud' || curr === 'battery'
+          ? (notifPrevModeRef.current || resolvedCollapsedModeRef.current)
+          : curr;
+      if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+      notifPrevModeRef.current = prevMode;
+      notifRemainingMsRef.current = stayMs;
+      notifTimerStartedAtRef.current = Date.now();
+      notifTimerRef.current = setTimeout(() => {
+        isShowingNotifToastRef.current = false;
+        notifRemainingMsRef.current = 0;
+        notifTimerRef.current = null;
+        setIslandMode(
+          resolvePostToastMode({
+            prevMode,
+            resolvedCollapsedMode: resolvedCollapsedModeRef.current,
+          })
+        );
+      }, stayMs);
+      return 'notif-toast';
+    });
+  }, [triggerRoboReaction]);
+  showIslandNotificationRef.current = showIslandNotification;
 
   // Connect to Electron IPC bridges
   useEffect(() => {
     if (!window.twocode) return;
-
-    const showIslandNotification = (notif) => {
-      if (!notif || (!notif.title && !notif.body)) return;
-      const isReleaseAnnouncement = notif.notificationKind === 'release-whats-new';
-      if (islandSettings.doNotDisturb || (!isReleaseAnnouncement && islandSettings.windowsNotifications === false)) return;
-      const isGHelperFeedback = /^(ghelper|g-helper)$/i.test(`${notif.app || ''}`) || /(?:^|[\s_-])g-?helper(?:$|[\s_-])/i.test(`${notif.appId || ''}`);
-      if (timerRunningRef.current && !islandSettingsRef.current?.notifDuringFocus && !isGHelperFeedback) return;
-      if (!notif.isAgentActivity && !isGHelperFeedback && modeToggles.onlyClaude && !/claude|anthropic/i.test(`${notif.app || ''} ${notif.appId || ''}`)) return;
-      const hideNotifText = islandSettingsRef.current?.notifShowText === 'Hide';
-      const notifId = notif.id || `notification_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const notification = {
-        id: notifId,
-        app: notif.app || 'Windows',
-        appId: notif.appId || '',
-        accentHex: notif.accentHex || '',
-        accentRgb: notif.accentRgb || '',
-        accentSecondaryHex: notif.accentSecondaryHex || '',
-        accentSecondaryRgb: notif.accentSecondaryRgb || '',
-        logo: notif.logo || notif.appLogoUri || '',
-        profileImage: notif.profileImage || notif.avatar || '',
-        sender: notif.sender || '',
-        notificationKind: notif.notificationKind || '',
-        callKind: notif.callKind || '',
-        title: hideNotifText ? (notif.app || 'Yeni bildirim') : (notif.title || notif.app || 'Notification'),
-        body: hideNotifText ? '' : (notif.body || ''),
-        targetUrl: notif.targetUrl || '',
-        toastLaunch: notif.toastLaunch || '',
-        isAgentActivity: Boolean(notif.isAgentActivity),
-      };
-
-      if (
-        shouldSuppressPowerNotificationToast(notification, {
-          islandMode: islandModeRef.current,
-          suppressUntil: suppressPowerNotifToastUntilRef.current,
-          batteryPercent: batteryPercentRef.current,
-          batteryCharging: batteryChargingRef.current,
-          hasShown20Alert: hasShown20AlertRef.current,
-        })
-      ) {
-        return;
-      }
-
-      setToastBanner(notification);
-      if (shouldPersistNotification(notification)) {
-        setNotificationHistory((items) => [{ ...notification, timestamp: Date.now(), isRead: false }, ...items.filter((item) => item.id !== notifId)].slice(0, 100));
-      }
-      if (!notification.logo) {
-        resolveCachedAppLogo(notification.app, notification.appId, notification.title).then((dataUri) => {
-          if (!dataUri) return;
-          setToastBanner((curr) => (curr && curr.id === notifId && !curr.logo ? { ...curr, logo: dataUri } : curr));
-          setExpandedNotifDroplet((curr) => (curr && curr.id === notifId && !curr.logo ? { ...curr, logo: dataUri } : curr));
-          setNotificationHistory((items) =>
-            items.map((item) => (item.id === notifId && !item.logo ? { ...item, logo: dataUri } : item))
-          );
-        });
-      }
-      playNotifSound(islandSettings.notifSound || 'Ding', islandSettings.soundEffects !== false);
-      setRoboMood('surprised');
-      triggerRoboReaction('notification', 4, 1450);
-      setTimeout(() => setRoboMood('normal'), 2600);
-
-      const stayMs = Math.max(3000, (Number(islandSettings.notifDurationSec) || 5) * 1000);
-      if (islandModeRef.current === 'expanded') {
-        setExpandedNotifDroplet(notification);
-        if (expandedNotifDropletTimerRef.current) clearTimeout(expandedNotifDropletTimerRef.current);
-        expandedNotifDropletTimerRef.current = setTimeout(() => {
-          expandedNotifDropletTimerRef.current = null;
-          setExpandedNotifDroplet(null);
-        }, stayMs);
-        return;
-      }
-      isShowingNotifToastRef.current = true;
-      setIslandMode((curr) => {
-        const prevMode =
-          curr === 'notif-toast' || curr === 'hud' || curr === 'battery'
-            ? (notifPrevModeRef.current || resolvedCollapsedModeRef.current)
-            : curr;
-        if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
-        notifPrevModeRef.current = prevMode;
-        notifRemainingMsRef.current = stayMs;
-        notifTimerStartedAtRef.current = Date.now();
-        notifTimerRef.current = setTimeout(() => {
-          isShowingNotifToastRef.current = false;
-          notifRemainingMsRef.current = 0;
-          notifTimerRef.current = null;
-          setIslandMode(prevMode);
-        }, stayMs);
-        return 'notif-toast';
-      });
-    };
 
     const syncSystemMicMuted = () => {
       window.twocode?.getSystemMicMuted?.().then((mutedState) => {
@@ -3458,7 +3972,11 @@ export default function App() {
     const unsubHover = window.twocode.onNotchHoverChange?.((hovering) => {
       if (gameModeActive) return;
       if (isShowingNotifToastRef.current) return;
+      // [Bedo Operator]
+      if (islandModeRef.current === 'operator-live' || isOperatorActive(operatorStateRef.current)) return;
+      // [/Bedo Operator]
       if (islandModeRef.current === 'bedo-live') return;
+      if (islandModeRef.current === 'peek') return;
       const collapseNow = () => {
         setShowMenu(false);
         setNotificationHistoryOpen(false);
@@ -3482,18 +4000,29 @@ export default function App() {
         }
       } else {
         isNotchHoveredRef.current = false;
-        const remainingSuppressMs = suppressHoverCollapseUntilRef.current - Date.now();
-        if (remainingSuppressMs > 0) {
+        const decision = evaluateHoverCollapse({
+          isHovered: false,
+          pendingApproval: Boolean(pendingApproval),
+          suppressUntilMs: suppressHoverCollapseUntilRef.current,
+        });
+        if (decision.action === 'defer') {
           if (deferredCollapseTimerRef.current) clearTimeout(deferredCollapseTimerRef.current);
           deferredCollapseTimerRef.current = setTimeout(() => {
             deferredCollapseTimerRef.current = null;
-            if (!isNotchHoveredRef.current && Date.now() >= suppressHoverCollapseUntilRef.current) {
+            const later = evaluateHoverCollapse({
+              isHovered: isNotchHoveredRef.current,
+              pendingApproval: Boolean(pendingApproval),
+              suppressUntilMs: suppressHoverCollapseUntilRef.current,
+            });
+            if (later.action === 'collapse') {
               collapseNow();
             }
-          }, remainingSuppressMs + 30);
+          }, decision.deferMs);
           return;
         }
-        collapseNow();
+        if (decision.action === 'collapse') {
+          collapseNow();
+        }
       }
     });
 
@@ -3540,13 +4069,18 @@ export default function App() {
       const nextActive = Boolean(active);
       setGameModeActive(nextActive);
       if (nextActive) {
+        peekRequestIdRef.current += 1;
+        clearPeekTimers();
+        setPeekHovered(false);
+        setPeekCopiedActionId(null);
+        setPeekData(null);
         setIslandMode('idle');
         setShowMenu(false);
         setNotificationHistoryOpen(false);
         setShowMusicServicePicker(false);
       } else {
         setIslandMode((curr) =>
-          curr === 'expanded' || curr === 'notif-toast' || curr === 'hud' || curr === 'battery'
+          curr === 'expanded' || curr === 'operator-live' || curr === 'notif-toast' || curr === 'hud' || curr === 'battery'
             ? curr
             : resolvedCollapsedModeRef.current
         );
@@ -3573,11 +4107,19 @@ export default function App() {
           triggerRoboReaction('media-change', 2);
         }
       }
-      previousMediaRef.current = nextMedia;
       if (data && data.hasSession) {
         setShowMusicServicePicker(false);
       }
-      setLiveMedia(nextMedia);
+      setLiveMedia((prev) => {
+        const { mergedMedia, nextPending } = reconcileIncomingMediaState(
+          prev,
+          nextMedia,
+          pendingMediaActionRef.current
+        );
+        pendingMediaActionRef.current = nextPending;
+        previousMediaRef.current = mergedMedia;
+        return mergedMedia;
+      });
     });
 
     const unsubClip = window.twocode.onClipboardUpdate((list) => {
@@ -3684,7 +4226,17 @@ export default function App() {
       hudVisibleTimerRef.current = setTimeout(() => setIsSystemHudVisible(false), hudDuration);
       setIslandMode((curr) => {
         if (curr === 'expanded') return curr;
+        // [Bedo Operator]
+        if (curr === 'operator-live' || isOperatorActive(operatorStateRef.current)) return curr;
+        // [/Bedo Operator]
         if (curr === 'battery' && hud.type === 'ghelper') return curr;
+        if (curr === 'peek') {
+          peekRequestIdRef.current += 1;
+          clearPeekTimers();
+          setPeekHovered(false);
+          setPeekCopiedActionId(null);
+          setPeekData(null);
+        }
         if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
         hudTimerRef.current = setTimeout(() => {
           setIslandMode((c) => (c === 'hud' ? resolvedCollapsedModeRef.current : c));
@@ -3733,8 +4285,8 @@ export default function App() {
     islandSettings.doNotDisturb,
     islandSettings.windowsNotifications,
     islandSettings.notifDurationSec,
-    selectedModeName,
-    modeToggles.onlyClaude,
+    activeMode,
+    modeEffects.muteNotifications,
   ]);
 
   useEffect(() => {
@@ -3988,6 +4540,11 @@ export default function App() {
         clearTimeout(batteryTimerRef.current);
         batteryTimerRef.current = null;
       }
+      peekRequestIdRef.current += 1;
+      clearPeekTimers();
+      setPeekHovered(false);
+      setPeekCopiedActionId(null);
+      setPeekData(null);
       notifRemainingMsRef.current = 0;
       isShowingNotifToastRef.current = false;
       setIslandMode(resolvedCollapsedModeRef.current);
@@ -4013,6 +4570,22 @@ export default function App() {
     window.twocode?.hideIsland?.();
   };
 
+  const dispatchMediaControl = useCallback((action, value = null) => {
+    setLiveMedia((prev) => {
+      const { nextMedia, pending } = applyOptimisticMediaAction(prev, action, value);
+      if (pending) {
+        pendingMediaActionRef.current = pending;
+      }
+      previousMediaRef.current = nextMedia;
+      return nextMedia;
+    });
+    if (value !== null && value !== undefined) {
+      window.twocode?.mediaControl?.(action, value);
+    } else {
+      window.twocode?.mediaControl?.(action);
+    }
+  }, []);
+
   // Media transport controls
   const handlePlayPause = (e) => {
     if (e) e.stopPropagation();
@@ -4021,7 +4594,7 @@ export default function App() {
       setShowMusicServicePicker((prev) => !prev);
       return;
     }
-    window.twocode?.mediaControl('playpause');
+    dispatchMediaControl('playpause');
   };
 
   const handleLaunchMusicService = (e, service) => {
@@ -4052,7 +4625,7 @@ export default function App() {
     if (!currentMedia.hasSession) return;
     suppressHoverCollapseUntilRef.current = Date.now() + 1500;
     playRoboSound('tap', islandSettings.soundEffects !== false);
-    window.twocode?.mediaControl('next');
+    dispatchMediaControl('next');
   };
 
   const handlePrev = (e) => {
@@ -4060,14 +4633,18 @@ export default function App() {
     if (!currentMedia.hasSession) return;
     suppressHoverCollapseUntilRef.current = Date.now() + 1500;
     playRoboSound('tap', islandSettings.soundEffects !== false);
-    window.twocode?.mediaControl('prev');
+    dispatchMediaControl('prev');
   };
+
+  const handleSeek = useCallback((sec) => {
+    dispatchMediaControl('seek', sec);
+  }, [dispatchMediaControl]);
 
   const updateRulerMinutes = (clientX) => {
     if (!rulerRef.current) return;
     const rect = rulerRef.current.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const mins = Math.max(1, Math.min(60, Math.round(ratio * 60)));
+    const mins = resolveRulerMinutesFromRatio(ratio);
     setFocusMinutes(mins);
     setTimerRunning(false);
     setTimerSeconds(mins * 60);
@@ -4102,33 +4679,109 @@ export default function App() {
   };
 
   const submitRoboPrompt = async (promptText, explicitMode) => {
-    if (roboLoading) return;
+    const currentlyOperatorBusy = isOperatorActive(operatorStateRef.current);
+    if (roboLoading && !currentlyOperatorBusy) return;
     let q = (promptText ?? roboQuestion).trim();
-    if (pendingBuddyImage && selectedAiProvider === 'Bedo') {
+
+    const resolveActiveOpProvider = () => (
+      selectedAiProvider === 'Bedo'
+        ? (islandSettings.geminiApiKey?.trim() && islandSettings.geminiEnabled !== false
+            ? 'gemini'
+            : (islandSettings.codexApiKey || islandSettings.openaiApiKey)?.trim() && islandSettings.codexEnabled !== false
+              ? 'openai'
+              : (islandSettings.claudeApiKey || islandSettings.anthropicApiKey)?.trim() && islandSettings.claudeEnabled !== false
+                ? 'claude'
+                : 'gemini')
+        : selectedAiProvider
+    );
+
+    // 1. Live mid-task steering (text, screenshot, or both) while Bedo Operator is running!
+    if (currentlyOperatorBusy) {
+      const steerImg = pendingBuddyImage;
+      if (!q && !steerImg) return;
+      await steerOperatorTask({
+        text: q,
+        referenceImageDataUrl: steerImg || undefined,
+        provider: resolveActiveOpProvider(),
+        language: langCode,
+        source: 'bedo_composer_steer',
+        setRoboQuestion,
+        setPendingBuddyImage,
+        setBedoUserTranscript,
+        setRoboReply,
+        setRoboReplyProvider,
+        setRoboMood,
+      });
+      return;
+    }
+
+    // 2. Multimodal screenshot submission: route either to Operator Agent (with reference image) or Vision Chat
+    if (pendingBuddyImage) {
       const imageDataUrl = pendingBuddyImage;
+      const imageRoute = shouldRouteImageToOperator({
+        text: q,
+        agentModeEnabled: Boolean(operatorStateRef.current?.agentModeEnabled),
+        operatorBusy: false,
+      });
+      if (imageRoute.trigger) {
+        await startOperatorTask({
+          goal: q,
+          referenceImageDataUrl: imageDataUrl,
+          provider: resolveActiveOpProvider(),
+          language: langCode,
+          source: imageRoute.reason,
+          setRoboQuestion,
+          setPendingBuddyImage,
+          setBedoUserTranscript,
+          setRoboReply,
+          setRoboReplyProvider,
+          setRoboLoading,
+          setShowMenu,
+          setNotificationHistoryOpen,
+          setIslandOverlay,
+          islandModeRef,
+          setIslandMode,
+          resolvedCollapsedModeRef,
+          setRoboMood,
+        });
+        return;
+      }
+
       setPendingBuddyImage(null);
       setRoboQuestion('');
-      setBedoUserTranscript(q || (langCode === 'tr' ? 'Ekrandan seçilen bölge' : 'Selected screen region'));
+      const displayQuestion = q || (langCode === 'tr' ? 'Ekran görüntüsü analizi' : 'Screenshot analysis');
+      setBedoUserTranscript(displayQuestion);
       setRoboReply(null);
       setRoboLoading(true);
       setRoboMood('thinking');
       triggerRoboReaction('thinking', 3, 1800);
       playRoboSound('curious', islandSettings.soundEffects !== false);
       try {
+        const prevTurns =
+          lastVisionContextRef.current.imageDataUrl === imageDataUrl
+            ? lastVisionContextRef.current.turns
+            : [];
         const res = await window.twocode?.askRoboVision?.({
           imageDataUrl,
           question: q || undefined,
+          provider: resolveActiveOpProvider(),
+          history: prevTurns,
         });
         setRoboLoading(false);
         if (res?.ok && res?.text) {
+          lastVisionContextRef.current = {
+            imageDataUrl,
+            turns: [...prevTurns.slice(-3), { user: displayQuestion, assistant: res.text }],
+          };
           setRoboMood('happy');
           triggerRoboReaction('success', 3, 1450);
           playRoboSound('happy', islandSettingsRef.current?.soundEffects !== false);
           setRoboReply(res.text);
+          setRoboReplyProvider(res.provider || 'Gemini Vision');
         } else {
           setRoboMood('sad');
           playRoboSound('sad', islandSettingsRef.current?.soundEffects !== false);
-          setRoboReply(res?.error || (langCode === 'tr' ? 'Ekran bölgesi analiz edilemedi.' : 'Could not analyze screen region.'));
+          setRoboReply(res?.error || (langCode === 'tr' ? 'Ekran görüntüsü analiz edilemedi.' : 'Could not analyze screenshot.'));
         }
       } catch (err) {
         setRoboLoading(false);
@@ -4137,6 +4790,7 @@ export default function App() {
       }
       return;
     }
+
     if (!q) {
       if (explicitMode && lastClipboardText) {
         q = lastClipboardText;
@@ -4144,7 +4798,72 @@ export default function App() {
         return;
       }
     }
+    // [Bedo Operator]
+    const operatorDecision = shouldTriggerOperator({
+      text: q,
+      agentModeEnabled: Boolean(operatorStateRef.current?.agentModeEnabled),
+      hasPendingBuddyImage: Boolean(pendingBuddyImage),
+    });
+    if (operatorDecision.trigger) {
+      const resolvedOpProvider = resolveActiveOpProvider();
+      await startOperatorTask({
+        goal: q,
+        provider: resolvedOpProvider,
+        language: langCode,
+        source: operatorDecision.reason,
+        setRoboQuestion,
+        setPendingBuddyImage,
+        setBedoUserTranscript,
+        setRoboReply,
+        setRoboReplyProvider,
+        setRoboLoading,
+        setShowMenu,
+        setNotificationHistoryOpen,
+        setIslandOverlay,
+        islandModeRef,
+        setIslandMode,
+        resolvedCollapsedModeRef,
+        setRoboMood,
+      });
+      return;
+    }
+    // [/Bedo Operator]
+
+    // Follow-up question explicitly referencing the active screenshot in the current Bedo chat session
+    if (
+      lastVisionContextRef.current.imageDataUrl &&
+      /\b(görsel\w*|gorsel\w*|ekran görüntüs\w*|ekran goruntus\w*|resim\w*|resm\w*|fotoğraf\w*|burada\w*|üstteki|alttaki|sağdaki|soldaki|screenshot|in this image)\b/i.test(q)
+    ) {
+      const ctxImg = lastVisionContextRef.current.imageDataUrl;
+      const prevTurns = lastVisionContextRef.current.turns || [];
+      setRoboQuestion('');
+      setBedoUserTranscript(q);
+      setRoboReply(null);
+      setRoboLoading(true);
+      setRoboMood('thinking');
+      try {
+        const res = await window.twocode?.askRoboVision?.({
+          imageDataUrl: ctxImg,
+          question: q,
+          provider: resolveActiveOpProvider(),
+          history: prevTurns,
+        });
+        setRoboLoading(false);
+        if (res?.ok && res?.text) {
+          lastVisionContextRef.current = {
+            imageDataUrl: ctxImg,
+            turns: [...prevTurns.slice(-3), { user: q, assistant: res.text }],
+          };
+          setRoboMood('happy');
+          setRoboReply(res.text);
+          setRoboReplyProvider(res.provider || 'Gemini Vision');
+          return;
+        }
+      } catch {}
+      setRoboLoading(false);
+    }
     setRoboQuestion('');
+    lastBedoTurnActivityRef.current = Date.now();
     setRoboLoading(true);
     setRoboMood('curious');
     triggerRoboReaction('thinking', 3, 1800);
@@ -4214,6 +4933,7 @@ export default function App() {
         });
         if (!res) throw new Error('AI servisine ulaşılamadı.');
         if (res.error) throw new Error(res.error);
+        lastBedoTurnActivityRef.current = Date.now();
         setRoboLoading(false);
         setRoboMood('happy');
         triggerRoboReaction('success', 3, 1450);
@@ -4239,6 +4959,7 @@ export default function App() {
       });
       if (!res) throw new Error('AI servisine ulaşılamadı. Uygulamayı yeniden başlatıp tekrar deneyin.');
       if (res.error) throw new Error(res.error);
+      lastBedoTurnActivityRef.current = Date.now();
       setRoboLoading(false);
       setRoboMood('happy');
       triggerRoboReaction('success', 3, 1450);
@@ -4271,20 +4992,28 @@ export default function App() {
     }
   };
 
-  const handleSelectMode = (name) => {
-    setSelectedModeName(name);
+  const clearNotificationRestrictions = () => {
+    const patch = getNormalModeSettingsReset(islandSettings);
+    if (!patch) return;
+    setIslandSettings((current) => ({ ...current, ...patch }));
+    window.twocode?.saveSettings?.(patch);
+  };
+
+  const handleSelectMode = (modeId) => {
+    const nextId = getModeDefinition(modeId).id;
     playRoboSound('tap', islandSettings.soundEffects !== false);
-    const preset = MODE_PRESETS[name] || MODE_PRESETS.Work;
-    setModeToggles({
-      blockSocial: preset.blockSocial,
-      onlyClaude: preset.onlyClaude,
-      keepMusic: preset.keepMusic,
-    });
-    if (name === 'Serbest') {
-      const notificationSettings = { doNotDisturb: false, windowsNotifications: true };
-      setIslandSettings((current) => ({ ...current, ...notificationSettings }));
-      window.twocode?.saveSettings?.(notificationSettings);
+    setModePrefs((prev) => ({
+      ...prev,
+      activeMode: nextId,
+    }));
+    if (nextId === 'normal') {
+      clearNotificationRestrictions();
     }
+  };
+
+  const handleToggleModeRule = (modeId, ruleKey) => {
+    playRoboSound('tap', islandSettings.soundEffects !== false);
+    setModePrefs((prev) => toggleModeRule(prev, modeId, ruleKey));
   };
 
   const handleVolumeClick = () => {
@@ -4399,7 +5128,7 @@ export default function App() {
       ? 'focus-arc'
       : currentMedia.hasSession && currentMedia.isPlaying
         ? 'music'
-        : islandSettings.doNotDisturb
+        : (islandSettings.doNotDisturb || modeEffects.muteNotifications)
           ? 'dnd-sleep'
           : activeHookTask
             ? 'thinking'
@@ -4409,12 +5138,14 @@ export default function App() {
 
   const currentLayoutId = HOME_LAYOUTS[homeLayoutIndex]?.id || 'clock';
   const clockDisplay = formatClockDisplay(now);
-  const activeModeOption = MODE_OPTIONS.find((mode) => mode.id === selectedModeName) || MODE_OPTIONS[0];
-  const ActiveModeIcon = activeModeOption.icon;
-  const allNotificationsEnabled = islandSettings.windowsNotifications !== false && !islandSettings.doNotDisturb;
-  const activeModeSummary = selectedModeName === 'Serbest'
-    ? modeToggles.onlyClaude ? t('modes.summaryOnlyClaude') : allNotificationsEnabled ? t('modes.summaryAllOpen') : t('modes.summaryAllOff')
-    : [modeToggles.onlyClaude ? t('modes.summaryClaudePriority') : '', modeToggles.blockSocial ? t('modes.summarySocialBlocked') : ''].filter(Boolean).join(' · ') || t('modes.summaryFree');
+  const activeModeOption = getModeDefinition(activeMode);
+  const ActiveModeIcon = getModeIconComponent(activeModeOption.icon);
+  const activeModeRuleCount = getActiveModeRuleCount(activeMode, modePrefs.rulesByMode);
+  const activeModeSummary = activeMode === 'normal'
+    ? t('modes.summaryNormal')
+    : activeModeRuleCount > 0
+      ? t('modes.summaryCount', { count: activeModeRuleCount })
+      : t('modes.summaryNone');
   const unreadNotificationCount = notificationHistory.filter((item) => !item.isRead).length;
   const pendingAgendaCount = agendaItems.filter((item) => !item?.completed).length;
   const currentMailFolder = MAIL_FOLDERS.find((folder) => folder.id === mailCategory) || MAIL_FOLDERS[0];
@@ -4478,7 +5209,7 @@ export default function App() {
         ref={morphShellRef}
         className={`notch-morph-shell state-${islandMode} mode-${activeTab} ${isPointerYielding ? 'is-pointer-yielding' : ''} ${isIslandTucked ? 'is-tucked' : ''} ${isIslandUntucking ? 'is-untucking' : ''} ${tourActive ? 'is-tour-active' : ''} ${isShellMorphing ? 'is-morphing' : ''} ${hasRestingSlots ? 'has-resting-slots' : ''} ${islandSettings.islandStyle === 'Floating' ? 'style-floating' : 'style-attached'} ${islandSettings.islandSize === 'Compact' ? 'size-compact' : islandSettings.islandSize === 'Large' ? 'size-large' : 'size-normal'} ${Number(islandSettings.islandSeeThrough ?? 4) >= 10 ? 'is-see-through' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : ''} ${activeTab === 'home' && isCustomizingClock ? 'customizing-clock' : ''
           } ${activeTab === 'robo' && !bedoStatus.paused && (roboLoading || bedoStatus.jarvisState === 'THINKING') ? 'is-bedo-thinking' : ''
-          } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'hud' && hudOverlay.ghelper?.category === 'aura'
+          } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'peek' && peekData?.kind === 'color' ? 'is-color-peek' : ''} ${islandMode === 'hud' && hudOverlay.ghelper?.category === 'aura'
             ? `has-aura-hud effect-${hudOverlay.ghelper.effectType || 'static'}`
             : ''
           }`}
@@ -4524,7 +5255,14 @@ export default function App() {
           '--dynamic-notif-h': `${dynamicNotifToastHeight}px`,
           '--dynamic-hud-w': `${dynamicHudSize.width}px`,
           '--dynamic-hud-h': `${dynamicHudSize.height}px`,
+          '--dynamic-operator-w': `${dynamicOperatorWidth}px`,
+          '--dynamic-peek-w': `${dynamicPeekSize.width}px`,
+          '--dynamic-peek-h': `${dynamicPeekSize.height}px`,
           '--collapsed-base-w': `${collapsedBaseWidth}px`,
+          ...(islandMode === 'peek' && peekData?.kind === 'color' ? {
+            '--peek-accent-hex': peekData.accentHex || '#0A84FF',
+            '--peek-accent-rgb': peekData.accentRgb || '10, 132, 255',
+          } : {}),
           ...(hudOverlay.ghelper?.color ? {
             '--ghelper-aura-color': hudOverlay.ghelper.color,
             '--ghelper-aura-color2': hudOverlay.ghelper.color2 || hudOverlay.ghelper.color,
@@ -4540,7 +5278,12 @@ export default function App() {
         onMouseEnter={() => {
           window.twocode?.setIgnoreMouseEvents?.(false);
           if (gameModeActive || isShowingNotifToastRef.current) return;
+          // [Bedo Operator]
+          if (islandMode === 'operator-live' || isOperatorActive(operatorStateRef.current)) return;
+          // [/Bedo Operator]
+          if (islandMode === 'peek') return;
           if (islandMode === 'bedo-live') return;
+          if (islandMode === 'peek') return;
           if (islandSettings.islandOpenMode === 'On click') return;
           if (Date.now() < suppressHoverExpandUntilRef.current) return;
           if (hoverExpandTimerRef.current) {
@@ -4581,6 +5324,10 @@ export default function App() {
             clearTimeout(hoverExpandTimerRef.current);
             hoverExpandTimerRef.current = null;
           }
+          // [Bedo Operator]
+          if (islandMode === 'operator-live' || isOperatorActive(operatorStateRef.current)) return;
+          // [/Bedo Operator]
+          if (islandMode === 'peek') return;
           if (isMiniProgressBar) {
             setIsMiniProgressBar(false);
             setIslandMode('expanded');
@@ -4599,19 +5346,29 @@ export default function App() {
               hoverExpandTimerRef.current = null;
             }
             if (islandMode !== 'expanded') setIslandMode('expanded');
-            if (activeTab !== 'drop') setActiveTab('drop');
+            if (activeTab !== 'robo' && activeTab !== 'drop') setActiveTab('drop');
           }
         }}
         onDragOver={(e) => {
           if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
             e.preventDefault();
             if (islandMode !== 'expanded') setIslandMode('expanded');
-            if (activeTab !== 'drop') setActiveTab('drop');
+            if (activeTab !== 'robo' && activeTab !== 'drop') setActiveTab('drop');
           }
         }}
         onDrop={(e) => {
           if (e.dataTransfer?.files?.length) {
             e.preventDefault();
+            if (activeTab === 'robo' && hasImageInFileList(e.dataTransfer.files)) {
+              extractImageFromFileList(e.dataTransfer.files).then((dataUrl) => {
+                if (dataUrl) {
+                  setIslandMode('expanded');
+                  setSelectedAiProvider('Bedo');
+                  setPendingBuddyImage(dataUrl);
+                }
+              });
+              return;
+            }
             const paths = window.twocode?.getDroppedFilePaths?.(e.dataTransfer.files) || [];
             if (paths.length) {
               window.twocode?.addDropFiles?.(paths);
@@ -4979,8 +5736,79 @@ export default function App() {
           />
         </div>
 
+        {/* [Bedo Operator] */}
+        <div className={`morph-layer layer-operator-live ${islandMode === 'operator-live' ? 'is-visible' : ''}`}>
+          <OperatorLiveStrip
+            operatorState={operatorState}
+            settings={islandSettings}
+            t={t}
+            voiceSteerActive={voiceSteerActive}
+            onToggleSteeringOpen={(open) =>
+              setOperatorState((prev) =>
+                reduceOperatorStatus(prev, { type: 'set_steering_open', open: Boolean(open) })
+              )
+            }
+            onSteer={({ text, referenceImageDataUrl }) =>
+              steerOperatorTask({
+                text,
+                referenceImageDataUrl,
+                language: langCode,
+                source: 'live_strip_steer',
+                setBedoUserTranscript,
+                setRoboReply,
+                setRoboReplyProvider,
+                setRoboMood,
+              })
+            }
+            onToggleVoiceSteer={() => {
+              const next = !voiceSteerActiveRef.current;
+              voiceSteerActiveRef.current = next;
+              setVoiceSteerActive(next);
+              if (next) {
+                if (bedoStatus.muted) {
+                  window.twocode?.bedoSetMuted?.(false);
+                }
+                window.twocode?.bedoSetPaused?.(false);
+              } else {
+                window.twocode?.bedoSetPaused?.(true);
+              }
+            }}
+            onExpandToBedo={() => {
+              setOperatorState((prev) =>
+                reduceOperatorStatus(prev, { type: 'set_steering_open', open: false })
+              );
+              setShowMenu(false);
+              setNotificationHistoryOpen(false);
+              setIslandOverlay(null);
+              setActiveTab('robo');
+              setSelectedAiProvider('Bedo');
+              islandModeRef.current = 'expanded';
+              setIslandMode('expanded');
+            }}
+            onApprove={(approval) =>
+              window.twocode?.operatorResolveApproval?.({
+                taskId: operatorState.taskId,
+                approvalId: approval?.approvalId,
+                approved: true,
+              })
+            }
+            onReject={(approval) =>
+              window.twocode?.operatorResolveApproval?.({
+                taskId: operatorState.taskId,
+                approvalId: approval?.approvalId,
+                approved: false,
+              })
+            }
+            onStop={(source = 'stop_button') => {
+              setVoiceSteerActive(false);
+              window.twocode?.operatorStopTask?.(source);
+            }}
+          />
+        </div>
+        {/* [/Bedo Operator] */}
+
         <div
-          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''}`}
+          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(toastBanner) ? 'is-focus-complete' : ''}`}
           role="button"
           tabIndex={0}
           title={t('topbar.openApp')}
@@ -5003,7 +5831,12 @@ export default function App() {
               isShowingNotifToastRef.current = false;
               notifRemainingMsRef.current = 0;
               notifTimerRef.current = null;
-              setIslandMode(prevMode);
+              setIslandMode(
+                resolvePostToastMode({
+                  prevMode,
+                  resolvedCollapsedMode: resolvedCollapsedModeRef.current,
+                })
+              );
             }, remainingMs);
           }}
           onClick={(event) => {
@@ -5028,6 +5861,24 @@ export default function App() {
               />
             }
             presentation={notifPresentation}
+            trailingNode={
+              isFocusCompletionNotification(toastBanner) && toastBanner.durationLabel ? (
+                <span className="focus-complete-pill">{toastBanner.durationLabel}</span>
+              ) : null
+            }
+          />
+        </div>
+
+        <div className={`morph-layer layer-peek ${islandMode === 'peek' && peekData ? 'is-visible' : ''}`}>
+          <PeekCard
+            data={peekData}
+            lang={langCode}
+            totalMs={PEEK_AUTO_DISMISS_MS}
+            isPaused={peekHovered}
+            copiedActionId={peekCopiedActionId}
+            onHoverChange={handlePeekHoverChange}
+            onAction={handlePeekAction}
+            onDismiss={() => dismissPeek({ restoreCollapsed: true })}
           />
         </div>
 
@@ -5113,6 +5964,11 @@ export default function App() {
         >
           {shouldRenderExpanded && (
             <>
+          <MusicAmbientDock
+            active={islandMode === 'expanded' && Boolean(currentMedia?.hasSession)}
+            thumbnail={currentMedia?.thumbnail}
+            isPlaying={Boolean(currentMedia?.isPlaying)}
+          />
           {/* TOP STATUS BAR */}
           {!tourActive && (activeTab !== 'robo' || Boolean(islandOverlay)) && (
           <header className="island-topbar">
@@ -5437,8 +6293,8 @@ export default function App() {
                     className="topbar-mode-btn"
                     style={{ '--mode-color': activeModeOption.color }}
                     onClick={(event) => { event.stopPropagation(); setActiveTab('sleep'); setNotificationHistoryOpen(false); setShowMenu(false); }}
-                    aria-label={t('topbar.openMode', { name: t(`mode.${selectedModeName === 'Serbest' ? 'Free' : selectedModeName}`) })}
-                    title={`${t(`mode.${selectedModeName === 'Serbest' ? 'Free' : selectedModeName}`)} · ${activeModeSummary}`}
+                    aria-label={t('topbar.openMode', { name: t(activeModeOption.labelKey) })}
+                    title={`${t(activeModeOption.labelKey)} · ${activeModeSummary}`}
                   >
                     <ActiveModeIcon size={14} strokeWidth={2.2} />
                   </button>
@@ -6880,7 +7736,7 @@ export default function App() {
                         onPrev={handlePrev}
                         onPlayPause={handlePlayPause}
                         onNext={handleNext}
-                        onSeek={(sec) => window.twocode?.mediaControl?.('seek', sec)}
+                        onSeek={handleSeek}
                         onInteractionStart={() => {
                           suppressHoverCollapseUntilRef.current = Date.now() + 2000;
                         }}
@@ -6940,6 +7796,47 @@ export default function App() {
                         }
                         pythonBootstrapStatus={pythonBootstrapStatus}
                         langCode={langCode}
+                        operatorState={operatorState}
+                        operatorAgentMode={Boolean(operatorState.agentModeEnabled)}
+                        operatorBusy={operatorActive}
+                        t={t}
+                        onToggleOperatorAgentMode={(next) => {
+                          const enabled = Boolean(next);
+                          setOperatorState((prev) =>
+                            reduceOperatorStatus(prev, { type: 'set_agent_mode', enabled })
+                          );
+                          window.twocode?.operatorSetAgentMode?.(enabled);
+                        }}
+                        onAttachBuddyImage={(dataUrl) => {
+                          if (dataUrl) {
+                            setSelectedAiProvider('Bedo');
+                            setPendingBuddyImage(dataUrl);
+                          }
+                        }}
+                        onOperatorStop={(source = 'stop_button') => {
+                          setVoiceSteerActive(false);
+                          window.twocode?.operatorStopTask?.(source);
+                        }}
+                        onOperatorApprove={(approval) =>
+                          window.twocode?.operatorResolveApproval?.({
+                            taskId: operatorState.taskId,
+                            approvalId: approval?.approvalId,
+                            approved: true,
+                          })
+                        }
+                        onOperatorReject={(approval) =>
+                          window.twocode?.operatorResolveApproval?.({
+                            taskId: operatorState.taskId,
+                            approvalId: approval?.approvalId,
+                            approved: false,
+                          })
+                        }
+                        onMinimizeToOperatorPill={() => {
+                          if (isOperatorActive(operatorStateRef.current)) {
+                            islandModeRef.current = 'operator-live';
+                            setIslandMode('operator-live');
+                          }
+                        }}
                         onQuestionChange={setRoboQuestion}
                         onSubmit={() => submitRoboPrompt()}
                         onClearBuddyImage={() => setPendingBuddyImage(null)}
@@ -7000,6 +7897,7 @@ export default function App() {
                         onClearReply={() => {
                           setRoboReply(null);
                           setBedoUserTranscript('');
+                          lastVisionContextRef.current = { imageDataUrl: null, turns: [] };
                           window.twocode?.newBedoChatSession?.();
                         }}
                         onPokeEyes={() => {
@@ -7013,185 +7911,61 @@ export default function App() {
                         5. FOCUS TAB
                         ============================================================ */}
                     {activeTab === 'timer' && (
-                      <div className="focus-tab-view">
-                        <div className="focus-top-row">
-                          <div className="focus-time-col">
-                            <HeroClock
-                              timeStr={formatTimerBig(timerSeconds)}
-                              fontIndex={clockFontIndex}
-                              color={islandSettings.theme === 'light' ? '#1e293b' : '#ffffff'}
-                              size="focus"
-                            />
-                            <span className="focus-done-at">{t('focus.doneAt', { time: doneAtTimeStr })}</span>
-                          </div>
-
-                          {timerRunning ? (
-                            <div className="focus-running-actions">
-                              <button
-                                type="button"
-                                className="focus-secondary-btn"
-                                onClick={() => {
-                                  playRoboSound('tap', islandSettings.soundEffects !== false);
-                                  setFocusMinutes((m) => Math.min(60, m + 5));
-                                  setTimerSeconds((s) => s + 5 * 60);
-                                }}
-                              >
-                                {t('focus.add5Min')}
-                              </button>
-                              <button
-                                type="button"
-                                className="focus-secondary-btn"
-                                onClick={() => {
-                                  playRoboSound('tap', islandSettings.soundEffects !== false);
-                                  setTimerRunning(false);
-                                  setTimerSeconds(focusMinutes * 60);
-                                }}
-                              >
-                                {t('focus.stop')}
-                              </button>
-                              <button
-                                type="button"
-                                className="focus-start-btn"
-                                onClick={() => {
-                                  playRoboSound('tap', islandSettings.soundEffects !== false);
-                                  setTimerRunning(false);
-                                }}
-                              >
-                                {t('focus.pause')}
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="focus-start-btn"
-                              onClick={() => {
-                                playRoboSound('focused', islandSettings.soundEffects !== false);
-                                setTimerRunning(true);
-                              }}
-                            >
-                              {t('focus.start')}
-                            </button>
-                          )}
-                        </div>
-
-                        <div
-                          ref={rulerRef}
-                          className="focus-ruler-container"
-                          onMouseDown={(e) => {
-                            setIsDraggingRuler(true);
-                            updateRulerMinutes(e.clientX);
-                          }}
-                        >
-                          <div className="focus-ruler-ticks">
-                            {Array.from({ length: 61 }, (_, m) => {
-                              const isMajor = m % 10 === 0;
-                              const isSelected = m === focusMinutes;
-                              return (
-                                <div
-                                  key={m}
-                                  className={`ruler-tick-wrap ${isMajor ? 'major' : 'minor'} ${isSelected ? 'selected' : ''
-                                    }`}
-                                >
-                                  <span className="ruler-tick-line" />
-                                </div>
-                              );
-                            })}
-                          </div>
-                          <div className="focus-ruler-labels">
-                            {[0, 10, 20, 30, 40, 50, 60].map((num) => (
-                              <span key={num}>{num}</span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
+                      <FocusTabView
+                        timerSeconds={timerSeconds}
+                        focusMinutes={focusMinutes}
+                        timerRunning={timerRunning}
+                        isDraggingRuler={isDraggingRuler}
+                        rulerRef={rulerRef}
+                        clockFontIndex={clockFontIndex}
+                        isLightTheme={islandSettings.theme === 'light'}
+                        formattedTime={formatTimerBig(timerSeconds)}
+                        doneAtTimeStr={doneAtTimeStr}
+                        onAdd5Min={() => {
+                          playRoboSound('tap', islandSettings.soundEffects !== false);
+                          setFocusMinutes((m) => Math.min(60, m + 5));
+                          setTimerSeconds((s) => Math.min(60 * 60, s + 5 * 60));
+                        }}
+                        onStop={() => {
+                          playRoboSound('tap', islandSettings.soundEffects !== false);
+                          setTimerRunning(false);
+                          setTimerSeconds(focusMinutes * 60);
+                        }}
+                        onToggleRun={() => {
+                          if (timerRunning) {
+                            playRoboSound('tap', islandSettings.soundEffects !== false);
+                            setTimerRunning(false);
+                          } else {
+                            playRoboSound('focused', islandSettings.soundEffects !== false);
+                            setTimerRunning(true);
+                          }
+                        }}
+                        onRulerMouseDown={(e) => {
+                          setIsDraggingRuler(true);
+                          updateRulerMinutes(e.clientX);
+                        }}
+                        t={t}
+                      />
                     )}
 
                     {/* ============================================================
                         6. MODES TAB
                         ============================================================ */}
                     {activeTab === 'sleep' && (
-                      <div className="modes-tab-view">
-                        <div className="modes-sidebar">
-                          {MODE_OPTIONS.map((m) => {
-                            const MIcon = m.icon;
-                            const active = selectedModeName === m.id;
-                            const modeLabel = t(`mode.${m.id === 'Serbest' ? 'Free' : m.id}`);
-                            return (
-                              <button
-                                key={m.id}
-                                type="button"
-                                className={`mode-side-btn ${active ? 'is-active' : ''}`}
-                                style={{ '--mode-color': m.color }}
-                                onClick={() => handleSelectMode(m.id)}
-                              >
-                                <MIcon size={15} strokeWidth={2} />
-                                <span>{modeLabel}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div className="modes-main-panel">
-                          <div className="modes-profile-header">
-                            <div className="mode-profile-icon"><ActiveModeIcon size={17} strokeWidth={2.1} /></div>
-                            <div className="mode-profile-copy">
-                              <strong>{t(`mode.${selectedModeName === 'Serbest' ? 'Free' : selectedModeName}`)}</strong>
-                              <span>{activeModeSummary}</span>
-                            </div>
-                            <span className="mode-active-indicator"><i /> {t('modes.active')}</span>
-                          </div>
-
-                          <div className="modes-toggles-list">
-                            <div className="mode-toggle-row">
-                              <div className="mode-toggle-left">
-                                <Shield size={14} className="mode-row-icon" />
-                                <span>{t('modes.blockSocial')}</span>
-                              </div>
-                              <button
-                                type="button"
-                                className={`ios-switch ${modeToggles.blockSocial ? 'on' : 'off'}`}
-                                onClick={() =>
-                                  setModeToggles((t) => ({ ...t, blockSocial: !t.blockSocial }))
-                                }
-                              >
-                                <span className="ios-switch-thumb" />
-                              </button>
-                            </div>
-
-                            <div className="mode-toggle-row">
-                              <div className="mode-toggle-left">
-                                <Bell size={14} className="mode-row-icon" />
-                                <span>{t('modes.onlyClaude')}</span>
-                              </div>
-                              <button
-                                type="button"
-                                className={`ios-switch ${modeToggles.onlyClaude ? 'on' : 'off'}`}
-                                onClick={() =>
-                                  setModeToggles((t) => ({ ...t, onlyClaude: !t.onlyClaude }))
-                                }
-                              >
-                                <span className="ios-switch-thumb" />
-                              </button>
-                            </div>
-
-                            <div className="mode-toggle-row">
-                              <div className="mode-toggle-left">
-                                <Music size={14} className="mode-row-icon" />
-                                <span>{t('modes.keepMusic')}</span>
-                              </div>
-                              <button
-                                type="button"
-                                className={`ios-switch ${modeToggles.keepMusic ? 'on' : 'off'}`}
-                                onClick={() =>
-                                  setModeToggles((t) => ({ ...t, keepMusic: !t.keepMusic }))
-                                }
-                              >
-                                <span className="ios-switch-thumb" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                      <ModesTabView
+                        activeMode={activeMode}
+                        rulesByMode={modePrefs.rulesByMode}
+                        onSelectMode={handleSelectMode}
+                        onToggleRule={handleToggleModeRule}
+                        onOpenFocusGuardSettings={() => window.twocode?.openSettingsWindow?.('focusguard')}
+                        focusGuardApps={islandSettings.focusGuardApps}
+                        focusGuardCustom={islandSettings.focusGuardCustom}
+                        focusMinutes={focusMinutes}
+                        settingsDnd={islandSettings.doNotDisturb === true}
+                        settingsNotificationsOff={islandSettings.windowsNotifications === false}
+                        onClearRestrictions={clearNotificationRestrictions}
+                        t={t}
+                      />
                     )}
 
                     {/* ============================================================
@@ -7841,7 +8615,7 @@ export default function App() {
       {/* Detached Top-Bezel Circular Media Droplet when Focus Timer + Media are both active */}
       <div
         className={`detached-media-droplet ${islandMode === 'focus-bar-media' ? 'is-visible' : ''
-          }`}
+          } ${isPointerYielding ? 'is-pointer-yielding' : ''} ${isIslandTucked ? 'is-tucked' : ''} ${isIslandUntucking ? 'is-untucking' : ''}`}
         style={{ left: 'calc(50% + 68px)', width: 48, height: 26 }}
         onClick={() => {
           setActiveTab('music');

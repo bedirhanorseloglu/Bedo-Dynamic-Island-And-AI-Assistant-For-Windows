@@ -598,10 +598,39 @@ TOOL_DECLARATIONS = [
         }
     },
     {
+        "name": "rag_query",
+        "description": (
+            "Kullanıcının kendi bilgisayarındaki yerel belgeler (PDF, DOCX, Markdown, CSV, JSON, TXT, notlar, raporlar, kod) "
+            "veya yerel projelerle ilgili sorularda yoğun vektör (Qdrant) + BM25 hibrit araması ve Cross-Encoder yeniden "
+            "sıralaması yapar; yerel bilgi yetersiz veya eskiyse otomatik olarak canlı web araştırmasıyla tamamlar. "
+            "NOT: Spor, seçim, haber, döviz, hava durumu gibi yerel dosyalarla ilgisi olmayan genel internet sorularında "
+            "disk taramamak için doğrudan web_search_answer (veya google_search) kullan."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "query": {
+                    "type": "STRING",
+                    "description": "Yanıtlanacak soru veya araştırılacak konu"
+                },
+                "scope": {
+                    "type": "STRING",
+                    "description": "Arama kapsamı: 'all' | 'desktop' | 'documents' | 'downloads' | 'memory' veya tam dosya/klasör yolu"
+                },
+                "detail": {
+                    "type": "STRING",
+                    "description": "Yanıt derinliği: 'concise' (varsayılan, öz) | 'deep' (kapsamlı analiz ve tablolar)"
+                }
+            },
+            "required": ["query"]
+        }
+    },
+    {
         "name": "local_rag_query",
         "description": (
-            "Kullanıcının Masaüstü, Belgeler veya İndirilenler klasörlerindeki yerel metin/not/kod belgeleri içinde "
-            "anlamsal RAG araması yapar ve en alakalı bilgi parçalarını getirir."
+            "Kullanıcının Masaüstü, Belgeler veya İndirilenler klasörlerindeki yerel PDF, DOCX, Markdown, metin ve kod "
+            "belgeleri içinde hibrit (Dense Vektör + BM25 + Cross-Encoder Reranking) RAG araması yapar; yerel kaynak "
+            "yetersizse otomatik web yedeklemesiyle doğrulanmış kaynaklı yanıt döner."
         ),
         "parameters": {
             "type": "OBJECT",
@@ -612,7 +641,7 @@ TOOL_DECLARATIONS = [
                 },
                 "scope": {
                     "type": "STRING",
-                    "description": "Arama kapsamı: 'all' | 'desktop' | 'documents' | 'downloads' veya dosya/klasör yolu"
+                    "description": "Arama kapsamı: 'all' | 'desktop' | 'documents' | 'downloads' | 'memory' veya dosya/klasör yolu"
                 },
                 "detail": {
                     "type": "STRING",
@@ -621,5 +650,47 @@ TOOL_DECLARATIONS = [
             },
             "required": ["query"]
         }
+    },
+    {
+        "name": "web_search_answer",
+        "description": (
+            "Çok kaynaklı canlı web araştırması (Tavily / Serper / DuckDuckGo / Yahoo / Haberler / Wikipedia) ve "
+            "tam sayfa içerik okuma ile güncel bilgileri doğrular, halüsinasyonsuz ve URL kaynak gösterimli yanıt üretir."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "query": {
+                    "type": "STRING",
+                    "description": "İnternette araştırılacak güncel soru veya konu"
+                },
+                "detail": {
+                    "type": "STRING",
+                    "description": "Yanıt düzeyi: 'concise' (varsayılan) | 'deep' (derinlemesine araştırma)"
+                }
+            },
+            "required": ["query"]
+        }
+    },
+    # [Bedo Operator]
+    {
+        "name": "run_desktop_task",
+        "description": (
+            "Windows masaustunde veya tarayicida birden fazla adimli otonom arayuz gorevleri yurutur "
+            "(uygulama acma, UI butonlarina tiklama, metin kutularina yazma, form doldurma, "
+            "web sayfalarinda gezinme, dosya/klasor islemleri) VEYA su an calismakta olan masaustu "
+            "ajanina canli mudahale eder / yeni yonlendirme ekler / 'dur' komutuyla durdurur."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "goal": {
+                    "type": "STRING",
+                    "description": "Yurutulecek veya calisan ajana iletilecek yonlendirme/gorev aciklamasi (durdurmak icin 'dur')."
+                }
+            },
+            "required": ["goal"]
+        }
     }
+    # [/Bedo Operator]
 ]

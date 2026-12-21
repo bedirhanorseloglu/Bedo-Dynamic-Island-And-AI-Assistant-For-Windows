@@ -97,10 +97,10 @@ def main(argv: list[str] | None = None) -> int:
     from wake_word import WakeManager, _wake_log
 
     def _lightweight_get_api_key() -> str:
-        cfg_key = str(get_app_config_value("gemini_api_key", "") or "").strip()
-        if cfg_key:
-            return cfg_key
-        return (os.environ.get("BEDO_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
+        env_key = (os.environ.get("BEDO_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
+        if env_key:
+            return env_key
+        return str(get_app_config_value("gemini_api_key", "") or "").strip()
 
     stdin_thread = threading.Thread(target=_stdin_loop, args=(ui,), daemon=True, name="BedoStdin")
     stdin_thread.start()

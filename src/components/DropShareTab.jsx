@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, FolderOpen, Image as ImageIcon, File as FileIcon, Plus, QrCode, Smartphone, Trash2, UploadCloud, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FolderOpen, Image as ImageIcon, File as FileIcon, Plus, QrCode, Smartphone, Trash2, UploadCloud, X } from 'lucide-react';
 import { generateQrMatrix } from '../qrGenerator';
 import { useI18n } from '../i18n';
 
@@ -31,14 +31,7 @@ export default function DropShareTab() {
   const [shareStatus, setShareStatus] = useState({ running: false, url: '', lanIp: '', port: 0 });
   const [isDragOver, setIsDragOver] = useState(false);
   const [busyToggle, setBusyToggle] = useState(false);
-  const [savingAll, setSavingAll] = useState(false);
-  const [savedAllCount, setSavedAllCount] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
-  const savedTimerRef = useRef(null);
-
-  useEffect(() => () => {
-    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -100,19 +93,8 @@ export default function DropShareTab() {
     }
   };
 
-  const handleSaveAll = async () => {
-    if (savingAll || !files.length) return;
-    setSavingAll(true);
-    try {
-      const res = await window.twocode?.saveAllDropFiles?.();
-      if (res?.ok && res.count > 0) {
-        setSavedAllCount(res.count);
-        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-        savedTimerRef.current = setTimeout(() => setSavedAllCount(null), 2200);
-      }
-    } finally {
-      setSavingAll(false);
-    }
+  const handleOpenFolder = () => {
+    window.twocode?.openDropFolder?.();
   };
 
   const getItemPreviewUrl = (item) => {
@@ -203,19 +185,12 @@ export default function DropShareTab() {
               <div className="drop-header-actions">
                 <button
                   type="button"
-                  className={`drop-mini-btn is-batch ${savedAllCount !== null ? 'is-done' : ''}`}
-                  onClick={handleSaveAll}
-                  disabled={savingAll}
-                  title={t('drop.saveAllTitle')}
+                  className="drop-mini-btn is-batch"
+                  onClick={handleOpenFolder}
+                  title={t('drop.openFolderTitle')}
                 >
-                  {savedAllCount !== null ? <Check size={12} /> : <Download size={12} />}
-                  <span>
-                    {savingAll
-                      ? t('drop.saving')
-                      : savedAllCount !== null
-                        ? t('drop.savedCount', { count: savedAllCount })
-                        : t('drop.saveAll')}
-                  </span>
+                  <FolderOpen size={12} />
+                  <span>{t('drop.openFolder')}</span>
                 </button>
                 <button type="button" className="drop-mini-btn" onClick={handlePickFiles} title={t('drop.add')}>
                   <Plus size={12} />

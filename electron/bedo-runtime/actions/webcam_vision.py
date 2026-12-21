@@ -6,6 +6,7 @@ Alp Ünlü (@alppunlu)
 from __future__ import annotations
 
 import io
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -21,7 +22,9 @@ from app_config import get_app_config_value
 LAST_SNAPSHOT = Path(tempfile.gettempdir()) / "jarvis_webcam_last.jpg"
 
 VISION_MODELS = (
-    "models/gemini-2.0-flash",
+    "models/gemini-3.5-flash-lite",
+    "models/gemini-flash-lite-latest",
+    "models/gemini-flash-latest",
     "models/gemini-2.5-flash-lite",
     "models/gemini-2.5-flash",
 )
@@ -141,19 +144,78 @@ def _extract_text(response) -> str:
     return "\n".join(chunks).strip()
 
 
+def _extract_error_code_and_text(exc: Exception) -> tuple[int | None, str]:
+    code_val: int | None = None
+    for attr in ("code", "status_code"):
+        raw = getattr(exc, attr, None)
+        if raw is not None:
+            try:
+                code_val = int(raw)
+                break
+            except (TypeError, ValueError):
+                pass
+    status_text = str(getattr(exc, "status", "") or "").strip()
+    msg_text = str(exc or "").strip()
+    return code_val, f"{status_text} {msg_text}".lower()
+
+
+def _is_auth_vision_error(exc: Exception) -> bool:
+    code_val, low = _extract_error_code_and_text(exc)
+    if code_val in (401, 403):
+        return True
+    if re.search(r"\b(?:401|403)\b", low):
+        return True
+    auth_markers = (
+        "api_key_invalid",
+        "invalid api key",
+        "api key not found",
+        "permission_denied",
+        "permission denied",
+        "unauthenticated",
+        "unauthorized",
+    )
+    return any(marker in low for marker in auth_markers)
+
+
+def _is_model_unavailable_error(exc: Exception) -> bool:
+    if _is_auth_vision_error(exc):
+        return False
+    code_val, low = _extract_error_code_and_text(exc)
+    if code_val == 404:
+        return True
+    unavailable_markers = (
+        "404",
+        "notfound",
+        "not_found",
+        "not found",
+        "no longer available",
+        "not supported for generatecontent",
+        "model_not_found",
+    )
+    return any(marker in low for marker in unavailable_markers)
+
+
 def _is_transient(exc: Exception) -> bool:
     if isinstance(exc, (errors.ServerError, TimeoutError)):
         return True
-    msg = str(exc).lower()
+    code_val, msg = _extract_error_code_and_text(exc)
+    if code_val in (429, 500, 502, 503, 504):
+        return True
     return any(
         m in msg
-        for m in ("503", "429", "deadline", "timed out", "unavailable",
-                   "resource exhausted", "busy", "overloaded")
+        for m in ("503", "429", "500", "502", "504", "deadline", "timed out", "timeout",
+                  "unavailable", "resource exhausted", "busy", "overloaded")
     )
 
 
 def _analyze(query: str, image_path: Path) -> str:
-    api_key = str(get_app_config_value("gemini_api_key", "") or "").strip()
+    import os
+    api_key = (
+        os.environ.get("BEDO_GEMINI_API_KEY")
+        or str(get_app_config_value("gemini_api_key", "") or "")
+        or os.environ.get("GEMINI_API_KEY")
+        or ""
+    ).strip()
     if not api_key:
         return "Gemini API anahtarı eksik — kamera analizi yapılamıyor."
 
@@ -177,6 +239,10 @@ def _analyze(query: str, image_path: Path) -> str:
                 raise RuntimeError("Gemini geçerli bir yanıt döndürmedi.")
             except Exception as exc:
                 last_exc = exc
+                if _is_auth_vision_error(exc):
+                    raise RuntimeError(f"Kamera analizi başarısız: {exc}") from exc
+                if _is_model_unavailable_error(exc):
+                    break  # model 404/unavailable, beklemeden sonraki modeli dene
                 if attempt < len(delays) and _is_transient(exc):
                     time.sleep(delay)
                     continue

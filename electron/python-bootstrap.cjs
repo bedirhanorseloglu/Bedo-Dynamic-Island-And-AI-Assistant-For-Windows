@@ -164,8 +164,20 @@ async function ensurePythonRuntimeBackground(userDataDir, onStatus) {
         { timeout: 420000 }
       );
 
-      // Optional extras (webcam/noise-cancel/whisper) — never block core voice startup if one fails
-      const optionalPkgs = ['opencv-python', 'SpeechRecognition', 'pyrnnoise', 'faster-whisper'];
+      // Optional extras (webcam/noise-cancel/whisper/hybrid-rag/operator) — never block core voice startup if one fails
+      const optionalPkgs = [
+        'opencv-python',
+        'SpeechRecognition',
+        'pyrnnoise',
+        'faster-whisper',
+        'pypdf',
+        'qdrant-client',
+        'fastembed',
+        'openai',
+        'comtypes',
+        'uiautomation',
+        'rapidocr-onnxruntime',
+      ];
       for (const pkg of optionalPkgs) {
         try {
           await runHidden(

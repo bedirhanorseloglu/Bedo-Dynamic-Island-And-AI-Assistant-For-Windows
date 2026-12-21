@@ -172,7 +172,7 @@ class WebcamStreamer:
 CONTROL_TOKEN_RE = re.compile(r"<ctrl\d+>", re.IGNORECASE)
 
 # ── Model ───────────────────────────────────────────────────────────────────
-LIVE_MODEL = "models/gemini-2.5-flash-native-audio-latest"
+LIVE_MODEL = (os.environ.get("BEDO_LIVE_MODEL") or "models/gemini-2.5-flash-native-audio-latest").strip()
 
 # ── Audio ───────────────────────────────────────────────────────────────────
 FORMAT           = pyaudio.paInt16
@@ -189,10 +189,10 @@ from tool_defs import TOOL_DECLARATIONS
 
 
 def get_api_key() -> str:
-    cfg_key = str(get_app_config_value("gemini_api_key", "") or "").strip()
-    if cfg_key:
-        return cfg_key
-    return (os.environ.get("BEDO_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
+    env_key = (os.environ.get("BEDO_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
+    if env_key:
+        return env_key
+    return str(get_app_config_value("gemini_api_key", "") or "").strip()
 
 
 def load_system_prompt() -> str:
@@ -337,11 +337,25 @@ class JarvisLive:
         self.ui.write_debug(f"{tool_name}: {short}", level="ERROR")
         self.ui.set_state("ERROR")
 
-    @staticmethod
-    def _result_looks_like_error(result) -> bool:
+    # İçerik üreten araçlar (RAG, web, hafıza, ekran analizi): sonuç metni normal bilgi taşır;
+    # "hata/bulunamadı/bağlantı" gibi kelimeler geçse bile bu GERÇEK bir araç hatası değildir.
+    _CONTENT_TOOLS = frozenset({
+        "rag_query", "local_rag_query", "web_search_answer", "search_memory",
+        "analyze_screen", "get_youtube_channel_report", "get_weather",
+        "get_calendar_events", "get_reminders", "sys_info",
+    })
+
+    @classmethod
+    def _result_looks_like_error(cls, result, tool_name: str = "") -> bool:
         text = str(result or "").strip().lower()
         if not text:
             return False
+        if tool_name in cls._CONTENT_TOOLS:
+            # Yalnızca istisna yakalandığında üretilen "Hata: ..." öneki gerçek hata sayılır.
+            return text.startswith("hata:")
+        # Uzun sonuçlar içerik metnidir; kısa durum mesajlarında kelime taraması yap.
+        if len(text) > 220:
+            return text.startswith("hata:")
         error_markers = (
             "hata",
             "error",
@@ -732,6 +746,19 @@ class JarvisLive:
                 )
                 result = r or "Ada kontrol işlemi tamamlandı."
 
+            elif name == "rag_query":
+                from actions.rag import rag_query
+                r = await loop.run_in_executor(
+                    None,
+                    lambda: rag_query(
+                        args.get("query", ""),
+                        str(args.get("scope", "all") or "all"),
+                        detail=str(args.get("detail", "concise") or "concise"),
+                        api_key=get_api_key(),
+                    ),
+                )
+                result = r or "Doğrulanmış RAG sonucu alınamadı."
+
             elif name == "web_search_answer":
                 from actions.rag import web_search_answer
                 r = await loop.run_in_executor(
@@ -756,6 +783,32 @@ class JarvisLive:
                 )
                 result = r or "Yerel belgelerde sonuç bulunamadı."
 
+            # [Bedo Operator]
+            elif name == "run_desktop_task":
+                import json as _json
+                goal = str(args.get("goal", "") or "").strip()
+                if goal and hasattr(self.ui, "emit"):
+                    self.ui.emit("operator_voice_task", goal=goal)
+                    result = _json.dumps(
+                        {
+                            "ok": True,
+                            "status": "started",
+                            "goal": goal,
+                            "message": "Masaustu gorevi Bedo Operator uzerinde baslatildi.",
+                        },
+                        ensure_ascii=False,
+                    )
+                else:
+                    result = _json.dumps(
+                        {
+                            "ok": False,
+                            "status": "rejected",
+                            "error": "Gorev aciklamasi bos olamaz.",
+                        },
+                        ensure_ascii=False,
+                    )
+            # [/Bedo Operator]
+
             else:
                 result = f"Bilinmeyen araç: {name}"
 
@@ -767,7 +820,7 @@ class JarvisLive:
         finally:
             progress_task.cancel()
 
-        tool_failed = self._result_looks_like_error(result)
+        tool_failed = self._result_looks_like_error(result, name)
         if tool_failed:
             if not had_exception:
                 self.ui.set_state("ERROR")

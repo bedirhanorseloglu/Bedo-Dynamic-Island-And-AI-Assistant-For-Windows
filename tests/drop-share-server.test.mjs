@@ -11,6 +11,10 @@ const {
   sanitizeFilename,
   formatBytes,
 } = require('../electron/drop-share-server.cjs');
+const {
+  renderMobileHtml,
+  resolveEyeColorHex,
+} = require('../electron/drop-share-page.cjs');
 
 test('sanitizeFilename strips path traversal and illegal Windows characters', () => {
   assert.equal(sanitizeFilename('../../etc/passwd'), 'passwd');
@@ -58,11 +62,14 @@ test('DropShareServer manages shelf, enforces token, and serves downloads + uplo
     assert.equal(listJson.files.length, 1);
     assert.equal(listJson.files[0].name, 'hello.txt');
 
-    // Mobile HTML directly embeds initial files
+    // Mobile HTML directly embeds initial files and uses current branding
     const htmlRes = await fetch(`${baseLocal}/s/${status.token}`);
     assert.equal(htmlRes.status, 200);
     const htmlText = await htmlRes.text();
     assert.ok(htmlText.includes('hello.txt'));
+    assert.ok(htmlText.includes('<title>Bedo Drop</title>'));
+    assert.ok(htmlText.includes('Bedo Drop'));
+    assert.ok(!htmlText.includes('TwoCode'));
 
     // Download file (attachment) & inline preview
     const dlRes = await fetch(`${baseLocal}/s/${status.token}/f/${added.id}`);
@@ -121,6 +128,67 @@ test('DropShareServer manages shelf, enforces token, and serves downloads + uplo
     srv.clearFiles();
     assert.equal(srv.getFiles().length, 0);
   } finally {
+    await srv.stop();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('renderMobileHtml applies Apple-grade mobile UX, i18n, and safe Bedo appearance', () => {
+  assert.equal(resolveEyeColorHex({ eyeColorHex: '#38bdf8' }), '#38bdf8');
+  assert.equal(resolveEyeColorHex({ eyeColorHex: '#fff' }), '#fff');
+  assert.equal(resolveEyeColorHex({ eyeColorHex: 'red; background:url(x)' }), '#ffffff');
+
+  const htmlTr = renderMobileHtml('abc123', [], 'tr', { eyeColorHex: '#49daca' });
+  assert.ok(htmlTr.includes('<title>Bedo Drop</title>'));
+  assert.ok(!htmlTr.includes('TwoCode'));
+  assert.ok(!htmlTr.includes('maximum-scale=1'));
+  assert.ok(htmlTr.includes('name="theme-color"'));
+  assert.ok(htmlTr.includes('safe-area-inset-bottom'));
+  assert.ok(htmlTr.includes('prefers-reduced-motion'));
+  assert.ok(htmlTr.includes('aria-live="polite"'));
+  assert.ok(htmlTr.includes('XMLHttpRequest'));
+  assert.ok(htmlTr.includes('EventSource'));
+  assert.ok(htmlTr.includes('--eye-color: #49daca;'));
+
+  const htmlEn = renderMobileHtml('abc123', [], 'en', { eyeColorHex: 'invalid' });
+  assert.ok(htmlEn.includes('lang="en"'));
+  assert.ok(htmlEn.includes('+ Send to PC'));
+  assert.ok(htmlEn.includes('--eye-color: #ffffff;'));
+});
+
+test('DropShareServer streams real-time SSE file updates', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bedo-drop-sse-'));
+  const sampleFile = path.join(tmpDir, 'note.txt');
+  fs.writeFileSync(sampleFile, 'hello sse', 'utf8');
+
+  const srv = new DropShareServer({ port: 0, uploadDir: tmpDir });
+  const controller = new AbortController();
+
+  try {
+    const status = await srv.start();
+    const res = await fetch(`http://127.0.0.1:${status.port}/s/${status.token}/events`, {
+      signal: controller.signal,
+    });
+    assert.equal(res.status, 200);
+    assert.ok(res.headers.get('content-type')?.includes('text/event-stream'));
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+
+    const firstChunk = await reader.read();
+    const initialText = decoder.decode(firstChunk.value);
+    assert.ok(initialText.includes('event: files'));
+    assert.ok(initialText.includes('"files":[]'));
+
+    srv.addFile(sampleFile);
+    const secondChunk = await reader.read();
+    const updatedText = decoder.decode(secondChunk.value);
+    assert.ok(updatedText.includes('event: files'));
+    assert.ok(updatedText.includes('note.txt'));
+
+    controller.abort();
+  } finally {
+    controller.abort();
     await srv.stop();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

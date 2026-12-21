@@ -10,6 +10,7 @@ test('resolveRightClickIntent dismisses temporary alert overlays directly', () =
   assert.equal(resolveRightClickIntent({ islandMode: 'notif-toast' }), 'dismiss');
   assert.equal(resolveRightClickIntent({ islandMode: 'hud' }), 'dismiss');
   assert.equal(resolveRightClickIntent({ islandMode: 'battery' }), 'dismiss');
+  assert.equal(resolveRightClickIntent({ islandMode: 'peek' }), 'dismiss');
 });
 
 test('resolveRightClickIntent toggles thin mini-progress when media or timer is active', () => {

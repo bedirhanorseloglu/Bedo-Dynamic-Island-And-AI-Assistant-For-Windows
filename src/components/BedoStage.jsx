@@ -8,11 +8,14 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  ImagePlus,
   Mic,
   MicOff,
+  Minimize2,
   Pause,
   Play,
   Settings,
+  Square,
   Video,
   VideoOff,
   Volume1,
@@ -23,6 +26,14 @@ import {
 } from 'lucide-react';
 import RoboEyes from '../RoboEyes';
 import RoboMarkdown from '../RoboMarkdown';
+// [Bedo Operator]
+import OperatorAgentToggle from './operator/OperatorAgentToggle';
+import {
+  extractImageFromClipboard,
+  extractImageFromFileList,
+  hasImageInFileList,
+} from '../operator/imageAttachment.mjs';
+// [/Bedo Operator]
 
 const STATE_LABELS = {
   tr: {
@@ -117,6 +128,18 @@ export default function BedoStage({
   onCopyReply,
   onClearReply,
   onPokeEyes,
+  // [Bedo Operator]
+  operatorState = null,
+  operatorAgentMode = false,
+  operatorBusy = false,
+  onToggleOperatorAgentMode,
+  onAttachBuddyImage,
+  onOperatorStop,
+  onOperatorApprove,
+  onOperatorReject,
+  onMinimizeToOperatorPill,
+  t,
+  // [/Bedo Operator]
 }) {
   const paused = Boolean(status?.paused);
   const muted = Boolean(status?.muted);
@@ -137,6 +160,7 @@ export default function BedoStage({
   const prevPausedRef = useRef(paused);
   const replyScrollRef = useRef(null);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const launchTimerRef = useRef(null);
   const autoScrollPinnedRef = useRef(true);
 
@@ -227,12 +251,12 @@ export default function BedoStage({
   }, [paused]);
 
   const isThinking = Boolean(loading || (!paused && running && jarvisState === 'THINKING'));
-  const hasContent = Boolean(webcamActive || isThinking || reply || userTranscript || question.trim() || pendingBuddyImage);
+  const hasContent = Boolean(webcamActive || isThinking || operatorBusy || reply || userTranscript || question.trim() || pendingBuddyImage);
   const isTop = !paused || inputFocused || hasContent;
   const clampedSpeakerVol = Math.max(0, Math.min(1, Number.isFinite(Number(speakerVolume)) ? Number(speakerVolume) : 1));
   const effectiveSpeakerMuted = Boolean(speakerMuted || clampedSpeakerVol <= 0.001);
   const speakerVolPct = effectiveSpeakerMuted ? 0 : Math.round(clampedSpeakerVol * 100);
-  const canSendNow = !loading && Boolean(question.trim() || pendingBuddyImage);
+  const canSendNow = (!loading || operatorBusy) && Boolean(question.trim() || pendingBuddyImage);
 
   const auraMode = paused
     ? 'sleeping'
@@ -287,6 +311,52 @@ export default function BedoStage({
       setLaunchState((cur) => (cur?.id === nextSeq ? null : cur));
     }, 340);
     onSubmit?.();
+  };
+
+  const handlePasteScreenshot = async (e) => {
+    if (typeof onAttachBuddyImage !== 'function') return;
+    const dataUrl = await extractImageFromClipboard(
+      e,
+      () => window.twocode?.readClipboardImage?.()
+    );
+    if (dataUrl) {
+      e.preventDefault();
+      onAttachBuddyImage(dataUrl);
+    }
+  };
+
+  const handleFileInputChange = async (e) => {
+    const files = e.target?.files;
+    if (files && files.length > 0 && typeof onAttachBuddyImage === 'function') {
+      const dataUrl = await extractImageFromFileList(files);
+      if (dataUrl) {
+        onAttachBuddyImage(dataUrl);
+      }
+    }
+    if (e.target) {
+      e.target.value = '';
+    }
+  };
+
+  const handleStageDragOver = (e) => {
+    if (typeof onAttachBuddyImage !== 'function') return;
+    if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const handleStageDrop = async (e) => {
+    if (typeof onAttachBuddyImage !== 'function') return;
+    const files = e.dataTransfer?.files;
+    if (files && hasImageInFileList(files)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dataUrl = await extractImageFromFileList(files);
+      if (dataUrl) {
+        onAttachBuddyImage(dataUrl);
+      }
+    }
   };
 
   if (needsApiKey) {
@@ -452,6 +522,8 @@ export default function BedoStage({
       <motion.div
         className={`bedo-v2-shell ${isTop ? 'is-top' : 'is-centered'} ${webcamActive ? 'has-cam' : ''}`}
         data-aura={auraMode}
+        onDragOver={handleStageDragOver}
+        onDrop={handleStageDrop}
         initial={{ opacity: 0, scale: 0.98, y: -2 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={SPRING}
@@ -802,8 +874,61 @@ export default function BedoStage({
             )}
           </AnimatePresence>
 
-          {/* Alt Komut Çubuğu (+ Bedo Buddy Önizleme) */}
+          {/* Alt Komut Çubuğu (+ Canlı Operator Şeridi + Bedo Buddy Önizleme) */}
           <div className={`bedo-v2-composer ${isTop ? 'is-top' : 'is-centered'}`}>
+            {operatorBusy && (
+              <div className={`bedo-operator-inline-banner ${operatorState?.pendingApproval ? 'is-approval' : ''}`}>
+                <span className="bedo-operator-inline-text">
+                  {operatorState?.pendingApproval
+                    ? (operatorState.pendingApproval.summary || (langCode === 'tr' ? 'Onay bekleniyor' : 'Awaiting approval'))
+                    : (operatorState?.stepLabel || operatorState?.goal || (langCode === 'tr' ? 'Ajan görev yürütüyor...' : 'Agent running task...'))}
+                </span>
+                <div className="bedo-operator-inline-actions">
+                  {operatorState?.pendingApproval && (
+                    <>
+                      <button
+                        type="button"
+                        className="operator-live-btn is-approve"
+                        onClick={() => onOperatorApprove?.(operatorState.pendingApproval)}
+                      >
+                        <Check size={11} strokeWidth={2.6} />
+                        <span>{langCode === 'tr' ? 'Onayla' : 'Approve'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="operator-live-btn is-reject"
+                        onClick={() => onOperatorReject?.(operatorState.pendingApproval)}
+                      >
+                        <X size={11} strokeWidth={2.4} />
+                        <span>{langCode === 'tr' ? 'Reddet' : 'Reject'}</span>
+                      </button>
+                    </>
+                  )}
+                  {typeof onMinimizeToOperatorPill === 'function' && (
+                    <button
+                      type="button"
+                      className="operator-live-btn is-icon"
+                      onClick={onMinimizeToOperatorPill}
+                      title={langCode === 'tr' ? 'Üst çubuğa küçült' : 'Minimize to live bar'}
+                      aria-label={langCode === 'tr' ? 'Üst çubuğa küçült' : 'Minimize to live bar'}
+                    >
+                      <Minimize2 size={11} strokeWidth={2.2} />
+                    </button>
+                  )}
+                  {typeof onOperatorStop === 'function' && (
+                    <button
+                      type="button"
+                      className="operator-live-btn is-stop"
+                      onClick={() => onOperatorStop('stop_button')}
+                      title={langCode === 'tr' ? 'Görevi durdur (Esc)' : 'Stop task (Esc)'}
+                      aria-label={langCode === 'tr' ? 'Görevi durdur (Esc)' : 'Stop task (Esc)'}
+                    >
+                      <Square size={8} fill="currentColor" strokeWidth={1.8} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <AnimatePresence>
               {pendingBuddyImage && (
                 <motion.div
@@ -844,27 +969,53 @@ export default function BedoStage({
               transition={LAYOUT_SPRING}
               className={`bedo-v2-input-bar ${loading || jarvisState === 'THINKING' ? 'is-thinking' : ''} ${launchState ? 'is-launching' : ''} ${isTop ? 'is-top' : 'is-centered'}`}
             >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handleFileInputChange}
+              />
+              {typeof onAttachBuddyImage === 'function' && (
+                <button
+                  type="button"
+                  className="bedo-v2-attach-btn"
+                  onClick={() => fileInputRef.current?.click?.()}
+                  title={
+                    langCode === 'tr'
+                      ? 'Görsel ekle (veya Ctrl+V ile ekran görüntüsü yapıştır)'
+                      : 'Attach image (or paste screenshot with Ctrl+V)'
+                  }
+                  aria-label={langCode === 'tr' ? 'Görsel ekle' : 'Attach image'}
+                >
+                  <ImagePlus size={13} strokeWidth={2.1} />
+                </button>
+              )}
               <div className="bedo-v2-input-wrap">
                 <input
                   ref={inputRef}
                   type="text"
                   placeholder={
-                    loading
-                      ? (langCode === 'tr' ? 'Bedo yanıtlıyor...' : 'Bedo is replying...')
-                      : pendingBuddyImage
-                        ? (langCode === 'tr' ? 'Görselle ilgili sor veya direkt gönder...' : 'Ask about this capture or press Enter...')
-                        : isTextOnlyMode
-                          ? activeProvider === 'openai'
-                            ? (langCode === 'tr' ? "GPT'ye yaz..." : 'Ask GPT...')
-                            : (langCode === 'tr' ? "Claude'a yaz..." : 'Ask Claude...')
-                          : (langCode === 'tr' ? "Bedo'ya konuş veya yaz..." : 'Talk or type to Bedo...')
+                    operatorBusy
+                      ? (langCode === 'tr' ? 'Çalışan ajanı yönlendir veya ek talimat yaz...' : 'Steer running agent or add instructions...')
+                      : loading
+                        ? (langCode === 'tr' ? 'Bedo yanıtlıyor...' : 'Bedo is replying...')
+                        : pendingBuddyImage
+                          ? (langCode === 'tr' ? 'Görselle ilgili sor veya ajana yaptır...' : 'Ask about this image or tell agent what to do...')
+                          : operatorAgentMode
+                            ? (langCode === 'tr' ? 'Masaüstü görevi yazın veya görsel yapıştırın...' : 'Describe desktop task or paste screenshot...')
+                            : isTextOnlyMode
+                              ? activeProvider === 'openai'
+                                ? (langCode === 'tr' ? "GPT'ye yaz veya görsel yapıştır..." : 'Ask GPT or paste image...')
+                                : (langCode === 'tr' ? "Claude'a yaz veya görsel yapıştır..." : 'Ask Claude or paste image...')
+                              : (langCode === 'tr' ? "Bedo'ya konuş, yaz veya görsel yapıştır..." : 'Talk, type, or paste image to Bedo...')
                   }
                   value={question}
                   onFocus={() => {
                     setInputFocused(true);
-                    if (paused && !pendingBuddyImage) onTogglePause?.();
                   }}
                   onBlur={() => setInputFocused(false)}
+                  onPaste={handlePasteScreenshot}
                   onChange={(e) => onQuestionChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.nativeEvent?.isComposing && canSendNow) {
@@ -890,6 +1041,14 @@ export default function BedoStage({
                   )}
                 </AnimatePresence>
               </div>
+              {/* [Bedo Operator] */}
+              <OperatorAgentToggle
+                enabled={operatorAgentMode}
+                busy={operatorBusy}
+                t={t}
+                onToggle={onToggleOperatorAgentMode}
+              />
+              {/* [/Bedo Operator] */}
               <motion.button
                 type="button"
                 className={`bedo-v2-send ${canSendNow ? 'is-ready' : ''} ${launchState ? 'is-launching' : ''}`}

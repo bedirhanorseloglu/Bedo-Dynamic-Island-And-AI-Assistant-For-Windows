@@ -1,0 +1,481 @@
+/* =========================================================
+   FOCUS TAB — Apple Watch / Braun Precision Instrument
+   ========================================================= */
+
+.focus-tab-view {
+  --focus-thumb-x: 41.67%;
+  --focus-aura-rgb: 255, 255, 255;
+  --focus-aura-alpha: 0.055;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 2px 4px 4px;
+  isolation: isolate;
+}
+
+/* Subtle ambient light anchored horizontally to the active ruler thumb */
+.focus-tab-view::before {
+  content: '';
+  position: absolute;
+  inset: -14px -12px -6px;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 42% 68% at var(--focus-thumb-x) 88%,
+    rgba(var(--focus-aura-rgb), var(--focus-aura-alpha)) 0%,
+    rgba(var(--focus-aura-rgb), 0.018) 42%,
+    transparent 74%
+  );
+  transition: background 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+
+.focus-tab-view.is-running::before {
+  --focus-aura-alpha: 0.07;
+}
+
+.focus-tab-view.is-final-minute::before {
+  --focus-aura-alpha: 0.095;
+  animation: focusAuraPulse 2.4s ease-in-out infinite;
+}
+
+.focus-tab-view.is-light {
+  --focus-aura-rgb: 15, 23, 42;
+  --focus-aura-alpha: 0.045;
+}
+
+/* Yield the local white ruler aura when the shell-wide media ambient glow is active */
+.layer-expanded:has(.music-ambient-dock) .focus-tab-view::before {
+  opacity: 0;
+}
+
+@keyframes focusAuraPulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Top Row: Hero Clock + Optically Aligned Action Controls */
+.focus-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.focus-time-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* Precision typography overrides scoped cleanly to Focus view */
+.focus-tab-view .hero-clock.focus-size {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: -0.025em;
+  line-height: 0.94;
+}
+
+.focus-tab-view .hero-clock.focus-size .hero-clock-digit {
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.25s ease;
+}
+
+.focus-tab-view .hero-clock.focus-size .hero-clock-digit.is-dim {
+  opacity: 0.28;
+}
+
+.focus-tab-view .hero-clock.focus-size .hero-clock-digit.is-tick-in {
+  animation: focusDigitRoll 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.focus-tab-view .hero-clock.focus-size .hero-clock-colon {
+  opacity: 0.42;
+  transition: opacity 0.3s ease;
+}
+
+.focus-tab-view.is-final-minute .hero-clock.focus-size .hero-clock-colon {
+  animation: focusColonPulse 1s ease-in-out infinite;
+}
+
+.focus-tab-view .hero-clock.focus-size .hero-clock-colon.is-dim {
+  opacity: 0.24;
+  animation: none;
+}
+
+@keyframes focusDigitRoll {
+  0% {
+    opacity: 0.45;
+    transform: translateY(-4px);
+    filter: blur(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes focusColonPulse {
+  0%, 100% {
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 0.22;
+  }
+}
+
+/* Action Controls: Equal height (38px), capsule geometry, strict hierarchy */
+.focus-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.focus-btn-primary,
+.focus-btn-chip,
+.focus-btn-icon {
+  height: 38px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.focus-btn-primary:active,
+.focus-btn-chip:active,
+.focus-btn-icon:active {
+  transform: scale(0.95);
+}
+
+.focus-btn-primary:focus-visible,
+.focus-btn-chip:focus-visible,
+.focus-btn-icon:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: 2px;
+}
+
+.focus-btn-primary {
+  width: auto;
+  min-width: 102px;
+  padding: 0 18px 0 15px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: #050506;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 6px 18px rgba(0, 0, 0, 0.26);
+}
+
+.focus-btn-primary:hover {
+  transform: scale(1.025);
+  background: #f5f5f7;
+}
+
+.focus-tab-view.is-light .focus-btn-primary {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.focus-btn-chip {
+  padding: 0 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+.focus-btn-chip:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.focus-btn-icon {
+  width: 38px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.focus-btn-icon:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.focus-btn-icon.is-destructive:hover {
+  background: rgba(255, 82, 82, 0.16);
+  border-color: rgba(255, 82, 82, 0.34);
+  color: #ff9a9a;
+}
+
+.focus-tab-view.is-light .focus-btn-chip,
+.focus-tab-view.is-light .focus-btn-icon {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: rgba(15, 23, 42, 0.78);
+}
+
+.focus-tab-view.is-light .focus-btn-chip:hover,
+.focus-tab-view.is-light .focus-btn-icon:hover {
+  background: rgba(15, 23, 42, 0.11);
+  color: #0f172a;
+}
+
+.focus-tab-view.is-light .focus-btn-icon.is-destructive:hover {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: #dc2626;
+}
+
+/* Ruler / Precision Scrubber */
+.focus-ruler-container {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: ew-resize;
+  padding: 8px 0 2px;
+  user-select: none;
+}
+
+.focus-ruler-track {
+  position: relative;
+  width: 100%;
+  height: 28px;
+}
+
+.focus-ruler-ticks {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.focus-ruler-tick {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  width: 1px;
+}
+
+.focus-ruler-tick-line {
+  display: block;
+  width: 1px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
+  transition: background-color 0.18s ease, height 0.18s ease;
+}
+
+.focus-ruler-tick.is-active .focus-ruler-tick-line {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.focus-ruler-tick.mid .focus-ruler-tick-line {
+  height: 13px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.focus-ruler-tick.mid.is-active .focus-ruler-tick-line {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.focus-ruler-tick.major .focus-ruler-tick-line {
+  height: 19px;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.focus-ruler-tick.major.is-active .focus-ruler-tick-line {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.focus-tab-view.is-light .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.14);
+}
+
+.focus-tab-view.is-light .focus-ruler-tick.is-active .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.36);
+}
+
+.focus-tab-view.is-light .focus-ruler-tick.mid .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.26);
+}
+
+.focus-tab-view.is-light .focus-ruler-tick.major .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.focus-tab-view.is-light .focus-ruler-tick.major.is-active .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.84);
+}
+
+/* Smooth hairline hover cursor */
+.focus-ruler-hover-line {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 22px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.32);
+  border-radius: 99px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.focus-ruler-container:hover .focus-ruler-hover-line {
+  opacity: 1;
+}
+
+.focus-tab-view.is-dragging .focus-ruler-hover-line {
+  opacity: 0;
+}
+
+.focus-tab-view.is-light .focus-ruler-hover-line {
+  background: rgba(15, 23, 42, 0.3);
+}
+
+/* Optical specular thumb indicator */
+.focus-ruler-thumb {
+  position: absolute;
+  bottom: 0;
+  left: var(--focus-thumb-x);
+  width: 3px;
+  height: 25px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #ffffff;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 0 8px rgba(255, 255, 255, 0.42);
+  transition:
+    left 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+
+.focus-tab-view.is-dragging .focus-ruler-thumb {
+  transition: height 0.12s ease, width 0.12s ease;
+  width: 4px;
+  height: 28px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 12px rgba(255, 255, 255, 0.58);
+}
+
+.focus-tab-view.is-final-minute .focus-ruler-thumb {
+  animation: focusThumbPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes focusThumbPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.2),
+      0 0 7px rgba(255, 255, 255, 0.36);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(255, 255, 255, 0.32),
+      0 0 14px rgba(255, 255, 255, 0.65);
+  }
+}
+
+.focus-tab-view.is-light .focus-ruler-thumb {
+  background: #0f172a;
+  box-shadow: 0 0 6px rgba(15, 23, 42, 0.24);
+}
+
+/* Soft vertical light beam rising subtly from thumb */
+.focus-ruler-thumb::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: 14px;
+  transform: translateX(-50%);
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.34), transparent);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.focus-tab-view.is-light .focus-ruler-thumb::after {
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.24), transparent);
+}
+
+/* Ruler numeric labels */
+.focus-ruler-labels {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-family-code, 'JetBrains Mono', monospace);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.34);
+}
+
+.focus-ruler-labels span {
+  transition: color 0.18s ease;
+}
+
+.focus-ruler-labels span.is-active {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.focus-ruler-labels span.is-nearest {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.focus-tab-view.is-light .focus-ruler-labels {
+  color: rgba(15, 23, 42, 0.36);
+}
+
+.focus-tab-view.is-light .focus-ruler-labels span.is-active {
+  color: rgba(15, 23, 42, 0.66);
+}
+
+.focus-tab-view.is-light .focus-ruler-labels span.is-nearest {
+  color: #0f172a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-tab-view::before,
+  .focus-tab-view .hero-clock.focus-size .hero-clock-digit.is-tick-in,
+  .focus-tab-view.is-final-minute .hero-clock.focus-size .hero-clock-colon,
+  .focus-tab-view.is-final-minute .focus-ruler-thumb {
+    animation: none !important;
+  }
+}

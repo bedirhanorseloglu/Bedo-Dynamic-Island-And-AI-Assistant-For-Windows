@@ -11,6 +11,12 @@
   pointer-events: none;
 }
 
+.detached-media-droplet.is-visible.is-pointer-yielding {
+  opacity: 0.22;
+  transform: translateY(-4px) scale(0.96) translateZ(0);
+  pointer-events: none;
+}
+
 /* Temporary Auto-Hide Tuck: glides cleanly into the top bezel with 0px footprint & click-through. */
 .notch-morph-shell.is-tucked {
   opacity: 0 !important;
@@ -21,8 +27,21 @@
     opacity 0.18s ease-out !important;
 }
 
+.detached-media-droplet.is-tucked {
+  opacity: 0 !important;
+  transform: translateY(-120%) scaleX(0.84) scaleY(0.72) translateZ(0) !important;
+  pointer-events: none !important;
+  transition:
+    transform 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.18s ease-out !important;
+}
+
 /* Spring emergence when waking from tucked state (y <= 1px dwell, Ctrl+Alt+H, or Tray). */
 .notch-morph-shell.is-untucking {
+  animation: islandUntuckSpring 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.detached-media-droplet.is-visible.is-untucking {
   animation: islandUntuckSpring 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

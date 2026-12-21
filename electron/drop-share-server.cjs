@@ -70,345 +70,55 @@ function detectLanIp() {
   return candidates[0]?.address || '127.0.0.1';
 }
 
-function escapeHtml(str) {
-  return String(str || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-
-const { normalizeLanguage } = require('./i18n.cjs');
-
-function renderMobileHtml(token, initialFiles = [], lang = 'tr') {
-  const isTr = normalizeLanguage(lang) === 'tr';
-  const labels = isTr
-    ? {
-        langAttr: 'tr',
-        fileUnit: 'dosya',
-        sendToPc: "+ PC'ye Gönder",
-        empty: 'Henüz dosya yok',
-        open: 'Aç',
-        download: 'İndir',
-        sending: 'Gönderiliyor',
-        sent: 'Gönderildi ✓',
-        errorPrefix: 'Hata: ',
-        uploadFailed: 'Yüklenemedi',
-      }
-    : {
-        langAttr: 'en',
-        fileUnit: 'files',
-        sendToPc: '+ Send to PC',
-        empty: 'No files yet',
-        open: 'Open',
-        download: 'Download',
-        sending: 'Sending',
-        sent: 'Sent ✓',
-        errorPrefix: 'Error: ',
-        uploadFailed: 'Upload failed',
-      };
-  const safeInitial = initialFiles.map(({ id, name, size, ext, isImage, source, addedAt }) => ({
-    id,
-    name,
-    size,
-    ext,
-    isImage,
-    source,
-    addedAt,
-  }));
-
-  return `<!doctype html>
-<html lang="${labels.langAttr}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <title>TwoCode Drop</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(10px) scale(0.98); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 0.6; transform: scale(1); }
-      50% { opacity: 1; transform: scale(1.25); }
-    }
-    @keyframes roboBlink {
-      0%, 92%, 100% { transform: scaleY(1); }
-      96% { transform: scaleY(0.08); }
-    }
-    @keyframes roboFloat {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-2px); }
-    }
-    @keyframes orbDrift {
-      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-      50% { transform: translate3d(14px, -18px, 0) scale(1.06); }
-    }
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(62% 45% at 15% 8%, rgba(56, 189, 248, 0.24), transparent 65%),
-        radial-gradient(58% 42% at 88% 18%, rgba(73, 218, 202, 0.22), transparent 62%),
-        radial-gradient(65% 50% at 50% 96%, rgba(129, 140, 248, 0.18), transparent 65%),
-        #05070c;
-      color: #f4f7fb;
-      padding: 20px 16px 44px;
-      overflow-x: hidden;
-    }
-    .wrap { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; position: relative; }
-    .hdr {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px;
-      border-radius: 24px;
-      background: linear-gradient(145deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.07) 100%);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 1px solid rgba(255,255,255,0.2);
-      box-shadow:
-        inset 0 1px 0 rgba(255,255,255,0.32),
-        inset 0 -1px 0 rgba(255,255,255,0.06),
-        0 12px 32px rgba(0,0,0,0.38);
-      animation: fadeSlide 0.3s ease both;
-    }
-    .hdr-left { display: flex; align-items: center; gap: 11px; }
-    .robo-eyes {
-      display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px;
-      border-radius: 999px;
-      background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
-      border: 1px solid rgba(255,255,255,0.22);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
-      animation: roboFloat 3.2s ease-in-out infinite;
-    }
-    .robo-eye {
-      width: 7px; height: 14px; border-radius: 99px; background: #ffffff;
-      box-shadow: 0 0 10px rgba(255,255,255,0.8), 0 0 18px rgba(73,218,202,0.45);
-      animation: roboBlink 4.6s ease-in-out infinite;
-      transition: height 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-    }
-    .robo-eyes.is-happy .robo-eye {
-      height: 6px; background: #49daca;
-      box-shadow: 0 0 12px rgba(73,218,202,0.9);
-    }
-    .hdr-title { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
-    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #49daca; box-shadow: 0 0 10px rgba(73, 218, 202, 0.8); animation: pulseDot 2s ease-in-out infinite; }
-    .count-pill {
-      font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
-      background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
-      border: 1px solid rgba(255,255,255,0.18);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.24);
-      color: rgba(255,255,255,0.88);
-    }
-    .list { display: flex; flex-direction: column; gap: 12px; }
-    .file-card {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0.065) 100%);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-        0 14px 34px rgba(0, 0, 0, 0.42);
-      border-radius: 22px;
-      overflow: hidden;
-      animation: fadeSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    .preview-wrap {
-      width: 100%; max-height: 280px; overflow: hidden;
-      background: rgba(0,0,0,0.28);
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .preview-wrap img { width: 100%; max-height: 280px; object-fit: contain; display: block; }
-    .file-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 15px; }
-    .meta { min-width: 0; flex: 1; }
-    .name { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
-    .sub { font-size: 12px; color: rgba(255,255,255,0.56); margin-top: 3px; }
-    .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .btn {
-      text-decoration: none; font-size: 12.5px; font-weight: 700;
-      padding: 8px 14px; border-radius: 999px;
-      transition: transform 0.14s ease, opacity 0.14s ease, background 0.16s ease;
-    }
-    .btn:active { transform: scale(0.95); }
-    .btn-ghost {
-      background: linear-gradient(160deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
-      border: 1px solid rgba(255,255,255,0.2);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.26);
-      color: #ffffff;
-    }
-    .btn-primary {
-      background: linear-gradient(160deg, rgba(255,255,255,0.96), rgba(226,236,248,0.88));
-      border: 1px solid rgba(255,255,255,0.65);
-      box-shadow: inset 0 1px 0 #ffffff, 0 4px 14px rgba(255,255,255,0.16);
-      color: #06090f;
-    }
-    .upload-card {
-      background: linear-gradient(145deg, rgba(73, 218, 202, 0.16) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(56, 189, 248, 0.12) 100%);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 1px solid rgba(126, 234, 224, 0.34);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.3),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-        0 14px 34px rgba(0, 0, 0, 0.36);
-      border-radius: 22px;
-      padding: 16px;
-      text-align: center;
-      cursor: pointer;
-      display: block;
-      transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
-      animation: fadeSlide 0.35s ease both;
-    }
-    .upload-card:active {
-      transform: scale(0.985);
-      background: linear-gradient(145deg, rgba(73, 218, 202, 0.24), rgba(56, 189, 248, 0.16));
-      border-color: rgba(126, 234, 224, 0.6);
-    }
-    .upload-label { font-size: 14.5px; font-weight: 700; color: #a7f3eb; letter-spacing: -0.01em; }
-    .status { font-size: 12px; color: rgba(255,255,255,0.68); margin-top: 5px; min-height: 16px; }
-    .empty {
-      text-align: center; padding: 36px 16px; color: rgba(255,255,255,0.55);
-      font-size: 13.5px;
-      background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025));
-      backdrop-filter: blur(24px) saturate(160%);
-      -webkit-backdrop-filter: blur(24px) saturate(160%);
-      border-radius: 22px;
-      border: 1px solid rgba(255,255,255,0.14);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
-    }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="hdr">
-      <div class="hdr-left">
-        <div id="roboEyes" class="robo-eyes" aria-hidden="true">
-          <span class="robo-eye"></span>
-          <span class="robo-eye"></span>
-        </div>
-        <div class="hdr-title">TwoCode Drop</div>
-      </div>
-      <span id="countPill" class="count-pill">${safeInitial.length} ${labels.fileUnit}</span>
-    </div>
-
-    <div id="list" class="list"></div>
-
-    <label class="upload-card">
-      <input id="fileInput" type="file" multiple hidden />
-      <div class="upload-label">${labels.sendToPc}</div>
-      <div id="status" class="status"></div>
-    </label>
-  </div>
-  <script>
-    const TOKEN = ${JSON.stringify(token)};
-    const INITIAL_FILES = ${JSON.stringify(safeInitial).replace(/</g, '\\u003c')};
-    const UI = ${JSON.stringify(labels)};
-    const listEl = document.getElementById('list');
-    const countEl = document.getElementById('countPill');
-    const statusEl = document.getElementById('status');
-    const inputEl = document.getElementById('fileInput');
-    let lastSignature = '';
-
-    function fmt(b) {
-      if (b < 1024) return b + ' B';
-      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
-      return (b / 1048576).toFixed(1) + ' MB';
-    }
-
-    function esc(s) {
-      return String(s || '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    }
-
-    function canPreviewInline(ext) {
-      return ['.pdf', '.txt', '.md', '.json', '.csv', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.mp4', '.mp3'].includes((ext || '').toLowerCase());
-    }
-
-    function renderFiles(items) {
-      const sig = items.map((f) => f.id + ':' + f.size).join('|');
-      if (sig === lastSignature) return;
-      lastSignature = sig;
-      countEl.textContent = items.length + ' ' + UI.fileUnit;
-      if (!items.length) {
-        listEl.innerHTML = '<div class="empty">' + UI.empty + '</div>';
-        return;
-      }
-      listEl.innerHTML = items.map((f, idx) => {
-        const inlineUrl = '/s/' + TOKEN + '/f/' + encodeURIComponent(f.id) + '?inline=1';
-        const dlUrl = '/s/' + TOKEN + '/f/' + encodeURIComponent(f.id);
-        const preview = f.isImage
-          ? '<a class="preview-wrap" href="' + inlineUrl + '" target="_blank"><img src="' + inlineUrl + '" alt="" loading="lazy" /></a>'
-          : '';
-        const viewBtn = canPreviewInline(f.ext)
-          ? '<a class="btn btn-ghost" href="' + inlineUrl + '" target="_blank">' + UI.open + '</a>'
-          : '';
-        return '<div class="file-card" style="animation-delay:' + Math.min(idx * 45, 220) + 'ms">' +
-          preview +
-          '<div class="file-body">' +
-            '<div class="meta"><div class="name">' + esc(f.name) + '</div><div class="sub">' + fmt(f.size) + '</div></div>' +
-            '<div class="actions">' + viewBtn + '<a class="btn btn-primary" href="' + dlUrl + '">' + UI.download + '</a></div>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-    }
-
-    async function refresh() {
-      try {
-        const res = await fetch('/s/' + TOKEN + '/list');
-        if (!res.ok) return;
-        const data = await res.json();
-        renderFiles(data.files || []);
-      } catch {}
-    }
-
-    inputEl.addEventListener('change', async () => {
-      const files = Array.from(inputEl.files || []);
-      if (!files.length) return;
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        statusEl.textContent = UI.sending + ' (' + (i + 1) + '/' + files.length + ')';
-        try {
-          const res = await fetch('/s/' + TOKEN + '/upload', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/octet-stream',
-              'X-Filename': encodeURIComponent(file.name),
-            },
-            body: file,
-          });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          statusEl.textContent = UI.sent;
-          const eyes = document.getElementById('roboEyes');
-          if (eyes) {
-            eyes.classList.add('is-happy');
-            setTimeout(() => eyes.classList.remove('is-happy'), 1200);
-          }
-        } catch (err) {
-          statusEl.textContent = UI.errorPrefix + (err.message || UI.uploadFailed);
-        }
-      }
-      inputEl.value = '';
-      refresh();
-    });
-
-    renderFiles(INITIAL_FILES);
-    setInterval(refresh, 3000);
-  </script>
-</body>
-</html>`;
-}
+const { renderMobileHtml } = require('./drop-share-page.cjs');
 
 class DropShareServer extends EventEmitter {
   constructor(options = {}) {
     super();
-    this.uploadDir = options.uploadDir || path.join(os.tmpdir(), 'twocode-drop');
+    this.uploadDir = options.uploadDir || path.join(os.tmpdir(), 'bedo-drop');
     this.preferredPort = options.port ?? 4343;
     this.maxFiles = options.maxFiles || 20;
     this.maxUploadBytes = options.maxUploadBytes || 200 * 1024 * 1024;
     this.getLanguage = typeof options.getLanguage === 'function' ? options.getLanguage : () => options.language || 'tr';
+    this.getAppearance = typeof options.getAppearance === 'function' ? options.getAppearance : () => options.appearance || {};
     this.token = crypto.randomBytes(3).toString('hex');
     this.files = [];
     this.server = null;
     this.port = 0;
+    this._sseClients = new Set();
+    this._sseHeartbeat = null;
+  }
+
+  _serializePublicFiles() {
+    return this.getFiles().map(({ id, name, size, ext, isImage, source, addedAt }) => ({
+      id,
+      name,
+      size,
+      ext,
+      isImage,
+      source,
+      addedAt,
+    }));
+  }
+
+  _broadcastFiles() {
+    if (!this._sseClients.size) return;
+    const payload = `event: files\ndata: ${JSON.stringify({ files: this._serializePublicFiles() })}\n\n`;
+    for (const clientRes of this._sseClients) {
+      try {
+        clientRes.write(payload);
+      } catch {
+        this._sseClients.delete(clientRes);
+      }
+    }
+  }
+
+  emit(eventName, ...args) {
+    const result = super.emit(eventName, ...args);
+    if (eventName === 'change') {
+      this._broadcastFiles();
+    }
+    return result;
   }
 
   getFiles() {
@@ -514,21 +224,27 @@ class DropShareServer extends EventEmitter {
 
     if (req.method === 'GET' && subPath === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(renderMobileHtml(this.token, this.getFiles(), this.getLanguage()));
+      return res.end(renderMobileHtml(this.token, this.getFiles(), this.getLanguage(), this.getAppearance()));
+    }
+
+    if (req.method === 'GET' && subPath === '/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write(`event: files\ndata: ${JSON.stringify({ files: this._serializePublicFiles() })}\n\n`);
+      this._sseClients.add(res);
+      const cleanup = () => this._sseClients.delete(res);
+      req.on('close', cleanup);
+      res.on('error', cleanup);
+      return;
     }
 
     if (req.method === 'GET' && subPath === '/list') {
-      const list = this.getFiles().map(({ id, name, size, ext, isImage, source, addedAt }) => ({
-        id,
-        name,
-        size,
-        ext,
-        isImage,
-        source,
-        addedAt,
-      }));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify({ ok: true, files: list }));
+      return res.end(JSON.stringify({ ok: true, files: this._serializePublicFiles() }));
     }
 
     if (req.method === 'GET' && subPath.startsWith('/f/')) {
@@ -641,6 +357,18 @@ class DropShareServer extends EventEmitter {
           this.server = srv;
           const addr = srv.address();
           this.port = typeof addr === 'object' && addr ? addr.port : portToTry;
+          if (!this._sseHeartbeat) {
+            this._sseHeartbeat = setInterval(() => {
+              for (const clientRes of this._sseClients) {
+                try {
+                  clientRes.write(': ping\n\n');
+                } catch {
+                  this._sseClients.delete(clientRes);
+                }
+              }
+            }, 25000);
+            this._sseHeartbeat.unref?.();
+          }
           resolve(this.getStatus());
         });
       });
@@ -653,6 +381,14 @@ class DropShareServer extends EventEmitter {
   }
 
   async stop() {
+    if (this._sseHeartbeat) {
+      clearInterval(this._sseHeartbeat);
+      this._sseHeartbeat = null;
+    }
+    for (const clientRes of this._sseClients) {
+      try { clientRes.end(); } catch {}
+    }
+    this._sseClients.clear();
     if (!this.server) return this.getStatus();
     const srv = this.server;
     this.server = null;

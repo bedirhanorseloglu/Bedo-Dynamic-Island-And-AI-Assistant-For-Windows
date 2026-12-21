@@ -4,6 +4,7 @@ import NotificationText from '../NotificationText';
 export default function NotifToastContent({
   avatarNode,
   presentation,
+  trailingNode = null,
 }) {
   const hasSubtitle = Boolean(
     presentation.subtitle &&
@@ -28,6 +29,8 @@ export default function NotifToastContent({
           </div>
         )}
       </div>
+
+      {trailingNode}
 
       <div className="notif-toast-countdown-track" aria-hidden="true">
         <div className="notif-toast-countdown-bar" />

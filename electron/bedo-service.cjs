@@ -121,6 +121,18 @@ class BedoService extends EventEmitter {
     if (opts.anthropicApiKey) {
       env.BEDO_ANTHROPIC_API_KEY = String(opts.anthropicApiKey).trim();
     }
+    if (opts.tavilyApiKey) {
+      env.BEDO_TAVILY_API_KEY = String(opts.tavilyApiKey).trim();
+    }
+    if (opts.serperApiKey) {
+      env.BEDO_SERPER_API_KEY = String(opts.serperApiKey).trim();
+    }
+    if (Array.isArray(opts.ragDirectories) && opts.ragDirectories.length > 0) {
+      const cleanedDirs = opts.ragDirectories.map((d) => String(d || '').trim()).filter(Boolean);
+      if (cleanedDirs.length > 0) {
+        env.BEDO_RAG_DIRS = cleanedDirs.join(path.delimiter);
+      }
+    }
     if (opts.voice) {
       env.BEDO_VOICE = String(opts.voice).trim();
     }
@@ -346,6 +358,9 @@ class BedoService extends EventEmitter {
       gemini_api_key: String(keys.geminiApiKey || '').trim(),
       openai_api_key: String(keys.openaiApiKey || '').trim(),
       anthropic_api_key: String(keys.anthropicApiKey || '').trim(),
+      tavily_api_key: String(keys.tavilyApiKey || '').trim(),
+      serper_api_key: String(keys.serperApiKey || '').trim(),
+      ...(Array.isArray(keys.ragDirectories) ? { rag_directories: keys.ragDirectories } : {}),
     });
   }
 

@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -119,7 +120,7 @@ class Mem0IntegrationTests(unittest.TestCase):
     def test_config_separates_qdrant_paths_by_provider(self):
         prov_g, cfg_g = mem0_layer._build_mem0_config({"gemini": "AIza_fake", "openai": "", "anthropic": ""}, discover=False)
         self.assertEqual(prov_g, "gemini")
-        self.assertEqual(cfg_g["llm"]["config"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(cfg_g["llm"]["config"]["model"], "gemini-3.5-flash-lite")
         self.assertEqual(cfg_g["vector_store"]["config"]["embedding_model_dims"], 768)
         self.assertTrue(cfg_g["vector_store"]["config"]["on_disk"])
 
@@ -142,6 +143,42 @@ class Mem0IntegrationTests(unittest.TestCase):
             }),
             3,
         )
+
+    def test_discover_latest_gemini_model_filters_generate_content_and_ranks_3x_above_25(self):
+        def _run_discovery_with(model_objs):
+            mem0_layer.reset_mem0_client()
+
+            class _FakeClient:
+                def __init__(self, api_key=""):
+                    self.api_key = api_key
+                    self.models = types.SimpleNamespace(list=lambda: list(model_objs))
+
+            fake_genai = types.ModuleType("google.genai")
+            fake_genai.Client = _FakeClient
+            fake_google = types.ModuleType("google")
+            fake_google.genai = fake_genai
+
+            with mock.patch.dict(sys.modules, {"google": fake_google, "google.genai": fake_genai}):
+                return mem0_layer._discover_latest_model("gemini", "AIza_fake_discovery")
+
+        # Case 1: filters out non-generateContent models and picks 3.5-flash-lite over 2.5-flash / 2.0-flash
+        picked_1 = _run_discovery_with([
+            types.SimpleNamespace(name="models/gemini-embedding-001", supported_actions=["embedContent"]),
+            types.SimpleNamespace(name="models/gemini-4.0-flash-embed", supported_actions=["embedContent"]),
+            types.SimpleNamespace(name="models/gemini-4.0-live", supported_generation_methods=["bidiGenerateContent"]),
+            types.SimpleNamespace(name="models/gemini-2.0-flash", supported_actions=["generateContent"]),
+            types.SimpleNamespace(name="models/gemini-2.5-flash", supported_actions=["generateContent"]),
+            types.SimpleNamespace(name="models/gemini-3.5-flash-lite", supported_actions=["generateContent"]),
+        ])
+        self.assertEqual(picked_1, "gemini-3.5-flash-lite")
+
+        # Case 2: new 3.x model outranks 2.5-flash, while supported_generation_methods without generateContent is excluded
+        picked_2 = _run_discovery_with([
+            types.SimpleNamespace(name="models/gemini-4.0-flash", supported_generation_methods=["predict"]),
+            types.SimpleNamespace(name="models/gemini-2.5-flash", supported_generation_methods=["generateContent"]),
+            types.SimpleNamespace(name="models/gemini-3.6-flash", supported_generation_methods=["generateContent"]),
+        ])
+        self.assertEqual(picked_2, "gemini-3.6-flash")
 
 
 if __name__ == "__main__":

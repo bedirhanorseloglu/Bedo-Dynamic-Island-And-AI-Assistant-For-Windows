@@ -12,6 +12,7 @@ const IDLE_SHAPE = { bodyWidth: 136, height: 22, earRadius: 8, droplet: 0 };
 const MUSIC_SHAPE = { bodyWidth: 350, height: 26, earRadius: 9, droplet: 0 };
 const EXPANDED_SHAPE = { bodyWidth: 620, height: 286, earRadius: 0, droplet: 0 };
 const NOTIF_SHAPE = { bodyWidth: 396, height: 60, earRadius: 0, droplet: 0 };
+const FOCUS_MEDIA_SHAPE = { bodyWidth: 104, height: 26, earRadius: 8, droplet: 1 };
 
 const CENTER_X = CANVAS_WIDTH / 2; // 390
 
@@ -144,4 +145,64 @@ test('On click mode: preserves direct click inside visual height but removes inv
   });
   assert.equal(belowVisual.shouldIgnoreMouse, true);
   assert.equal(belowVisual.shouldYield, false);
+});
+
+test('On hover + focus-bar-media: hovering over the detached media droplet yields and passes clicks through', () => {
+  // Detached media droplet sits at left: calc(50% + 68px) -> 458..506px in 780px canvas.
+  for (const relX of [460, 482, 504]) {
+    const yielding = evaluateIslandPointerState({
+      relX,
+      relY: 16,
+      canvasWidth: CANVAS_WIDTH,
+      shape: FOCUS_MEDIA_SHAPE,
+      modeKey: 'focus-bar-media',
+      openMode: 'On hover',
+      isHoveringNotch: false,
+    });
+    assert.equal(yielding.shouldYield, true, `expected yield over droplet at relX=${relX}`);
+    assert.equal(yielding.shouldIgnoreMouse, true, `expected click-through over droplet at relX=${relX}`);
+    assert.equal(yielding.shouldExpand, false, `expected no expand over droplet at relX=${relX}`);
+  }
+
+  const ceiling = evaluateIslandPointerState({
+    relX: 482,
+    relY: 1,
+    canvasWidth: CANVAS_WIDTH,
+    shape: FOCUS_MEDIA_SHAPE,
+    modeKey: 'focus-bar-media',
+    openMode: 'On hover',
+    isHoveringNotch: false,
+  });
+  assert.equal(ceiling.shouldExpand, true);
+  assert.equal(ceiling.shouldYield, false);
+  assert.equal(ceiling.shouldIgnoreMouse, false);
+});
+
+test('Contextual Peek mode captures mouse inside bounds without expanding or yielding', () => {
+  const peekShape = { bodyWidth: 420, height: 68, earRadius: 0, droplet: 0 };
+  const inside = evaluateIslandPointerState({
+    relX: CENTER_X,
+    relY: 40,
+    canvasWidth: CANVAS_WIDTH,
+    shape: peekShape,
+    modeKey: 'peek',
+    openMode: 'On hover',
+    isHoveringNotch: false,
+  });
+  assert.equal(inside.shouldIgnoreMouse, false);
+  assert.equal(inside.shouldExpand, false);
+  assert.equal(inside.shouldYield, false);
+
+  const outside = evaluateIslandPointerState({
+    relX: 20,
+    relY: 40,
+    canvasWidth: CANVAS_WIDTH,
+    shape: peekShape,
+    modeKey: 'peek',
+    openMode: 'On hover',
+    isHoveringNotch: false,
+  });
+  assert.equal(outside.shouldIgnoreMouse, true);
+  assert.equal(outside.shouldExpand, false);
+  assert.equal(outside.shouldYield, false);
 });

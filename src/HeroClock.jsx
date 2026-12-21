@@ -11,6 +11,9 @@ export default function HeroClock({
   scale = 1,
   onClick,
   size = 'hero',
+  dimPrefixCount = 0,
+  colonMuted = false,
+  animateDigits = false,
 }) {
   const { t } = useI18n();
   const chars = timeStr.split('');
@@ -41,9 +44,13 @@ export default function HeroClock({
       }}
     >
       {chars.map((ch, idx) => {
+        const isDim = idx < dimPrefixCount;
         if (ch === ':') {
           return (
-            <span key={idx} className="hero-clock-colon">
+            <span
+              key={idx}
+              className={`hero-clock-colon ${colonMuted ? 'is-muted' : ''} ${isDim ? 'is-dim' : ''}`.trim()}
+            >
               <i />
               <i />
             </span>
@@ -51,8 +58,8 @@ export default function HeroClock({
         }
         return (
           <span
-            key={idx}
-            className={`hero-clock-digit ${ch === '0' && isDottedMono ? 'is-zero' : ''}`}
+            key={animateDigits ? `${idx}-${ch}` : idx}
+            className={`hero-clock-digit ${ch === '0' && isDottedMono ? 'is-zero' : ''} ${isDim ? 'is-dim' : ''} ${animateDigits ? 'is-tick-in' : ''}`.trim()}
           >
             {ch}
           </span>

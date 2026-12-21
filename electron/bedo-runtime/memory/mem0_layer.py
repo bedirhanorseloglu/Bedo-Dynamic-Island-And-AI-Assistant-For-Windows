@@ -24,6 +24,8 @@ from app_config import get_app_config_value
 import importlib.util
 
 os.environ.setdefault("MEM0_TELEMETRY", "false")
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 # Mem0 ve ağır bağımlılıkları (qdrant_client, grpc, sqlalchemy ~65 MB) modül import anında değil,
 # ilk gerçek semantik hafıza erişiminde (_get_client) tembel (lazy) olarak yüklenir.
@@ -53,7 +55,7 @@ _INIT_COOLDOWN_SEC: float = 120.0
 _DISCOVERED_LLM_MODELS: dict[str, str] = {}
 
 _DEFAULT_MODELS = {
-    "gemini": "gemini-4-hydrogen",
+    "gemini": "gemini-3.5-flash-lite",
     "openai": "gpt-6-sol",
     "anthropic": "claude-haiku-5-5",
 }
@@ -71,7 +73,15 @@ def _discover_latest_model(provider: str, api_key: str) -> str:
             from google import genai as _genai  # type: ignore[reportMissingImports]
 
             client = _genai.Client(api_key=api_key)
-            names = [getattr(m, "name", "") for m in client.models.list() if getattr(m, "name", "")]
+            names: list[str] = []
+            for m in client.models.list():
+                m_name = getattr(m, "name", "")
+                if not m_name:
+                    continue
+                actions = getattr(m, "supported_actions", None) or getattr(m, "supported_generation_methods", None)
+                if actions and not any("generatecontent" in str(a).lower() for a in actions):
+                    continue
+                names.append(m_name)
             ranked = _rag.rank_gemini_models(names)
             # Hafıza çıkarımı için hızlı/verimli güncel model (hydrogen / neon / flash) tercih et
             picked = next(

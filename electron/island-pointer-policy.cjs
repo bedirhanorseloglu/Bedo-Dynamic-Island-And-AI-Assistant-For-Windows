@@ -105,6 +105,26 @@ function evaluateIslandPointerState({
     };
   }
 
+  // 0c. Contextual Peek overlay: capture pointer inside Peek bounds (+6px) so hover pauses
+  // auto-dismiss and action buttons work, without morphing to 'expanded' or yielding.
+  if (modeKey === 'peek') {
+    const padX = 6;
+    const padY = 6;
+    const insideActive =
+      relY >= CEILING_TRIGGER_MIN_Y &&
+      relY <= height + padY &&
+      relX >= leftEdge - padX &&
+      relX <= rightEdge + dropletExtra + padX;
+
+    return {
+      shouldIgnoreMouse: !insideActive,
+      shouldExpand: false,
+      shouldYield: false,
+      nearNotch,
+      inTopBand,
+    };
+  }
+
   const isCollapsedResting = COLLAPSED_YIELD_MODES.has(modeKey);
 
   // 1. Expanded or active interactive overlays (notif-toast, hud, battery, bedo-live):

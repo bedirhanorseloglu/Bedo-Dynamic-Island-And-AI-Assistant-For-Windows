@@ -29,7 +29,8 @@
     "asar": true,
     "asarUnpack": [
       "electron/*.ps1",
-      "electron/*.psm1"
+      "electron/*.psm1",
+      "electron/*.exe"
     ],
     "files": [
       "dist/**/*",

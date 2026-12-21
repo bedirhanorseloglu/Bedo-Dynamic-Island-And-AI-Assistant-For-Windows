@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Laptop,
+  MessageSquareQuote,
   Music,
   Pause,
   Play,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { playRoboSound } from '../sounds';
+import './music-tab/appleMusic.css';
 
 export function formatMMSS(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -35,12 +37,15 @@ export function useIsolatedMediaPosition(
   const mediaRef = useRef(liveMedia);
   mediaRef.current = liveMedia;
 
+  const isScrubbingRef = useRef(isScrubbing);
+  isScrubbingRef.current = isScrubbing;
+
   useEffect(() => {
-    if (!isScrubbing && liveMedia && typeof liveMedia.position === 'number') {
+    if (!isScrubbingRef.current && liveMedia && typeof liveMedia.position === 'number') {
       setPos(liveMedia.position);
       lastTickRef.current = Date.now();
     }
-  }, [liveMedia?.position, liveMedia?.title, isScrubbing]);
+  }, [liveMedia?.position, liveMedia?.title]);
 
   useEffect(() => {
     if (!active || !liveMedia?.isPlaying || isScrubbing) return undefined;
@@ -157,8 +162,7 @@ const MusicScrubber = React.memo(function MusicScrubber({
       : 0;
 
   return (
-    <div className="music-progress-row">
-      <span className="music-time-label">{formatMMSS(displayPos)}</span>
+    <div className="music-progress-row am-scrubber">
       <div
         ref={trackRef}
         className={`music-scrubber-track ${isScrubbing ? 'is-scrubbing' : ''} ${
@@ -174,12 +178,20 @@ const MusicScrubber = React.memo(function MusicScrubber({
         onKeyDown={handleKeyDown}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="music-scrubber-fill" style={{ width: `${pct}%` }} />
+        <div className="music-scrubber-rail">
+          <div
+            className="music-scrubber-fill"
+            style={{ transform: `scaleX(${pct / 100})` }}
+          />
+        </div>
         <div className="music-scrubber-thumb" style={{ left: `${pct}%` }} />
       </div>
-      <span className="music-time-label music-time-remaining">
-        -{formatMMSS(Math.max(0, (currentMedia.duration || 0) - (displayPos || 0)))}
-      </span>
+      <div className="music-am-time-row">
+        <span className="music-time-label">{formatMMSS(displayPos)}</span>
+        <span className="music-time-label music-time-remaining">
+          -{formatMMSS(Math.max(0, (currentMedia.duration || 0) - (displayPos || 0)))}
+        </span>
+      </div>
     </div>
   );
 });
@@ -206,6 +218,7 @@ export default function MusicTabView({
   t,
 }) {
   const deviceWrapRef = useRef(null);
+  const [lyricsEnabled, setLyricsEnabled] = useState(true);
 
   useEffect(() => {
     if (!showPlayOnPopover) return undefined;
@@ -219,15 +232,19 @@ export default function MusicTabView({
   }, [showPlayOnPopover, setShowPlayOnPopover]);
 
   const subtitleText = currentMedia.artist || currentMedia.album || '';
-  const showTitleInHeader = Boolean(
+  const hasActiveLyrics = Boolean(
     currentMedia.hasSession && hasSyncedLyrics && activeLyricIndex >= 0
   );
+  const showLyricsMode = hasActiveLyrics && lyricsEnabled;
+  const showServicePicker = Boolean(!currentMedia.hasSession && showMusicServicePicker);
 
   return (
     <div
-      className={`music-view ${
+      className={`music-view theme-apple-music ${
         currentMedia.isPlaying ? 'is-playing' : 'is-paused'
-      } ${currentMedia.hasSession ? 'has-session' : 'is-idle'}`}
+      } ${currentMedia.hasSession ? 'has-session' : 'is-idle'} ${
+        showLyricsMode ? 'is-lyrics-mode' : ''
+      }`}
     >
       {/* Left: Album Art */}
       <div className="music-art-column">
@@ -252,7 +269,7 @@ export default function MusicTabView({
 
       {/* Right: Track Info / Lyrics + Scrubber + Transport & Device */}
       <div className="music-right-panel">
-        {showTitleInHeader ? (
+        {showLyricsMode ? (
           <>
             <div
               className="music-track-header-row"
@@ -300,17 +317,17 @@ export default function MusicTabView({
           >
             <div className="music-lyrics-box" aria-live="polite">
               <p
-                key={hasSyncedLyrics ? `active-${activeLyricIndex}` : 'active-static'}
-                className={`lyric-line-active ${hasSyncedLyrics ? 'karaoke-active-line' : ''}`}
+                key="active-static"
+                className="lyric-line-active"
               >
-                {primaryLine}
+                {currentMedia.hasSession ? currentMedia.title || primaryLine : primaryLine}
               </p>
-              {secondaryLine && (
+              {(currentMedia.hasSession ? subtitleText : secondaryLine) && (
                 <p
-                  key={hasSyncedLyrics ? `next-${activeLyricIndex}` : 'next-static'}
-                  className={`lyric-line-next ${hasSyncedLyrics ? 'karaoke-next-line' : ''}`}
+                  key="next-static"
+                  className="lyric-line-next"
                 >
-                  {secondaryLine}
+                  {currentMedia.hasSession ? subtitleText : secondaryLine}
                 </p>
               )}
             </div>
@@ -332,8 +349,9 @@ export default function MusicTabView({
           onInteractionStart={onInteractionStart}
         />
 
-        <div className="music-controls-row">
-          {!currentMedia.hasSession && showMusicServicePicker ? (
+        <div className={`music-controls-row ${showServicePicker ? 'has-service-picker' : ''}`}>
+          {!showServicePicker && <div className="music-am-left-spacer" aria-hidden="true" />}
+          {showServicePicker ? (
             <div
               className="music-service-picker-row in-music-tab"
               onPointerDown={() => onInteractionStart?.()}
@@ -391,7 +409,7 @@ export default function MusicTabView({
                 aria-label={t('music.prevTrack')}
                 title={t('music.prevTrack')}
               >
-                <SkipBack size={17} fill="currentColor" strokeWidth={1.6} />
+                <SkipBack size={19} fill="currentColor" strokeWidth={1.6} />
               </button>
               <button
                 type="button"
@@ -413,13 +431,13 @@ export default function MusicTabView({
                 }
               >
                 {currentMedia.isPlaying ? (
-                  <Pause size={18} fill="currentColor" strokeWidth={1.6} />
+                  <Pause size={24} fill="currentColor" strokeWidth={1.6} />
                 ) : (
                   <Play
-                    size={18}
+                    size={24}
                     fill="currentColor"
                     strokeWidth={1.6}
-                    style={{ marginLeft: 1.5 }}
+                    style={{ marginLeft: 2 }}
                   />
                 )}
               </button>
@@ -431,12 +449,29 @@ export default function MusicTabView({
                 aria-label={t('music.nextTrack')}
                 title={t('music.nextTrack')}
               >
-                <SkipForward size={17} fill="currentColor" strokeWidth={1.6} />
+                <SkipForward size={19} fill="currentColor" strokeWidth={1.6} />
               </button>
             </div>
           )}
 
-          <div className="music-device-wrap" ref={deviceWrapRef}>
+          <div className="music-am-utils">
+            {hasActiveLyrics && (
+              <button
+                type="button"
+                className={`music-am-util-btn ${lyricsEnabled ? 'is-active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playRoboSound('tap', soundEffectsEnabled);
+                  setLyricsEnabled((prev) => !prev);
+                }}
+                aria-label={lyricsEnabled ? 'Sözleri gizle' : 'Sözleri göster'}
+                title={lyricsEnabled ? 'Sözleri gizle' : 'Sözleri göster'}
+                aria-pressed={lyricsEnabled}
+              >
+                <MessageSquareQuote size={15} strokeWidth={1.9} />
+              </button>
+            )}
+            <div className="music-device-wrap" ref={deviceWrapRef}>
             {showPlayOnPopover && (
               <div className="play-on-popover" onClick={(e) => e.stopPropagation()}>
                 <div className="play-on-header">
@@ -484,6 +519,7 @@ export default function MusicTabView({
                 <polygon points="12 15 17 21 7 21 12 15" fill="currentColor" />
               </svg>
             </button>
+            </div>
           </div>
         </div>
       </div>

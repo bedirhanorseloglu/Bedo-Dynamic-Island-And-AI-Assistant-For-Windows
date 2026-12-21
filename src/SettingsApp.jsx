@@ -186,6 +186,7 @@ const DEFAULT_SETTINGS = {
   rightOfRobo: 'Nothing',
   clockFormat: 'Automatic',
   lyricsEnabled: true,
+  contextualPeekEnabled: true,
   focusGuardEnabled: false,
   focusGuardOnlyDuringFocus: false,
   focusGuardApps: ['YouTube', 'TikTok', 'Instagram'],
@@ -373,7 +374,14 @@ function RoboCrownAvatar({ outfit = 'None', size = 64, eyeHex = '#ffffff', bodyC
 }
 
 export default function SettingsApp() {
-  const [activePage, setActivePage] = useState('home');
+  const [activePage, setActivePage] = useState(() => {
+    try {
+      const paramTab = new URLSearchParams(window.location.search).get('tab');
+      if (paramTab === 'whats-new') return 'news';
+      if (paramTab && PAGE_HEADERS[paramTab]) return paramTab;
+    } catch {}
+    return 'home';
+  });
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(1);
@@ -613,6 +621,15 @@ export default function SettingsApp() {
         setActivePage(tabId);
       }
     });
+
+    try {
+      if (new URLSearchParams(window.location.search).get('tab') === 'whats-new') {
+        window.twocode.getAppVersion?.().then((ver) => {
+          const rel = resolveActiveRelease(ver);
+          if (rel) setWhatsNewModalRelease(rel);
+        }).catch(() => {});
+      }
+    } catch {}
 
     window.twocode.getAppVersion?.().then((ver) => {
       if (ver) setAppVersion(String(ver));
@@ -4986,6 +5003,20 @@ export default function SettingsApp() {
                   type="button"
                   className={`settings-switch ${settings.closeIslandOnAppOpen ? 'on' : ''}`}
                   onClick={() => updateSetting({ closeIslandOnAppOpen: !settings.closeIslandOnAppOpen })}
+                >
+                  <i />
+                </button>
+              </div>
+
+              <div className="settings-row">
+                <div className="row-text-col">
+                  <strong>{t('settings.island.contextualPeek')}</strong>
+                  <span>{t('settings.island.contextualPeekDesc')}</span>
+                </div>
+                <button
+                  type="button"
+                  className={`settings-switch ${settings.contextualPeekEnabled !== false ? 'on' : ''}`}
+                  onClick={() => updateSetting({ contextualPeekEnabled: settings.contextualPeekEnabled === false })}
                 >
                   <i />
                 </button>

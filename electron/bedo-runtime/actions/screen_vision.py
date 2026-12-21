@@ -7,6 +7,8 @@ from __future__ import annotations
 import ctypes
 import io
 import mimetypes
+import os
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -26,7 +28,9 @@ except ImportError:
 
 
 VISION_MODELS = (
-    "models/gemini-2.0-flash",
+    "models/gemini-3.5-flash-lite",
+    "models/gemini-flash-lite-latest",
+    "models/gemini-flash-latest",
     "models/gemini-2.5-flash-lite",
     "models/gemini-2.5-flash",
 )
@@ -155,12 +159,65 @@ def _extract_response_text(response) -> str:
     return "\n".join(chunk for chunk in chunks if chunk).strip()
 
 
+def _extract_error_code_and_text(exc: Exception) -> tuple[int | None, str]:
+    code_val: int | None = None
+    for attr in ("code", "status_code"):
+        raw = getattr(exc, attr, None)
+        if raw is not None:
+            try:
+                code_val = int(raw)
+                break
+            except (TypeError, ValueError):
+                pass
+    status_text = str(getattr(exc, "status", "") or "").strip()
+    msg_text = str(exc or "").strip()
+    return code_val, f"{status_text} {msg_text}".lower()
+
+
+def _is_auth_vision_error(exc: Exception) -> bool:
+    code_val, low = _extract_error_code_and_text(exc)
+    if code_val in (401, 403):
+        return True
+    if re.search(r"\b(?:401|403)\b", low):
+        return True
+    auth_markers = (
+        "api_key_invalid",
+        "invalid api key",
+        "api key not found",
+        "permission_denied",
+        "permission denied",
+        "unauthenticated",
+        "unauthorized",
+    )
+    return any(marker in low for marker in auth_markers)
+
+
+def _is_model_unavailable_error(exc: Exception) -> bool:
+    if _is_auth_vision_error(exc):
+        return False
+    code_val, low = _extract_error_code_and_text(exc)
+    if code_val == 404:
+        return True
+    unavailable_markers = (
+        "404",
+        "notfound",
+        "not_found",
+        "not found",
+        "no longer available",
+        "not supported for generatecontent",
+        "model_not_found",
+    )
+    return any(marker in low for marker in unavailable_markers)
+
+
 def _is_transient_vision_error(exc: Exception) -> bool:
     if isinstance(exc, (errors.ServerError, TimeoutError)):
         return True
-    message = str(exc or "").lower()
+    code_val, message = _extract_error_code_and_text(exc)
+    if code_val in (429, 500, 502, 503, 504):
+        return True
     transient_markers = (
-        "503", "429", "deadline", "timed out", "timeout",
+        "503", "429", "500", "502", "504", "deadline", "timed out", "timeout",
         "unavailable", "service unavailable", "internal error",
         "busy", "overloaded", "resource exhausted", "try again later",
         "backend error", "connection reset",
@@ -178,6 +235,8 @@ def _is_quota_vision_error(exc: Exception) -> bool:
 
 
 def _friendly_vision_error(exc: Exception) -> str:
+    if _is_auth_vision_error(exc):
+        return f"Gemini vision API anahtarı veya yetkilendirme hatası: {exc}"
     if _is_quota_vision_error(exc):
         return "Gemini vision isteği kota veya hız limitine takıldı. Biraz bekleyip tekrar dene ya da API planını kontrol et."
     if _is_transient_vision_error(exc):
@@ -186,7 +245,12 @@ def _friendly_vision_error(exc: Exception) -> str:
 
 
 def _analyze_with_gemini(query: str, image_path: Path, window_title: str) -> str:
-    api_key = str(get_app_config_value("gemini_api_key", "") or "").strip()
+    api_key = (
+        os.environ.get("BEDO_GEMINI_API_KEY")
+        or str(get_app_config_value("gemini_api_key", "") or "")
+        or os.environ.get("GEMINI_API_KEY")
+        or ""
+    ).strip()
     if not api_key:
         return "Gemini API anahtarı eksik olduğu için ekran analizi yapılamadı."
 
@@ -213,6 +277,10 @@ def _analyze_with_gemini(query: str, image_path: Path, window_title: str) -> str
                 raise RuntimeError("Gemini geçerli bir ekran analizi metni döndürmedi.")
             except Exception as exc:
                 last_error = exc
+                if _is_auth_vision_error(exc):
+                    raise RuntimeError(_friendly_vision_error(exc)) from exc
+                if _is_model_unavailable_error(exc):
+                    break
                 if attempt < len(retry_delays) and _is_transient_vision_error(exc):
                     time.sleep(delay)
                     continue

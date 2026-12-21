@@ -12,9 +12,14 @@ CONFIG_PATH = CONFIG_DIR / "api_keys.json"
 
 DEFAULT_CONFIG = {
     "gemini_api_key": "",
+    "openai_api_key": "",
+    "anthropic_api_key": "",
+    "tavily_api_key": "",
+    "serper_api_key": "",
     "voice": "Charon",
     "youtube_api_key": "",
     "youtube_channel_handle": "",
+    "rag_directories": [],
 }
 
 
