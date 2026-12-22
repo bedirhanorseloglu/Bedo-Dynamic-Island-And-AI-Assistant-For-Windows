@@ -1,0 +1,77 @@
+/* ==========================================================================
+   1:1 Dynamic Island Bedo Dome, Eyes & Headwear Alignment
+   RoboIslandDome (z-index: 0) and RoboIslandAccessory (z-index: 3) share the
+   exact same 44px × 30.8px box mapped to viewBox="0 0 120 84" so Bedo keeps
+   full normal size and matches Wardrobe Studio identically.
+   ========================================================================== */
+
+.robo-eyes-wrap {
+  padding: 6px 10px 4px;
+  gap: 6px;
+}
+
+.robo-eyes-wrap .robo-unified-dome,
+.robo-eyes-wrap .robo-unified-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: -3.5px;
+  width: 44px;
+  height: 30.8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.robo-eyes-wrap .robo-unified-dome {
+  z-index: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.38));
+}
+
+.robo-eyes-wrap .robo-unified-overlay {
+  z-index: 3;
+  filter: drop-shadow(0 1.5px 3.5px rgba(0, 0, 0, 0.48));
+}
+
+/* Exact eye proportions matching SculptedBedoScene inside the obsidian visor */
+.robo-eyes-wrap .robo-eye,
+.layer-idle .robo-eyes-wrap .robo-eye {
+  width: 3.4px;
+  height: 5.8px;
+  border: none;
+  border-radius: 999px;
+  box-shadow:
+    0 0 4.5px var(--robo-eye-color, rgba(255, 255, 255, 0.95)),
+    0 0 9px var(--robo-eye-color, rgba(255, 255, 255, 0.52));
+}
+
+/* Give expanded topbar hats generous headroom */
+.island-topbar .robo-eyes-wrap {
+  margin-top: 6px;
+}
+
+/* Precision idle notch height per outfit category (no shrink, no clipping) */
+.notch-morph-shell.state-idle:has(.idle-outfit-tall) {
+  height: 28px;
+  border-radius: 0 0 14px 14px;
+}
+
+.notch-morph-shell.state-idle:has(.idle-outfit-collar) {
+  height: 25px;
+  border-radius: 0 0 12.5px 12.5px;
+}
+
+.layer-idle .idle-eyes-center {
+  height: 100%;
+  align-items: flex-end;
+}
+
+.layer-idle .robo-eyes-wrap {
+  align-self: flex-end;
+  margin-bottom: 1.5px;
+  padding: 6px 10px 4px;
+  gap: 6px;
+}
+
+.layer-idle .robo-eyes-wrap.idle-outfit-collar {
+  margin-bottom: 3.5px;
+}

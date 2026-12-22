@@ -4,8 +4,10 @@ import {
   DEFAULT_MODE_ID,
   DEFAULT_RULES_BY_MODE,
   MODES_STORAGE_KEY,
+  countFocusGuardTargets,
   formatFocusGuardTargetsPreview,
   getActiveModeRuleCount,
+  getModeRuleSummary,
   getNormalModeSettingsReset,
   normalizeModeId,
   normalizeModePreferences,
@@ -294,10 +296,77 @@ test('getNormalModeSettingsReset clears DND or disabled Windows notifications on
     getNormalModeSettingsReset({ doNotDisturb: true, windowsNotifications: false }),
     { doNotDisturb: false, windowsNotifications: true }
   );
+  assert.deepEqual(
+    getNormalModeSettingsReset({ focusGuardEnabled: true }),
+    { doNotDisturb: false, windowsNotifications: true, focusGuardEnabled: false }
+  );
+  assert.deepEqual(
+    getNormalModeSettingsReset({ doNotDisturb: true, focusGuardEnabled: true }),
+    { doNotDisturb: false, windowsNotifications: true, focusGuardEnabled: false }
+  );
+  assert.equal(
+    getNormalModeSettingsReset({
+      doNotDisturb: false,
+      windowsNotifications: true,
+      focusGuardEnabled: false,
+    }),
+    null
+  );
   assert.equal(
     getNormalModeSettingsReset({ doNotDisturb: false, windowsNotifications: true }),
     null
   );
   assert.equal(getNormalModeSettingsReset({}), null);
   assert.equal(getNormalModeSettingsReset(null), null);
+});
+
+test('countFocusGuardTargets deduplicates case-insensitively and ignores short custom entries', () => {
+  assert.equal(countFocusGuardTargets([], ''), 0);
+  assert.equal(countFocusGuardTargets(null, 'a,  , x'), 0);
+  assert.equal(
+    countFocusGuardTargets(['YouTube', 'TikTok'], 'youtube, reddit, x, tiktok, instagram'),
+    4
+  );
+  assert.equal(
+    countFocusGuardTargets(['Discord', 'discord', '  Slack  '], 'slack, twitter'),
+    3
+  );
+});
+
+test('getModeRuleSummary returns enabled and total rule counts for every mode', () => {
+  assert.deepEqual(getModeRuleSummary('normal', DEFAULT_RULES_BY_MODE), {
+    enabled: 0,
+    total: 0,
+  });
+  assert.deepEqual(getModeRuleSummary('focus', DEFAULT_RULES_BY_MODE), {
+    enabled: 2,
+    total: 3,
+  });
+  assert.deepEqual(getModeRuleSummary('meeting', DEFAULT_RULES_BY_MODE), {
+    enabled: 3,
+    total: 3,
+  });
+  assert.deepEqual(getModeRuleSummary('game', DEFAULT_RULES_BY_MODE), {
+    enabled: 3,
+    total: 3,
+  });
+
+  const updated = toggleModeRule(
+    { activeMode: 'focus', rulesByMode: DEFAULT_RULES_BY_MODE },
+    'focus',
+    'autoFocusTimer'
+  );
+  assert.deepEqual(getModeRuleSummary('focus', updated.rulesByMode), {
+    enabled: 3,
+    total: 3,
+  });
+
+  const allOff = {
+    ...DEFAULT_RULES_BY_MODE,
+    game: { muteNotifications: false, silenceBedo: false, hideIslandInGame: false },
+  };
+  assert.deepEqual(getModeRuleSummary('game', allOff), {
+    enabled: 0,
+    total: 3,
+  });
 });

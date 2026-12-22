@@ -48,6 +48,10 @@ import {
 } from './components/media/mediaControlState.mjs';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
 import {
+  computeOptimalIslandScale,
+  computeOptimalIdleWidth,
+} from './islandScale.mjs';
+import {
   resolveEffectiveClockColor,
   resolveLightAmbientRgb,
   resolveShellBgOpacity,
@@ -2428,6 +2432,17 @@ export default function App() {
     applyThemeToDocument(islandSettings.theme);
   }, [islandSettings.theme]);
 
+  const [screenWidth, setScreenWidth] = useState(() =>
+    typeof window !== 'undefined' ? (window.screen?.availWidth || window.innerWidth || 1920) : 1920
+  );
+  useEffect(() => {
+    const handleResize = () => {
+      setScreenWidth(window.screen?.availWidth || window.innerWidth || 1920);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   useEffect(() => {
     const manualGameHide = Boolean(modeEffects.hideIslandInGame);
     const effectiveGameMode = Boolean(gameModeActive || manualGameHide);
@@ -2947,11 +2962,13 @@ export default function App() {
     if (resolvedCollapsedMode === 'mini-progress') return 268;
     if (resolvedCollapsedMode === 'focus-bar') return 126;
     if (resolvedCollapsedMode === 'focus-bar-media') return 120;
-    if (hasRestingSlots) {
-      return 132 + (hasLeftRestingSlot ? 46 : 0) + (hasRightRestingSlot ? 46 : 0);
-    }
-    return islandSettings.roboEyesVisible === false ? 96 : 146;
-  }, [resolvedCollapsedMode, dynamicMusicBarWidth, hasRestingSlots, hasLeftRestingSlot, hasRightRestingSlot, islandSettings.roboEyesVisible]);
+    return computeOptimalIdleWidth({
+      screenWidth,
+      roboEyesVisible: islandSettings.roboEyesVisible !== false,
+      hasLeftRestingSlot,
+      hasRightRestingSlot,
+    });
+  }, [resolvedCollapsedMode, dynamicMusicBarWidth, screenWidth, hasLeftRestingSlot, hasRightRestingSlot, islandSettings.roboEyesVisible]);
 
   const hasBedoFeed = Boolean(
     !tourActive &&
@@ -5028,6 +5045,7 @@ export default function App() {
     }));
     if (nextId === 'normal') {
       clearNotificationRestrictions();
+      setFocusGuardPrompt(null);
     }
   };
 
@@ -5234,7 +5252,10 @@ export default function App() {
             : ''
           }`}
         style={{
-          '--island-scale': islandSettings.islandSize === 'Compact' ? 0.92 : islandSettings.islandSize === 'Large' ? 1.06 : 1,
+          '--island-scale': computeOptimalIslandScale({
+            islandSize: islandSettings.islandSize,
+            screenWidth,
+          }),
           '--island-bg-opacity': resolveShellBgOpacity(islandSettings.theme, islandSettings.islandSeeThrough ?? 4).toFixed(2),
           '--music-accent-rgb': musicAccent.rgb,
           '--music-accent-hex': musicAccent.hex,
@@ -5414,6 +5435,7 @@ export default function App() {
                     blinkingEnabled={islandSettings.blinkingEnabled !== false}
                     outfit={islandSettings.outfit || 'None'}
                     seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                    countryCode={islandSettings.countryCode || 'AUTO'}
                     size="normal"
                     onPoke={() => {
                       pauseMediaForBedo();
@@ -6245,6 +6267,7 @@ export default function App() {
                     blinkingEnabled={islandSettings.blinkingEnabled !== false}
                     outfit={islandSettings.outfit || 'None'}
                     seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                    countryCode={islandSettings.countryCode || 'AUTO'}
                     batteryPercent={previewEmotion ? 100 : batteryPercent}
                     batteryCharging={previewEmotion ? false : batteryCharging}
                     unreadNotificationCount={previewEmotion ? 0 : unreadNotificationCount}
@@ -7077,6 +7100,7 @@ export default function App() {
                                   blinkingEnabled={false}
                                   outfit={islandSettings.outfit || 'None'}
                                   seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                    countryCode={islandSettings.countryCode || 'AUTO'}
                                   active={false}
                                 />
                               </div>
@@ -7414,6 +7438,7 @@ export default function App() {
                                     blinkingEnabled={islandSettings.blinkingEnabled !== false}
                                     outfit={islandSettings.outfit || 'None'}
                                     seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                    countryCode={islandSettings.countryCode || 'AUTO'}
                                     active={documentVisible && islandMode === 'expanded' && activeTab === 'home'}
                                   />
                                 </div>
@@ -7867,6 +7892,7 @@ export default function App() {
                         roboReaction={roboReaction}
                         outfit={islandSettings.outfit || 'None'}
                         seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                    countryCode={islandSettings.countryCode || 'AUTO'}
                         blinkingEnabled={islandSettings.blinkingEnabled !== false}
                         documentVisible={documentVisible && islandMode === 'expanded'}
                         userTranscript={bedoUserTranscript}
@@ -8060,6 +8086,7 @@ export default function App() {
                         focusMinutes={focusMinutes}
                         settingsDnd={islandSettings.doNotDisturb === true}
                         settingsNotificationsOff={islandSettings.windowsNotifications === false}
+                        settingsFocusGuardEnabled={islandSettings.focusGuardEnabled === true}
                         onClearRestrictions={clearNotificationRestrictions}
                         t={t}
                       />

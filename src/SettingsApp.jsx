@@ -63,6 +63,9 @@ import { hasUnseenRelease, resolveActiveRelease } from './releases/releaseState.
 import WhatsNewModal, { WhatsNewPage } from './components/whats-new/WhatsNewModal';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
 import { resolveIslandPreviewFill, resolveShellBgOpacity } from './theme/themeState.mjs';
+import WardrobeView from './components/wardrobe/WardrobeView.jsx';
+import { BedoWardrobeAvatar } from './components/wardrobe/OutfitVector.jsx';
+import { resolveEffectiveOutfit } from './wardrobe/holidayCatalog.mjs';
 import ThemeSelector, { SidebarThemeToggleButton } from './components/theme/ThemeSelector';
 
 function ProviderSymbol({ provider, size = 16 }) {
@@ -163,6 +166,7 @@ const DEFAULT_SETTINGS = {
   globalShortcutsEnabled: true,
   startWithWindows: true,
   seasonalOutfits: true,
+  countryCode: 'AUTO',
   language: 'English',
   windowsNotifications: true,
   suppressWindowsBanners: false,
@@ -283,93 +287,15 @@ const BODY_COLOR_HEX = {
   Gold: '#f59e0b',
 };
 
-// Crowned Robo SVG Avatar matching the screenshots
+// Unified sculpted Bedo avatar matching the Wardrobe Studio & Dynamic Island
 function RoboCrownAvatar({ outfit = 'None', size = 64, eyeHex = '#ffffff', bodyColor = 'Night' }) {
-  const domeColor = BODY_COLOR_HEX[bodyColor] || '#27272a';
   return (
-    <div className="robo-stage-avatar" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 120 120" width="100%" height="100%">
-        <defs>
-          <linearGradient id="spotlightGrad" x1="0.5" y1="0" x2="0.5" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.16)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-          </linearGradient>
-          <linearGradient id="crownGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fde047" />
-            <stop offset="100%" stopColor="#f59e0b" />
-          </linearGradient>
-        </defs>
-        {/* Spotlight cone */}
-        <polygon points="48,0 72,0 104,120 16,120" fill="url(#spotlightGrad)" />
-        {/* Antenna */}
-        <line x1="60" y1="22" x2="60" y2="48" stroke={domeColor} strokeWidth="3.5" strokeLinecap="round" />
-        <ellipse cx="60" cy="20" rx="4.5" ry="6.5" fill={domeColor} />
-        {/* Crown if Best or Crown */}
-        {(outfit === 'Best' || outfit === 'Crown') && (
-          <g>
-            <polygon
-              points="37,88 37,54 49,68 60,48 71,68 83,54 83,88"
-              fill="url(#crownGrad)"
-              stroke="#fbbf24"
-              strokeWidth="1.5"
-            />
-            <ellipse cx="60" cy="73" rx="3.8" ry="5.5" fill="#ec4899" />
-          </g>
-        )}
-        {/* Party Hat */}
-        {outfit === 'Party hat' && (
-          <g>
-            <polygon points="42,88 60,44 78,88" fill="#a855f7" stroke="#f472b6" strokeWidth="2" />
-            <circle cx="60" cy="44" r="4" fill="#fde047" />
-          </g>
-        )}
-        {/* Robo Head Dome */}
-        <path
-          d="M 28 118 C 32 88, 88 88, 92 118 Z"
-          fill={domeColor}
-          style={{ filter: `drop-shadow(0 0 12px ${domeColor}88)` }}
-        />
-        {/* Eyes on Dome */}
-        <ellipse cx="50" cy="105" rx="3.2" ry="4.5" fill={eyeHex} stroke="rgba(0,0,0,0.28)" strokeWidth="0.8" />
-        <ellipse cx="70" cy="105" rx="3.2" ry="4.5" fill={eyeHex} stroke="rgba(0,0,0,0.28)" strokeWidth="0.8" />
-        {/* Sunglasses */}
-        {outfit === 'Sunglasses' && (
-          <g>
-            <rect x="38" y="99" width="18" height="10" rx="2.5" fill="#111827" stroke="#e2e8f0" strokeWidth="1" />
-            <rect x="64" y="99" width="18" height="10" rx="2.5" fill="#111827" stroke="#e2e8f0" strokeWidth="1" />
-            <line x1="56" y1="104" x2="64" y2="104" stroke="#e2e8f0" strokeWidth="2" />
-          </g>
-        )}
-        {/* Headphones */}
-        {outfit === 'Headphones' && (
-          <g>
-            <path d="M 27 108 C 27 72, 93 72, 93 108" fill="none" stroke="#38bdf8" strokeWidth="4.5" strokeLinecap="round" />
-            <rect x="21" y="100" width="9" height="16" rx="4.5" fill="#0f172a" stroke="#38bdf8" strokeWidth="2" />
-            <rect x="90" y="100" width="9" height="16" rx="4.5" fill="#0f172a" stroke="#38bdf8" strokeWidth="2" />
-          </g>
-        )}
-        {/* Beanie */}
-        {outfit === 'Beanie' && (
-          <g>
-            <path d="M 33 93 C 35 62, 85 62, 87 93 Z" fill="#f97316" />
-            <rect x="30" y="88" width="60" height="8" rx="4" fill="#fb923c" />
-            <circle cx="60" cy="61" r="5.5" fill="#fed7aa" />
-          </g>
-        )}
-        {/* Halo */}
-        {outfit === 'Halo' && (
-          <ellipse cx="60" cy="64" rx="22" ry="6" fill="none" stroke="#fde047" strokeWidth="3.5" style={{ filter: 'drop-shadow(0 0 8px rgba(253,224,71,0.75))' }} />
-        )}
-        {/* Bowtie */}
-        {outfit === 'Bowtie' && (
-          <g>
-            <polygon points="44,111 60,116 44,120" fill="#f43f5e" />
-            <polygon points="76,111 60,116 76,120" fill="#f43f5e" />
-            <circle cx="60" cy="116" r="3" fill="#fda4af" />
-          </g>
-        )}
-      </svg>
-    </div>
+    <BedoWardrobeAvatar
+      outfit={outfit}
+      size={size}
+      eyeHex={eyeHex}
+      bodyColor={bodyColor}
+    />
   );
 }
 
@@ -1207,7 +1133,11 @@ export default function SettingsApp() {
         <div className="sidebar-footer-robo" onClick={() => setActivePage('robo')}>
           <div className="mini-robo-crown-box">
             <RoboCrownAvatar
-              outfit={settings.outfit}
+              outfit={resolveEffectiveOutfit(
+                settings.outfit,
+                Boolean(settings.seasonalOutfits),
+                settings.countryCode || 'AUTO'
+              )}
               size={34}
               eyeHex={settings.eyeColorHex || '#ffffff'}
               bodyColor={settings.bodyColor || 'Night'}
@@ -3698,7 +3628,11 @@ export default function SettingsApp() {
                 <div className="robo-lg-hero-glow" aria-hidden="true" />
                 <div className="robo-lg-avatar-wrap">
                   <RoboCrownAvatar
-                    outfit={settings.outfit}
+                    outfit={resolveEffectiveOutfit(
+                      settings.outfit,
+                      Boolean(settings.seasonalOutfits),
+                      settings.countryCode || 'AUTO'
+                    )}
                     size={96}
                     eyeHex={settings.eyeColorHex || '#ffffff'}
                     bodyColor={settings.bodyColor || 'Night'}
@@ -3853,186 +3787,13 @@ export default function SettingsApp() {
         {/* ============================================================
             PAGE 6: WARDROBE (Liquid Glass & Glassmorphism)
             ============================================================ */}
-        {activePage === 'wardrobe' && (() => {
-          const normalizedOutfit = !settings.outfit || settings.outfit === 'Best' ? 'None' : settings.outfit;
-          const outfitLabelMap = {
-            None: langCode === 'tr' ? 'Yok' : 'None',
-            Crown: langCode === 'tr' ? 'Taç' : 'Crown',
-            'Party hat': langCode === 'tr' ? 'Parti şapkası' : 'Party hat',
-            Sunglasses: langCode === 'tr' ? 'Güneş gözlüğü' : 'Sunglasses',
-            Headphones: langCode === 'tr' ? 'Kulaklık' : 'Headphones',
-            Beanie: langCode === 'tr' ? 'Bere' : 'Beanie',
-            Halo: langCode === 'tr' ? 'Hale' : 'Halo',
-            Bowtie: langCode === 'tr' ? 'Papyon' : 'Bowtie',
-          };
-          const outfits = [
-            { id: 'None', label: outfitLabelMap.None, icon: '🚫' },
-            { id: 'Crown', label: outfitLabelMap.Crown, icon: '👑' },
-            { id: 'Party hat', label: outfitLabelMap['Party hat'], icon: '🥳' },
-            { id: 'Sunglasses', label: outfitLabelMap.Sunglasses, icon: '😎' },
-            { id: 'Headphones', label: outfitLabelMap.Headphones, icon: '🎧' },
-            { id: 'Beanie', label: outfitLabelMap.Beanie, icon: '🧢' },
-            { id: 'Halo', label: outfitLabelMap.Halo, icon: '😇' },
-            { id: 'Bowtie', label: outfitLabelMap.Bowtie, icon: '🎀' },
-          ];
-          const bodyColors = [
-            { name: 'Cloud', label: langCode === 'tr' ? 'Bulut' : 'Cloud', bg: 'radial-gradient(circle at 30% 30%, #ffffff, #d4d4d8)' },
-            { name: 'Mint', label: langCode === 'tr' ? 'Nane' : 'Mint', bg: 'radial-gradient(circle at 30% 30%, #d1fae5, #6ee7b7)' },
-            { name: 'Sky', label: langCode === 'tr' ? 'Gökyüzü' : 'Sky', bg: 'radial-gradient(circle at 30% 30%, #e0f2fe, #7dd3fc)' },
-            { name: 'Rose', label: langCode === 'tr' ? 'Gül' : 'Rose', bg: 'radial-gradient(circle at 30% 30%, #fce7f3, #f9a8d4)' },
-            { name: 'Classic', label: langCode === 'tr' ? 'Klasik' : 'Classic', bg: 'radial-gradient(circle at 30% 30%, #4b5563, #1f2937)' },
-            { name: 'Night', label: langCode === 'tr' ? 'Gece' : 'Night', bg: 'radial-gradient(circle at 30% 30%, #3f3f46, #18181b)' },
-            { name: 'Blue', label: langCode === 'tr' ? 'Mavi' : 'Blue', bg: 'radial-gradient(circle at 30% 30%, #3b82f6, #1d4ed8)' },
-            { name: 'Purple', label: langCode === 'tr' ? 'Mor' : 'Purple', bg: 'radial-gradient(circle at 30% 30%, #8b5cf6, #4c1d95)' },
-            { name: 'Pink', label: langCode === 'tr' ? 'Pembe' : 'Pink', bg: 'radial-gradient(circle at 30% 30%, #be185d, #500724)' },
-            { name: 'Gold', label: langCode === 'tr' ? 'Altın' : 'Gold', bg: 'radial-gradient(circle at 30% 30%, #a16207, #422006)' },
-          ];
-          const eyeColors = [
-            { name: 'Mint', label: langCode === 'tr' ? 'Nane' : 'Mint', hex: '#a7f3d0' },
-            { name: 'White', label: langCode === 'tr' ? 'Beyaz' : 'White', hex: '#ffffff' },
-            { name: 'Blue', label: langCode === 'tr' ? 'Mavi' : 'Blue', hex: '#7dd3fc' },
-            { name: 'Pink', label: langCode === 'tr' ? 'Pembe' : 'Pink', hex: '#f9a8d4' },
-            { name: 'Purple', label: langCode === 'tr' ? 'Mor' : 'Purple', hex: '#c4b5fd' },
-            { name: 'Yellow', label: langCode === 'tr' ? 'Sarı' : 'Yellow', hex: '#fef08a' },
-          ];
-
-          return (
-            <div className="settings-page-body wardrobe-lg-page">
-              <div className="wardrobe-lg-layout">
-                {/* Left Liquid Glass Live Preview */}
-                <section className="wardrobe-lg-preview">
-                  <div
-                    className="wardrobe-lg-preview-glow"
-                    aria-hidden="true"
-                    style={{
-                      background: `radial-gradient(circle at center, ${BODY_COLOR_HEX[settings.bodyColor || 'Night'] || '#27272a'}33 0%, transparent 72%)`,
-                    }}
-                  />
-                  <RoboCrownAvatar
-                    outfit={normalizedOutfit}
-                    size={164}
-                    eyeHex={settings.eyeColorHex || '#ffffff'}
-                    bodyColor={settings.bodyColor || 'Night'}
-                  />
-                  <div className="wardrobe-lg-preview-meta">
-                    <strong>Bedo</strong>
-                    <span>
-                      {langCode === 'tr'
-                        ? `Kıyafet: ${outfitLabelMap[normalizedOutfit] || normalizedOutfit}`
-                        : `Wearing: ${outfitLabelMap[normalizedOutfit] || normalizedOutfit}`}
-                    </span>
-                  </div>
-                </section>
-
-                {/* Right Options */}
-                <div className="wardrobe-lg-options">
-                  <section className="ai-lg-card">
-                    <div className="wardrobe-lg-group-head">
-                      <strong>{langCode === 'tr' ? 'Kıyafet' : 'Outfit'}</strong>
-                      <span>
-                        {langCode === 'tr'
-                          ? 'Seçtiğiniz aksesuar adadaki Bedo üzerinde anında görünür.'
-                          : 'Selected accessory appears immediately on Bedo in the island.'}
-                      </span>
-                    </div>
-                    <div className="wardrobe-lg-outfit-grid">
-                      {outfits.map((o) => {
-                        const selected = normalizedOutfit === o.id;
-                        return (
-                          <button
-                            key={o.id}
-                            type="button"
-                            className={`wardrobe-lg-outfit-btn ${selected ? 'is-selected' : ''}`}
-                            onClick={() => updateSetting({ outfit: o.id })}
-                          >
-                            {selected && (
-                              <span className="wardrobe-lg-check">
-                                <Check size={10} strokeWidth={3} />
-                              </span>
-                            )}
-                            <span className="wardrobe-lg-emoji">
-                              <NotificationText text={o.icon} />
-                            </span>
-                            <strong>{o.label}</strong>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-
-                  <section className="ai-lg-card">
-                    <div className="wardrobe-lg-group-head">
-                      <strong>{langCode === 'tr' ? 'Gövde Rengi' : 'Body Colour'}</strong>
-                    </div>
-                    <div className="wardrobe-lg-spheres">
-                      {bodyColors.map((b) => (
-                        <button
-                          key={b.name}
-                          type="button"
-                          className="wardrobe-lg-sphere-item"
-                          onClick={() => updateSetting({ bodyColor: b.name })}
-                        >
-                          <span
-                            className={`wardrobe-lg-sphere ${settings.bodyColor === b.name ? 'is-selected' : ''}`}
-                            style={{ background: b.bg }}
-                          />
-                          <small>{b.label}</small>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="ai-lg-card">
-                    <div className="wardrobe-lg-group-head">
-                      <strong>{langCode === 'tr' ? 'Göz Rengi' : 'Eye Colour'}</strong>
-                    </div>
-                    <div className="wardrobe-lg-spheres">
-                      {eyeColors.map((ey) => (
-                        <button
-                          key={ey.name}
-                          type="button"
-                          className="wardrobe-lg-sphere-item"
-                          onClick={() => updateSetting({ eyeColorName: ey.name, eyeColorHex: ey.hex })}
-                        >
-                          <span
-                            className={`wardrobe-lg-sphere ${(settings.eyeColorHex || '#ffffff').toLowerCase() === ey.hex.toLowerCase() ? 'is-selected' : ''}`}
-                            style={{ background: ey.hex }}
-                          />
-                          <small>{ey.label}</small>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="ai-lg-card">
-                    <div className="settings-row no-border">
-                      <div className="row-left-with-icon">
-                        <div className="stat-icon-sq amber">
-                          <Calendar size={15} />
-                        </div>
-                        <div className="row-text-col">
-                          <strong>{langCode === 'tr' ? 'Mevsimlik kıyafetler' : 'Seasonal outfits'}</strong>
-                          <span>
-                            {langCode === 'tr'
-                              ? 'Yılbaşı ve Cadılar Bayramı gibi özel günlerde otomatik şapka takar.'
-                              : 'Automatically wears themed hats on holidays like Halloween and New Year.'}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className={`settings-switch ${settings.seasonalOutfits ? 'on' : ''}`}
-                        onClick={() => updateSetting({ seasonalOutfits: !settings.seasonalOutfits })}
-                      >
-                        <i />
-                      </button>
-                    </div>
-                  </section>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
+        {activePage === 'wardrobe' && (
+          <WardrobeView
+            settings={settings}
+            updateSetting={updateSetting}
+            langCode={langCode}
+          />
+        )}
 
         {/* ============================================================
             PAGE 8: GENERAL (Liquid Glass & Glassmorphism)

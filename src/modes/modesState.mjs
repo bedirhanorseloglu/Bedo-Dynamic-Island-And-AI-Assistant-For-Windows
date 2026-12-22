@@ -2,26 +2,26 @@ export const MODES_STORAGE_KEY = 'twocode-mode-preferences';
 export const DEFAULT_MODE_ID = 'normal';
 
 export const MODE_DEFINITIONS = [
-  { id: 'normal', labelKey: 'mode.normal', icon: 'sun', color: '#75e6ad', rules: [] },
+  { id: 'normal', labelKey: 'mode.normal', icon: 'sun', color: '#e6eaf2', rules: [] },
   {
     id: 'focus',
     labelKey: 'mode.focus',
     icon: 'target',
-    color: '#74a9ff',
+    color: '#89b4ff',
     rules: ['focusGuard', 'muteNotifications', 'autoFocusTimer'],
   },
   {
     id: 'meeting',
     labelKey: 'mode.meeting',
     icon: 'video',
-    color: '#bd9bff',
+    color: '#c4b5fd',
     rules: ['keepScreenPrivate', 'pauseMedia', 'silenceBedo'],
   },
   {
     id: 'game',
     labelKey: 'mode.game',
     icon: 'gamepad',
-    color: '#ffad66',
+    color: '#7dd3fc',
     rules: ['muteNotifications', 'silenceBedo', 'hideIslandInGame'],
   },
 ];
@@ -188,11 +188,16 @@ export function getModeDefinition(modeId) {
   return MODE_DEFINITIONS.find((m) => m.id === normalized) || MODE_DEFINITIONS[0];
 }
 
-export function getActiveModeRuleCount(activeMode, rulesByMode) {
-  const mode = getModeDefinition(activeMode);
-  if (mode.id === 'normal') return 0;
+export function getModeRuleSummary(modeId, rulesByMode) {
+  const mode = getModeDefinition(modeId);
+  if (mode.id === 'normal') return { enabled: 0, total: 0 };
   const rules = (rulesByMode && rulesByMode[mode.id]) || DEFAULT_RULES_BY_MODE[mode.id] || {};
-  return mode.rules.reduce((count, key) => count + (rules[key] ? 1 : 0), 0);
+  const enabled = mode.rules.reduce((count, key) => count + (rules[key] ? 1 : 0), 0);
+  return { enabled, total: mode.rules.length };
+}
+
+export function getActiveModeRuleCount(activeMode, rulesByMode) {
+  return getModeRuleSummary(activeMode, rulesByMode).enabled;
 }
 
 export function resolveEffectiveModeEffects(activeMode, rulesByMode) {
@@ -294,7 +299,7 @@ export function planModeTransition(prevEffects, nextEffects, runtime = {}, owned
   return { actions, nextOwned };
 }
 
-export function formatFocusGuardTargetsPreview(focusGuardApps, focusGuardCustom, maxVisible = 3) {
+function collectUniqueFocusGuardTargets(focusGuardApps, focusGuardCustom) {
   const seen = new Set();
   const list = [];
   const pushUnique = (item) => {
@@ -315,6 +320,15 @@ export function formatFocusGuardTargetsPreview(focusGuardApps, focusGuardCustom,
     }
   }
 
+  return list;
+}
+
+export function countFocusGuardTargets(focusGuardApps, focusGuardCustom) {
+  return collectUniqueFocusGuardTargets(focusGuardApps, focusGuardCustom).length;
+}
+
+export function formatFocusGuardTargetsPreview(focusGuardApps, focusGuardCustom, maxVisible = 3) {
+  const list = collectUniqueFocusGuardTargets(focusGuardApps, focusGuardCustom);
   if (list.length === 0) return '';
   const limit = Math.max(1, Number(maxVisible) || 3);
   const visible = list.slice(0, limit).join(', ');
@@ -323,8 +337,15 @@ export function formatFocusGuardTargetsPreview(focusGuardApps, focusGuardCustom,
 }
 
 export function getNormalModeSettingsReset(settings) {
-  if (Boolean(settings?.doNotDisturb) || settings?.windowsNotifications === false) {
-    return { doNotDisturb: false, windowsNotifications: true };
+  const hasDndOrMutedNotifs =
+    Boolean(settings?.doNotDisturb) || settings?.windowsNotifications === false;
+  const hasFocusGuard = Boolean(settings?.focusGuardEnabled);
+
+  if (!hasDndOrMutedNotifs && !hasFocusGuard) return null;
+
+  const patch = { doNotDisturb: false, windowsNotifications: true };
+  if (hasFocusGuard) {
+    patch.focusGuardEnabled = false;
   }
-  return null;
+  return patch;
 }
