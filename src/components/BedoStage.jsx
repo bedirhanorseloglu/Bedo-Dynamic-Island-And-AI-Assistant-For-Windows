@@ -148,6 +148,14 @@ export default function BedoStage({
   const running = Boolean(status?.running);
   const jarvisState = status?.jarvisState || 'INITIALISING';
   const [copied, setCopied] = useState(false);
+  const [resolvingApprovalId, setResolvingApprovalId] = useState(null);
+  const activePendingApprovalId = operatorState?.pendingApproval?.approvalId || null;
+
+  useEffect(() => {
+    if (!activePendingApprovalId || activePendingApprovalId !== resolvingApprovalId) {
+      setResolvingApprovalId(null);
+    }
+  }, [activePendingApprovalId]);
   const [inputFocused, setInputFocused] = useState(false);
   const [wakeSeq, setWakeSeq] = useState(0);
   const [launchState, setLaunchState] = useState(null);
@@ -889,7 +897,13 @@ export default function BedoStage({
                       <button
                         type="button"
                         className="operator-live-btn is-approve"
-                        onClick={() => onOperatorApprove?.(operatorState.pendingApproval)}
+                        disabled={resolvingApprovalId === operatorState.pendingApproval.approvalId}
+                        onClick={() => {
+                          const pending = operatorState.pendingApproval;
+                          if (!pending || resolvingApprovalId === pending.approvalId) return;
+                          setResolvingApprovalId(pending.approvalId);
+                          onOperatorApprove?.(pending);
+                        }}
                       >
                         <Check size={11} strokeWidth={2.6} />
                         <span>{langCode === 'tr' ? 'Onayla' : 'Approve'}</span>
@@ -897,7 +911,13 @@ export default function BedoStage({
                       <button
                         type="button"
                         className="operator-live-btn is-reject"
-                        onClick={() => onOperatorReject?.(operatorState.pendingApproval)}
+                        disabled={resolvingApprovalId === operatorState.pendingApproval.approvalId}
+                        onClick={() => {
+                          const pending = operatorState.pendingApproval;
+                          if (!pending || resolvingApprovalId === pending.approvalId) return;
+                          setResolvingApprovalId(pending.approvalId);
+                          onOperatorReject?.(pending);
+                        }}
                       >
                         <X size={11} strokeWidth={2.4} />
                         <span>{langCode === 'tr' ? 'Reddet' : 'Reject'}</span>

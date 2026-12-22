@@ -47,7 +47,14 @@ export default function OperatorLiveStrip({
 
   const [steerDraft, setSteerDraft] = useState('');
   const [steerImage, setSteerImage] = useState(null);
+  const [resolvingApprovalId, setResolvingApprovalId] = useState(null);
   const steerInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!pendingApproval?.approvalId || pendingApproval.approvalId !== resolvingApprovalId) {
+      setResolvingApprovalId(null);
+    }
+  }, [pendingApproval?.approvalId]);
 
   const isApproval = Boolean(pendingApproval) || state === 'awaiting_approval';
   const isStopping = state === 'stopping';
@@ -275,7 +282,12 @@ export default function OperatorLiveStrip({
             <button
               type="button"
               className="operator-live-btn is-approve"
-              onClick={() => onApprove?.(pendingApproval)}
+              disabled={resolvingApprovalId === pendingApproval.approvalId}
+              onClick={() => {
+                if (resolvingApprovalId === pendingApproval.approvalId) return;
+                setResolvingApprovalId(pendingApproval.approvalId);
+                onApprove?.(pendingApproval);
+              }}
               title={approveLabel}
               aria-label={approveLabel}
             >
@@ -285,7 +297,12 @@ export default function OperatorLiveStrip({
             <button
               type="button"
               className="operator-live-btn is-reject"
-              onClick={() => onReject?.(pendingApproval)}
+              disabled={resolvingApprovalId === pendingApproval.approvalId}
+              onClick={() => {
+                if (resolvingApprovalId === pendingApproval.approvalId) return;
+                setResolvingApprovalId(pendingApproval.approvalId);
+                onReject?.(pendingApproval);
+              }}
               title={rejectLabel}
               aria-label={rejectLabel}
             >

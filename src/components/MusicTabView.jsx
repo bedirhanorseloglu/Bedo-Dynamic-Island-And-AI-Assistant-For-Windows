@@ -200,6 +200,9 @@ export default function MusicTabView({
   currentMedia,
   active,
   hasSyncedLyrics,
+  hasAvailableLyrics,
+  lyricsEnabled: lyricsEnabledProp,
+  onToggleLyrics,
   activeLyricIndex,
   primaryLine,
   secondaryLine,
@@ -218,7 +221,9 @@ export default function MusicTabView({
   t,
 }) {
   const deviceWrapRef = useRef(null);
-  const [lyricsEnabled, setLyricsEnabled] = useState(true);
+  const [localLyricsEnabled, setLocalLyricsEnabled] = useState(true);
+  const lyricsEnabled =
+    typeof lyricsEnabledProp === 'boolean' ? lyricsEnabledProp : localLyricsEnabled;
 
   useEffect(() => {
     if (!showPlayOnPopover) return undefined;
@@ -234,6 +239,14 @@ export default function MusicTabView({
   const subtitleText = currentMedia.artist || currentMedia.album || '';
   const hasActiveLyrics = Boolean(
     currentMedia.hasSession && hasSyncedLyrics && activeLyricIndex >= 0
+  );
+  const canToggleLyrics = Boolean(
+    hasAvailableLyrics ??
+      (currentMedia.hasSession &&
+        Array.isArray(currentMedia.lyrics) &&
+        currentMedia.lyrics.length > 0 &&
+        activeLyricIndex >= 0) ??
+      hasActiveLyrics
   );
   const showLyricsMode = hasActiveLyrics && lyricsEnabled;
   const showServicePicker = Boolean(!currentMedia.hasSession && showMusicServicePicker);
@@ -455,14 +468,18 @@ export default function MusicTabView({
           )}
 
           <div className="music-am-utils">
-            {hasActiveLyrics && (
+            {canToggleLyrics && (
               <button
                 type="button"
                 className={`music-am-util-btn ${lyricsEnabled ? 'is-active' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   playRoboSound('tap', soundEffectsEnabled);
-                  setLyricsEnabled((prev) => !prev);
+                  if (onToggleLyrics) {
+                    onToggleLyrics();
+                  } else {
+                    setLocalLyricsEnabled((prev) => !prev);
+                  }
                 }}
                 aria-label={lyricsEnabled ? 'Sözleri gizle' : 'Sözleri göster'}
                 title={lyricsEnabled ? 'Sözleri gizle' : 'Sözleri göster'}

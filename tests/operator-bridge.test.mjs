@@ -442,6 +442,8 @@ test('Static guardrails: no Sparkles/emoji, no stdlib operator shadowing, person
 
   const operatorFiles = [
     path.join(REPO_ROOT, 'electron', 'operator-bridge.cjs'),
+    path.join(REPO_ROOT, 'electron', 'operator-paths.cjs'),
+    path.join(REPO_ROOT, 'electron', 'operator-highlight.cjs'),
     path.join(REPO_ROOT, 'electron', 'robo-vision.cjs'),
     path.join(REPO_ROOT, 'src', 'operator', 'intentClassifier.mjs'),
     path.join(REPO_ROOT, 'src', 'operator', 'imageAttachment.mjs'),
@@ -870,4 +872,73 @@ test('Live mid-task steering, screenshot multimodal routing, and multi-provider 
   assert.equal(oaiResp.ok, true);
   assert.equal(oaiResp.provider, 'OpenAI Vision');
   assert.equal(oaiResp.text, 'It is a dialog box.');
+
+  // 6) Natural TR/EN approval & rejection steering + idempotent double-click resolveApproval + local file intent routing
+  const apprProc = createFakeProcess();
+  const apprEvents = [];
+  const apprBridge = new OperatorBridge({
+    spawn: () => apprProc,
+    resolvePathsFn: () => ({
+      projectDir: REPO_ROOT,
+      pythonExe: process.execPath,
+      runnerScript: __filename,
+      available: true,
+    }),
+    getBootstrapStateFn: () => ({ state: 'ready' }),
+    getSettingsFn: () => ({ geminiApiKey: 'g-key', geminiEnabled: true, language: 'tr' }),
+  });
+  apprBridge.on('event', (ev) => apprEvents.push(ev));
+  const tStart = apprBridge.startTask({ goal: 'Dosyayı sil', language: 'tr' });
+  apprProc.emitJson({
+    type: 'approval_request',
+    task_id: tStart.taskId,
+    approval_id: 'appr-natural-1',
+    action_type: 'delete_file',
+    summary: 'Dosyayı Sil',
+    detail: 'C:/tmp/eski.txt',
+  });
+  assert.equal(apprBridge.getStatus().state, 'awaiting_approval');
+
+  // Natural 'tamam yap' approves instead of sending steer_task
+  const natApprove = apprBridge.steerTask({ text: 'tamam yap' });
+  assert.equal(natApprove.ok, true);
+  assert.equal(apprProc.written.at(-1).cmd, 'approval_response');
+  assert.equal(apprProc.written.at(-1).approved, true);
+  assert.equal(apprBridge.getStatus().state, 'running');
+  assert.equal(apprBridge.getStatus().pendingApproval, null);
+  assert.equal(apprEvents.some((e) => e.type === 'approval_resolved' && e.approved === true), true);
+
+  // Rapid duplicate click on the same approvalId returns ok + alreadyResolved=true
+  const dupApprove = apprBridge.resolveApproval({
+    taskId: tStart.taskId,
+    approvalId: 'appr-natural-1',
+    approved: true,
+  });
+  assert.equal(dupApprove.ok, true);
+  assert.equal(dupApprove.alreadyResolved, true);
+
+  // Natural 'hayır' rejects when awaiting_approval
+  apprProc.emitJson({
+    type: 'approval_request',
+    task_id: tStart.taskId,
+    approval_id: 'appr-natural-2',
+    action_type: 'shell_command',
+    summary: 'Komut çalıştır',
+    detail: 'del /f *',
+  });
+  const natReject = apprBridge.steerTask({ text: 'hayır' });
+  assert.equal(natReject.ok, true);
+  assert.equal(apprProc.written.at(-1).cmd, 'approval_response');
+  assert.equal(apprProc.written.at(-1).approved, false);
+  await apprBridge.stop();
+
+  // Local file discovery intents trigger Operator
+  assert.equal(
+    shouldTriggerOperator({ text: 'Bilgisayarımda rapor.pdf dosyasını bul ve aç' }).trigger,
+    true
+  );
+  assert.equal(
+    shouldTriggerOperator({ text: 'Belgelerdeki notlar.txt dosyasını düzenle' }).trigger,
+    true
+  );
 });

@@ -76,6 +76,7 @@ process.on('uncaughtException', (err) => {
 });
 const { DropShareServer } = require('./drop-share-server.cjs');
 const { normalizeLanguage, getLocale, t: trMain } = require('./i18n.cjs');
+const { buildAgendaAddedNotification } = require('./calendar-date-format.cjs');
 const {
   GHelperBridgeClient,
   checkScheduledTaskStatus: checkGHelperTaskStatus,
@@ -1969,7 +1970,7 @@ async function fetchLyricsFromLrclib(title, artist) {
     ? titleParts.join(' - ').trim()
     : cleanTitle;
 
-  const cacheKey = `${requireExactMatch ? 'exact__' : ''}${cleanArtist}__${cleanTitle}`.toLowerCase();
+  const cacheKey = `${cleanArtist}__${cleanTitle}`.toLowerCase();
   if (lyricsCacheMap.has(cacheKey)) {
     return lyricsCacheMap.get(cacheKey);
   }
@@ -5892,14 +5893,10 @@ ipcMain.handle('add-agenda-event', async (_event, evt) => {
   saveLocalAgendaEvents();
   publishLocalAgendaEvents();
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('windows-notification', {
-      id: 'notif_agenda_' + newEvt.id,
-      app: 'Takvim',
-      appId: 'twocode.calendar',
-      logo: '',
-      title: 'Takvime eklendi: ' + newEvt.title,
-      body: `Etkinlik planlandı (${newEvt.date} · ${newEvt.time})`,
-    });
+    mainWindow.webContents.send(
+      'windows-notification',
+      buildAgendaAddedNotification(newEvt, { lang: userSettings.language, now })
+    );
   }
   return localAgendaEvents;
 });
@@ -6278,13 +6275,15 @@ $appId = [string]$env:TWOCODE_APP_ID
 $cands = @(([string]$env:TWOCODE_APP_CANDIDATES) -split '\\|' | Where-Object { $_ -and $_.Length -ge 2 })
 
 $procs = Get-Process
+$genericTitleHosts = @('antigravity', 'code', 'cursor', 'windsurf', 'devenv', 'chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'arc', 'explorer', 'powershell', 'pwsh', 'cmd', 'windowsterminal')
 foreach ($cand in $cands) {
   $low = $cand.ToLowerInvariant()
   $m = $procs | Where-Object {
+    $pName = $_.ProcessName.ToLowerInvariant()
     $_.Path -and (
-      $_.ProcessName.ToLowerInvariant() -eq $low -or
-      ($low.Length -ge 4 -and $_.ProcessName.ToLowerInvariant().Contains($low)) -or
-      ($_.MainWindowTitle -and $low.Length -ge 4 -and $_.MainWindowTitle.ToLowerInvariant().Contains($low))
+      $pName -eq $low -or
+      ($low.Length -ge 4 -and $pName.Contains($low)) -or
+      ($_.MainWindowTitle -and $low.Length -ge 4 -and ($genericTitleHosts -notcontains $pName) -and $_.MainWindowTitle.ToLowerInvariant().Contains($low))
     )
   } | Select-Object -First 1
   if ($null -ne $m -and $m.Path -and (Test-Path -LiteralPath $m.Path)) {
@@ -6418,6 +6417,9 @@ ipcMain.handle('resolve-app-logo', async (_event, payload) => {
   try {
     const appName = String(payload?.app || '').trim();
     const appId = String(payload?.appId || '').trim();
+    if (/^(?:twocode\.|twocode-agent-|com\.bedo\.|com\.google\.gmail$)/i.test(appId)) {
+      return null;
+    }
     const cacheKey = `${appId}|${appName}`.toLowerCase();
     if (!cacheKey || cacheKey === '|') return null;
 

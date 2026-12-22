@@ -32,6 +32,15 @@ import {
   writeModePreferences,
 } from './modes/modesState.mjs';
 import MusicTabView, { formatMMSS, useIsolatedMediaPosition } from './components/MusicTabView.jsx';
+import CustomizeCarousel from './components/home-layouts/CustomizeCarousel.jsx';
+import GridHomeLayout from './components/home-layouts/GridHomeLayout.jsx';
+import DialHomeLayout from './components/home-layouts/DialHomeLayout.jsx';
+import MinimalHomeLayout from './components/home-layouts/MinimalHomeLayout.jsx';
+import {
+  HOME_LAYOUTS,
+  readSavedHomeLayoutIndex,
+  saveHomeLayoutIndex,
+} from './home-layouts/homeLayoutState.mjs';
 import MusicAmbientDock from './components/music-tab/MusicAmbientDock.jsx';
 import {
   applyOptimisticMediaAction,
@@ -155,6 +164,11 @@ import HeroClock, { CLOCK_FONT_FAMILIES } from './HeroClock';
 import { applyTypographyTokens, readTypographyPreferences, TYPOGRAPHY_STORAGE_KEY } from './typography';
 import NotificationText from './NotificationText';
 import AgendaCalendar from './AgendaCalendar';
+import {
+  formatCalendarNotificationText,
+  isCalendarNotification,
+  isInternalVirtualAppId,
+} from './calendar/calendarDateFormat.mjs';
 import RoboMarkdown from './RoboMarkdown';
 import { playRoboSound, playNotifSound } from './sounds';
 import { LanguageProvider, createTranslator, getLocale, normalizeLanguage } from './i18n';
@@ -386,10 +400,13 @@ function resolveNotifBrand(banner, logoAccent) {
   };
 }
 
-function resolveNotificationPresentation(banner) {
+function resolveNotificationPresentation(banner, lang = 'tr') {
   const app = String(banner?.app || 'Windows');
   const title = String(banner?.title || app);
-  const body = String(banner?.body || '');
+  const rawBody = String(banner?.body || '');
+  const body = isCalendarNotification(banner)
+    ? formatCalendarNotificationText(rawBody, { lang })
+    : rawBody;
   const identity = `${app} ${banner?.appId || ''}`.toLowerCase();
   const text = `${title} ${body}`.toLowerCase();
   const videoCall = /video call|video calling|görüntülü arama|görüntülü arıyor|görüntülü çağrı|görüntülü görüşme/.test(text);
@@ -507,14 +524,21 @@ function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance }) {
   const [logoFailed, setLogoFailed] = useState(false);
   const resolvedAppName = appName || banner?.app || '';
   const resolvedAppId = banner?.appId || '';
+  const isInternalVirtualApp = isInternalVirtualAppId(resolvedAppId);
   const cacheKey = getAppLogoCacheKey(resolvedAppName, resolvedAppId);
-  const [resolvedLogo, setResolvedLogo] = useState(() => resolvedAppLogoCache.get(cacheKey) || '');
+  const [resolvedLogo, setResolvedLogo] = useState(
+    () => (isInternalVirtualApp ? '' : resolvedAppLogoCache.get(cacheKey) || '')
+  );
 
   useEffect(() => {
     setLogoFailed(false);
   }, [logo]);
 
   useEffect(() => {
+    if (isInternalVirtualApp) {
+      setResolvedLogo('');
+      return;
+    }
     const hasDirectLogo = Boolean(logo && isSafeNotificationImage(logo) && !logoFailed);
     if (hasDirectLogo) {
       setResolvedLogo('');
@@ -534,7 +558,7 @@ function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance }) {
     return () => {
       cancelled = true;
     };
-  }, [logo, logoFailed, cacheKey, resolvedAppName, resolvedAppId, banner?.title]);
+  }, [isInternalVirtualApp, logo, logoFailed, cacheKey, resolvedAppName, resolvedAppId, banner?.title]);
 
   const powerIdentity = `${resolvedAppName} ${resolvedAppId} ${banner?.title || ''} ${banner?.body || ''}`;
   const isPowerNotif =
@@ -985,13 +1009,6 @@ function readClockPreferences() {
   }
 }
 
-const HOME_LAYOUTS = [
-  { id: 'clock', name: 'Clock' },
-  { id: 'grid', name: 'Grid' },
-  { id: 'dial', name: 'Dial' },
-  { id: 'minimal', name: 'Minimal' },
-];
-
 function renderTooltipContent(text) {
   if (!text) return null;
 
@@ -1132,7 +1149,10 @@ export default function App() {
     }
     return () => cancelAnimationFrame(rafId);
   }, [activeTab, islandOverlay, shouldRenderExpanded]);
-  const [homeLayoutIndex, setHomeLayoutIndex] = useState(0);
+  const [homeLayoutIndex, setHomeLayoutIndex] = useState(() => readSavedHomeLayoutIndex());
+  useEffect(() => {
+    saveHomeLayoutIndex(homeLayoutIndex);
+  }, [homeLayoutIndex]);
   const [showMenu, setShowMenu] = useState(false);
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
   const notificationHistoryPanelRef = useRef(null);
@@ -2600,7 +2620,7 @@ export default function App() {
       return;
     }
     if (String(item?.appId || '').trim().toLowerCase() === 'twocode.calendar') {
-      setActiveTab('calendar');
+      setActiveTab('cal');
       setIslandMode('expanded');
       return;
     }
@@ -2636,8 +2656,8 @@ export default function App() {
     [expandedNotifDroplet]
   );
   const notifPresentation = useMemo(
-    () => resolveNotificationPresentation(toastBanner),
-    [toastBanner]
+    () => resolveNotificationPresentation(toastBanner, langCode),
+    [toastBanner, langCode]
   );
 
   const dynamicNotifToastWidth = useMemo(() => {
@@ -6567,7 +6587,7 @@ export default function App() {
               <div className="notification-history-list" onScroll={hideNotifPreview}>
                 {notificationHistory.length ? notificationHistory.map((item, index) => {
                   const accent = resolveNotifBrand(item, item.logoAccent);
-                  const cardPresentation = resolveNotificationPresentation(item);
+                  const cardPresentation = resolveNotificationPresentation(item, langCode);
                   const primaryTitle = String(
                     cardPresentation.title || item.title || item.app || t('notif.systemFallback')
                   ).trim();
@@ -6972,171 +6992,235 @@ export default function App() {
                     Matches screenshot media_1794017528945_3ce66107.png
                     ============================================================ */}
                 {islandOverlay === 'customize-carousel' ? (
-                  <div className="customize-carousel-view">
-                    <div className="carousel-track-stage">
-                      {/* Left Neighbour Preview Card */}
-                      <div
-                        className="carousel-side-card left"
-                        onClick={() => {
-                          playRoboSound('tap', islandSettings.soundEffects !== false);
-                          setHomeLayoutIndex((i) => (i + 3) % 4);
-                        }}
-                      >
-                        <div className="mini-bento-preview">
-                          <div className="mb-box">
-                            <small>{t('carousel.focus')}</small>
-                            <strong className="clock-number-text">25:00</strong>
-                          </div>
-                          <div className="mb-box">
-                            <small>{t('carousel.robo')}</small>
-                            <strong>{t('carousel.askRobo')}</strong>
-                          </div>
-                          <div className="mb-box">
-                            <small>{t('carousel.note')}</small>
-                            <strong>{t('carousel.note')}</strong>
-                          </div>
-                          <div className="mb-box">
-                            <small>{t('carousel.agenda')}</small>
-                            <strong>{t('carousel.nothingPlanned')}</strong>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Active Center Preview Card with White Border */}
-                      <div
-                        className="carousel-center-card"
-                        onClick={() => setIslandOverlay(null)}
-                      >
-                        <div className="cc-topbar">
-                          {renderDateTop(now, true)}
-                          <div className="cc-eyes">
-                            <i />
-                            <i />
-                          </div>
-                        </div>
-
-                        {currentLayoutId === 'clock' && (
-                          <>
-                            <div className="cc-big-clock" style={{ color: effectiveClockColor, '--clock-glass-color': effectiveClockColor }}>
-                              {formatTimeHHMM(now)}
-                            </div>
-                            <div className="cc-cards-row">
-                              <div className="cc-mini-card">
-                                <span className="cc-grey-sq" />
-                                <div>
-                                  <strong>{t('carousel.connect')}</strong>
-                                  <small>{t('carousel.inSettings')}</small>
-                                </div>
+                  <CustomizeCarousel
+                    homeLayoutIndex={homeLayoutIndex}
+                    onSelectIndex={setHomeLayoutIndex}
+                    onClose={() => setIslandOverlay(null)}
+                    onOpenClockCustomizer={() => {
+                      playRoboSound('tap', islandSettings.soundEffects !== false);
+                      setIslandOverlay(null);
+                      setActiveTab('home');
+                      setIsCustomizingClock(true);
+                    }}
+                    now={now}
+                    renderDateTop={renderDateTop}
+                    renderLayoutPreview={(previewId) => {
+                      if (previewId === 'grid') {
+                        return (
+                          <GridHomeLayout
+                            now={now}
+                            currentMedia={currentMedia}
+                            timerSeconds={timerSeconds}
+                            timerRunning={timerRunning}
+                            focusMinutes={focusMinutes}
+                            agendaItems={agendaItems}
+                            notesList={notesList}
+                            bedoStatus={bedoStatus}
+                            bedoMicLevel={bedoMicLevel}
+                            roboMood={roboMood}
+                            roboReaction={roboReaction}
+                            islandSettings={islandSettings}
+                            documentVisible={false}
+                            islandMode="expanded"
+                            langCode={langCode}
+                            t={t}
+                          />
+                        );
+                      }
+                      if (previewId === 'dial') {
+                        return (
+                          <DialHomeLayout
+                            now={now}
+                            clockDisplay={clockDisplay}
+                            clockColor={effectiveClockColor}
+                            timerRunning={timerRunning}
+                            timerSeconds={timerSeconds}
+                            focusMinutes={focusMinutes}
+                            currentMedia={currentMedia}
+                            langCode={langCode}
+                            t={t}
+                          />
+                        );
+                      }
+                      if (previewId === 'minimal') {
+                        return (
+                          <MinimalHomeLayout
+                            clockDisplay={clockDisplay}
+                            clockFontIndex={clockFontIndex}
+                            clockColor={effectiveClockColor}
+                            clockScale={clockScale}
+                            timerRunning={timerRunning}
+                            timerSeconds={timerSeconds}
+                            currentMedia={currentMedia}
+                          />
+                        );
+                      }
+                      return (
+                        <div className="home-view is-layout-clock">
+                          <HeroClock
+                            timeStr={clockDisplay.time}
+                            suffix={clockDisplay.suffix}
+                            fontIndex={clockFontIndex}
+                            color={effectiveClockColor}
+                            scale={clockScale}
+                          />
+                          <div className="home-cards-row">
+                            <div className={`home-card jobs-card bedo-home-card ${bedoStatus.paused ? 'is-sleeping' : ''}`}>
+                              <div className="bedo-home-orb" aria-hidden="true">
+                                <RoboEyes
+                                  mood={bedoStatus.paused ? 'sleepy' : roboMood}
+                                  reaction={roboReaction}
+                                  micLevel={bedoMicLevel}
+                                  showMouth={true}
+                                  size="mini"
+                                  trackCursor={false}
+                                  blinkingEnabled={false}
+                                  outfit={islandSettings.outfit || 'None'}
+                                  seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                                  active={false}
+                                />
                               </div>
-                              <div className="cc-mini-card">
-                                {currentMedia.thumbnail ? (
-                                  <img src={currentMedia.thumbnail} alt="" className="cc-thumb" />
-                                ) : (
-                                  <div className="cc-thumb-empty" />
+                              <div className="home-card-meta">
+                                <strong className="bedo-home-name">Bedo</strong>
+                                <span className="home-card-sub bedo-home-status">
+                                  {bedoStatus.paused ? (langCode === 'tr' ? 'Uyku Modu' : 'Sleep Mode') : (langCode === 'tr' ? 'Hazır' : 'Ready')}
+                                </span>
+                              </div>
+                              <span className="bedo-home-chevron" aria-hidden="true">
+                                <ChevronRight size={14} strokeWidth={2.1} />
+                              </span>
+                            </div>
+                            <div className={`home-card media-mini-card ${musicAccent.hasColor ? 'tinted-media-card' : ''} ${!currentMedia.hasSession ? 'is-nothing-playing' : ''}`}>
+                              {currentMedia.thumbnail ? (
+                                <img src={currentMedia.thumbnail} alt="" className="mini-card-cover" />
+                              ) : (
+                                <div className="mini-card-cover crimson-placeholder-cover" />
+                              )}
+                              <div className="home-card-meta truncate">
+                                <strong className="home-card-title">{currentMedia.title}</strong>
+                                {currentMedia.hasSession && currentMedia.artist && (
+                                  <span className="home-card-sub">{currentMedia.artist}</span>
                                 )}
-                                <div className="truncate">
-                                  <strong>{currentMedia.title || t('carousel.music')}</strong>
-                                  <small>{currentMedia.artist || t('carousel.ready')}</small>
-                                </div>
                               </div>
-                              <div className="cc-mini-card">
-                                <div>
-                                  <strong className="clock-number-text">25:00</strong>
-                                  <small>{t('carousel.focusReady')}</small>
-                                </div>
+                              <span className={`circle-white-btn ${!currentMedia.hasSession ? 'nothing-play-btn' : ''}`}>
+                                {currentMedia.isPlaying ? (
+                                  <Pause size={13} fill="currentColor" color="currentColor" strokeWidth={2.2} />
+                                ) : (
+                                  <Play size={13} fill="currentColor" color="currentColor" strokeWidth={2.2} style={{ marginLeft: 1 }} />
+                                )}
+                              </span>
+                            </div>
+                            <div className="home-card focus-mini-card">
+                              <div className="home-card-meta">
+                                <strong className="home-card-big mono">{formatTimerBig(timerSeconds)}</strong>
+                                <span className="home-card-sub">{timerRunning ? t('home.focusRunning') : t('home.focusReady')}</span>
                               </div>
+                              <span className="circle-white-btn">
+                                {timerRunning ? (
+                                  <Pause size={14} fill="currentColor" color="currentColor" strokeWidth={2.2} />
+                                ) : (
+                                  <Play size={14} fill="currentColor" color="currentColor" strokeWidth={2.2} style={{ marginLeft: 1 }} />
+                                )}
+                              </span>
                             </div>
-                          </>
-                        )}
-
-                        {currentLayoutId === 'grid' && (
-                          <div className="cc-grid-preview">
-                            <div className="mb-box">
-                              <small>{t('dock.music')}</small>
-                              <strong>{currentMedia.title || t('carousel.ready')}</strong>
-                            </div>
-                            <div className="mb-box">
-                              <small>{t('carousel.focus')}</small>
-                              <strong className="clock-number-text">25:00</strong>
-                            </div>
-                            <div className="mb-box">
-                              <small>{t('carousel.robo')}</small>
-                              <strong>{t('carousel.askRobo')}</strong>
-                            </div>
-                            <div className="mb-box">
-                              <small>{t('carousel.agenda')}</small>
-                              <strong>{t('carousel.nothingPlanned')}</strong>
-                            </div>
-                          </div>
-                        )}
-
-                        {currentLayoutId === 'dial' && (
-                          <div className="cc-dial-preview">
-                            <div className="cc-dial-art" />
-                            <div className="cc-dial-ring">
-                              <small>CLAUDE</small>
-                              <strong>{t('carousel.connect')}</strong>
-                              <span>{t('carousel.inSettings')}</span>
-                            </div>
-                          </div>
-                        )}
-
-                        {currentLayoutId === 'minimal' && (
-                          <div className="cc-minimal-preview">
-                            <div className="cc-big-clock" style={{ color: clockColor }}>
-                              {formatTimeHHMM(now)}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Right Neighbour Preview Card */}
-                      <div
-                        className="carousel-side-card right"
-                        onClick={() => {
-                          playRoboSound('tap', islandSettings.soundEffects !== false);
-                          setHomeLayoutIndex((i) => (i + 1) % 4);
-                        }}
-                      >
-                        <div className="cc-dial-preview">
-                          <div className="cc-dial-art" />
-                          <div className="cc-dial-ring">
-                            <small>CLAUDE</small>
-                            <strong>{t('carousel.connect')}</strong>
-                            <span>{t('carousel.inSettings')}</span>
                           </div>
                         </div>
-                      </div>
-                    </div>
-
-                    <div className="carousel-footer-bar">
-                      <strong className="carousel-layout-name">
-                        {t(`layout.${HOME_LAYOUTS[homeLayoutIndex].id}`)}
-                      </strong>
-                      <span className="carousel-layout-counter">
-                        {homeLayoutIndex + 1} / {HOME_LAYOUTS.length}
-                      </span>
-                      <button
-                        type="button"
-                        className="carousel-font-apps-btn"
-                        onClick={() => {
-                          playRoboSound('tap', islandSettings.soundEffects !== false);
-                          setIslandOverlay(null);
-                          setActiveTab('home');
-                          setIsCustomizingClock(true);
-                        }}
-                      >
-                        {t('carousel.fontAndApps')}
-                      </button>
-                    </div>
-                  </div>
+                      );
+                    }}
+                    playTap={() => playRoboSound('tap', islandSettings.soundEffects !== false)}
+                    t={t}
+                  />
                 ) : (
                   <div key={activeTab} className="tab-stage-enter">
                     {/* ============================================================
                         1. HOME TAB (Supports Clock / Grid / Dial / Minimal + Clock Customizer)
                         ============================================================ */}
                     {activeTab === 'home' && (
-                      <div className={`home-view ${isCustomizingClock ? 'is-clock-customizing' : ''}`}>
+                      <div className={`home-view ${isCustomizingClock ? 'is-clock-customizing' : `is-layout-${currentLayoutId}`}`}>
+                        {!isCustomizingClock && currentLayoutId === 'grid' ? (
+                          <GridHomeLayout
+                            now={now}
+                            currentMedia={currentMedia}
+                            timerSeconds={timerSeconds}
+                            timerRunning={timerRunning}
+                            focusMinutes={focusMinutes}
+                            agendaItems={agendaItems}
+                            notesList={notesList}
+                            bedoStatus={bedoStatus}
+                            bedoMicLevel={bedoMicLevel}
+                            roboMood={roboMood}
+                            roboReaction={roboReaction}
+                            islandSettings={islandSettings}
+                            documentVisible={documentVisible}
+                            islandMode={islandMode}
+                            langCode={langCode}
+                            t={t}
+                            onOpenMusic={() => {
+                              if (!currentMedia.hasSession) {
+                                playRoboSound('tap', islandSettings.soundEffects !== false);
+                              }
+                              setActiveTab('music');
+                            }}
+                            onTogglePlayPause={handlePlayPause}
+                            onOpenTimer={() => setActiveTab('timer')}
+                            onToggleTimer={() => {
+                              playRoboSound('tap', islandSettings.soundEffects !== false);
+                              setTimerRunning((r) => !r);
+                            }}
+                            onOpenBedo={() => {
+                              if (bedoStatus.paused) {
+                                lastBedoWakeAtRef.current = Date.now();
+                                window.twocode?.bedoSetPaused?.(false);
+                                setRoboMood('listening');
+                                triggerRoboReaction('happy', 5, 1100);
+                                playRoboSound('curious', islandSettings.soundEffects !== false);
+                              } else {
+                                playRoboSound('tap', islandSettings.soundEffects !== false);
+                              }
+                              setSelectedAiProvider('Bedo');
+                              setActiveTab('robo');
+                            }}
+                            onOpenAgenda={() => setActiveTab('agenda')}
+                            onOpenNotes={() => setActiveTab('note')}
+                          />
+                        ) : !isCustomizingClock && currentLayoutId === 'dial' ? (
+                          <DialHomeLayout
+                            now={now}
+                            clockDisplay={clockDisplay}
+                            clockColor={effectiveClockColor}
+                            timerRunning={timerRunning}
+                            timerSeconds={timerSeconds}
+                            focusMinutes={focusMinutes}
+                            currentMedia={currentMedia}
+                            langCode={langCode}
+                            t={t}
+                            onCustomizeClock={() => setIsCustomizingClock(true)}
+                            onOpenTab={(tab) => setActiveTab(tab)}
+                            onToggleTimer={() => {
+                              playRoboSound('tap', islandSettings.soundEffects !== false);
+                              setTimerRunning((r) => !r);
+                            }}
+                            onSelectFocusMinutes={(mins) => {
+                              playRoboSound('tap', islandSettings.soundEffects !== false);
+                              setFocusMinutes(mins);
+                              setTimerSeconds(mins * 60);
+                            }}
+                            onTogglePlayPause={handlePlayPause}
+                          />
+                        ) : !isCustomizingClock && currentLayoutId === 'minimal' ? (
+                          <MinimalHomeLayout
+                            clockDisplay={clockDisplay}
+                            clockFontIndex={clockFontIndex}
+                            clockColor={effectiveClockColor}
+                            clockScale={clockScale}
+                            timerRunning={timerRunning}
+                            timerSeconds={timerSeconds}
+                            currentMedia={currentMedia}
+                            onCustomizeClock={() => setIsCustomizingClock(true)}
+                            onOpenTab={(tab) => setActiveTab(tab)}
+                          />
+                        ) : (
+                        <>
                         <HeroClock
                           timeStr={clockDisplay.time}
                           suffix={clockDisplay.suffix}
@@ -7520,6 +7604,8 @@ export default function App() {
                             </div>
                           </>
                         )}
+                        </>
+                        )}
                       </div>
                     )}
 
@@ -7724,6 +7810,17 @@ export default function App() {
                         currentMedia={currentMedia}
                         active={islandMode === 'expanded' && activeTab === 'music'}
                         hasSyncedLyrics={hasSyncedLyrics}
+                        hasAvailableLyrics={Boolean(
+                          currentMedia.hasSession &&
+                          (currentMedia.lyrics || []).length > 0 &&
+                          activeLyricIndex >= 0
+                        )}
+                        lyricsEnabled={islandSettings.lyricsEnabled !== false}
+                        onToggleLyrics={() => {
+                          const next = islandSettings.lyricsEnabled === false;
+                          setIslandSettings((prev) => ({ ...prev, lyricsEnabled: next }));
+                          window.twocode?.saveSettings?.({ lyricsEnabled: next });
+                        }}
                         activeLyricIndex={activeLyricIndex}
                         primaryLine={primaryLine}
                         secondaryLine={secondaryLine}

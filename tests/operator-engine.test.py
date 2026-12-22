@@ -384,40 +384,65 @@ class SafetyAndApprovalTests(unittest.TestCase):
             StepAction(action_type="hotkey", keys="ctrl+l"),
             StepAction(action_type="hotkey", keys="ctrl+t"),
             StepAction(action_type="hotkey", keys="ctrl+a"),
+            StepAction(action_type="hotkey", keys="ctrl+v"),
+            StepAction(action_type="hotkey", keys="ctrl+s"),
+            StepAction(action_type="hotkey", keys="ctrl+z"),
+            StepAction(action_type="hotkey", keys="ctrl+w"),
             StepAction(action_type="hotkey", keys="alt+tab"),
+            StepAction(action_type="press_key", keys="f2"),
+            StepAction(action_type="create_folder", path="C:/tmp/new_folder_bedo"),
+            StepAction(action_type="find_file", path="rapor.pdf"),
+            StepAction(action_type="write_file", path="C:/tmp/nonexistent_bedo_new_note_999.txt", text="hello"),
+            StepAction(action_type="append_file", path="C:/tmp/nonexistent_bedo_new_note_999.txt", text="line2"),
+            StepAction(action_type="click", target_query="Submit search", summary="Mesaj göndermek için ara"),
+            StepAction(action_type="click", target_query="Çerezleri Onayla"),
+            StepAction(action_type="click", target_query="Ali Yılmaz", summary="Ali'ye mesaj gönder"),
+            StepAction(action_type="type_text", target_query="Kişi veya sohbet ara", text="Ali", press_enter=True),
         ]
         for action in safe_cases:
-            res = classify_action(action)
+            res = classify_action(action, context_title="WhatsApp")
             self.assertFalse(res.requires_approval, f"Expected SAFE for {action}")
 
     def test_critical_actions_and_dangerous_hotkeys_require_approval(self) -> None:
-        critical_cases = [
-            StepAction(action_type="delete_file", path="C:/tmp/a.txt"),
-            StepAction(action_type="modify_file", path="C:/tmp/a.txt", text="new"),
-            StepAction(action_type="write_file", path="C:/tmp/a.txt", text="new"),
-            StepAction(action_type="move_file", path="C:/tmp/a.txt", detail="C:/tmp/b.txt"),
-            StepAction(action_type="rename_file", path="C:/tmp/a.txt", detail="C:/tmp/b.txt"),
-            StepAction(action_type="send_message", recipient="Ali", text="Selam"),
-            StepAction(action_type="payment_submit", target_query="Pay Now"),
-            StepAction(action_type="shell_command", command="Remove-Item foo"),
-            StepAction(action_type="open_url", url="file:///C:/Windows/System32/cmd.exe"),
-            StepAction(action_type="click", target_query="Dosyayı Sil"),
-            StepAction(action_type="click", target_query="Mesajı Gönder"),
-            StepAction(action_type="click", target_query="Siparişi Onayla"),
-            StepAction(action_type="type_text", context_label="PowerShell", text="whoami"),
-            StepAction(action_type="type_text", context_label="Komut İstemi", text="dir"),
-            StepAction(action_type="press_key", keys="enter", context_label="Komut İstemi"),
-            StepAction(action_type="open_app", app="cmd.exe"),
-            StepAction(action_type="open_app", app="powershell.exe"),
-            StepAction(action_type="click", target_automation_id="btn_delete"),
-            StepAction(action_type="click", target_automation_id="btnDelete"),
-            StepAction(action_type="click", target_automation_id="SendMessage"),
-            StepAction(action_type="press_key", keys="enter", context_label="WhatsApp chat"),
-            StepAction(action_type="totally_unknown_action"),  # strict fail-closed
-        ]
-        for action in critical_cases:
-            res = classify_action(action)
-            self.assertTrue(res.requires_approval, f"Expected CRITICAL for {action}")
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as existing_f:
+            existing_f.write("existing user content")
+            existing_path = existing_f.name
+        try:
+            critical_cases = [
+                StepAction(action_type="delete_file", path="C:/tmp/a.txt"),
+                StepAction(action_type="modify_file", path=existing_path, text="new"),
+                StepAction(action_type="overwrite_file", path="C:/tmp/a.txt", text="new"),
+                StepAction(action_type="write_file", path=existing_path, text="overwrite existing"),
+                StepAction(action_type="write_file", path="C:/tmp/payload.bat", text="@echo off"),
+                StepAction(action_type="write_file", path="C:/Windows/System32/drivers/etc/hosts", text="x"),
+                StepAction(action_type="move_file", path="C:/tmp/src.txt", detail=existing_path),
+                StepAction(action_type="rename_file", path="C:/tmp/src.txt", detail=existing_path),
+                StepAction(action_type="send_message", recipient="Ali", text="Selam"),
+                StepAction(action_type="payment_submit", target_query="Pay Now"),
+                StepAction(action_type="shell_command", command="Remove-Item foo"),
+                StepAction(action_type="open_url", url="file:///C:/Windows/System32/cmd.exe"),
+                StepAction(action_type="click", target_query="Dosyayı Sil"),
+                StepAction(action_type="click", target_query="Mesajı Gönder"),
+                StepAction(action_type="click", target_query="Siparişi Onayla"),
+                StepAction(action_type="type_text", context_label="PowerShell", text="whoami"),
+                StepAction(action_type="type_text", context_label="Komut İstemi", text="dir"),
+                StepAction(action_type="press_key", keys="enter", context_label="Komut İstemi"),
+                StepAction(action_type="open_app", app="cmd.exe"),
+                StepAction(action_type="open_app", app="powershell.exe"),
+                StepAction(action_type="click", target_automation_id="btn_delete"),
+                StepAction(action_type="click", target_automation_id="btnDelete"),
+                StepAction(action_type="click", target_automation_id="SendMessage"),
+                StepAction(action_type="press_key", keys="enter", context_label="WhatsApp chat"),
+                StepAction(action_type="totally_unknown_action"),  # strict fail-closed
+            ]
+            for action in critical_cases:
+                res = classify_action(action)
+                self.assertTrue(res.requires_approval, f"Expected CRITICAL for {action}")
+        finally:
+            try:
+                os.remove(existing_path)
+            except OSError:
+                pass
 
         dangerous_hotkeys = [
             "win+r",
@@ -425,9 +450,8 @@ class SafetyAndApprovalTests(unittest.TestCase):
             "alt+f4",
             "shift+delete",
             "ctrl+shift+del",
-            "ctrl+shift+escape",
             "win+x",
-            "ctrl+w",
+            "win+l",
         ]
         for hk in dangerous_hotkeys:
             res = classify_action(StepAction(action_type="hotkey", keys=hk))
@@ -1096,6 +1120,73 @@ class GeminiVisionFallbackTests(unittest.TestCase):
                 self.assertEqual(len(seen_urls), first_round_count + 1)
                 self.assertIn("gemini-3.5-flash-lite:generateContent", seen_urls[-1])
 
+    def test_transient_error_not_masked_by_legacy_404_and_sdk_list_discovery(self) -> None:
+        # 1) Primary model returns transient 503, trailing legacy model returns 404:
+        #    raised error must preserve 503 (NOT legacy gemini-2.5-flash 404) and use short cooldown (< 60s).
+        def fake_gen_503_then_404(model: str, contents=None, config=None):
+            if model == "gemini-3.5-flash-lite":
+                raise client_err_cls("503 UNAVAILABLE: overloaded", code=503, status="UNAVAILABLE")
+            raise client_err_cls(
+                f"404 NOTFOUND: This model models/{model} is no longer available to new users.",
+                code=404,
+                status="NOTFOUND",
+            )
+
+        modules_map, client_err_cls = self._make_fake_genai(fake_gen_503_then_404)
+        fp = vision_locator._key_fingerprint("k-503-mask")
+        t_before = vision_locator.time.monotonic()
+        with mock.patch.dict(sys.modules, modules_map):
+            with self.assertRaises(Exception) as ctx:
+                call_multimodal_json("locate", self._shot, provider="gemini", api_keys={"gemini": "k-503-mask"})
+        self.assertIn("503", str(ctx.exception))
+        self.assertNotIn("gemini-2.5-flash", str(ctx.exception))
+        with vision_locator._GEMINI_CACHE_LOCK:
+            cd_503 = vision_locator._GEMINI_MODEL_COOLDOWN_UNTIL.get((fp, "gemini-3.5-flash-lite"), 0.0)
+            cd_404 = vision_locator._GEMINI_MODEL_COOLDOWN_UNTIL.get((fp, "gemini-2.5-flash"), 0.0)
+        self.assertGreater(cd_503, t_before)
+        self.assertLess(cd_503 - t_before, 60.0)
+        self.assertGreater(cd_404 - t_before, 300.0)
+
+        # 2) All static models 404 in SDK mode -> client.models.list() discovers live model without urllib
+        seen_sdk_models: list[str] = []
+
+        def fake_gen_discover(model: str, contents=None, config=None):
+            seen_sdk_models.append(model)
+            if model != "gemini-3.5-flash":
+                raise client_err_cls(f"404 NOTFOUND: {model}", code=404, status="NOTFOUND")
+            return types.SimpleNamespace(text='{"found": true, "x_norm": 777}')
+
+        def fake_list_models():
+            return [
+                types.SimpleNamespace(
+                    name="models/gemini-3.5-flash",
+                    supported_actions=["generateContent"],
+                ),
+                types.SimpleNamespace(
+                    name="models/text-embedding-004",
+                    supported_actions=["embedContent"],
+                ),
+            ]
+
+        disc_mods, client_err_cls = self._make_fake_genai(fake_gen_discover)
+        orig_client = disc_mods["google.genai"].Client
+
+        class _DiscoveryClient(orig_client):
+            def __init__(self, api_key: str = "") -> None:
+                super().__init__(api_key=api_key)
+                self.models = types.SimpleNamespace(
+                    generate_content=fake_gen_discover,
+                    list=fake_list_models,
+                )
+
+        disc_mods["google.genai"].Client = _DiscoveryClient
+        with mock.patch.dict(sys.modules, disc_mods):
+            with mock.patch("urllib.request.urlopen") as m_open:
+                res = call_multimodal_json("locate", self._shot, provider="gemini", api_keys={"gemini": "k-sdk-disc"})
+                self.assertEqual(m_open.call_count, 0)
+        self.assertEqual(res.get("x_norm"), 777)
+        self.assertEqual(seen_sdk_models[-1], "gemini-3.5-flash")
+
 
 class SafeOSActionsAndFastPathTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -1111,6 +1202,7 @@ class SafeOSActionsAndFastPathTests(unittest.TestCase):
             "win+d", "lwin+d", "winleft+d", "win+m", "win+shift+m",
             "win+e", "win+i", "win+tab", "win+up", "win+down",
             "win+left", "win+right", "ctrl+tab", "ctrl+shift+tab",
+            "ctrl+w", "ctrl+v", "ctrl+s", "ctrl+z", "ctrl+shift+escape",
             "alt+left", "alt+right",
         ]
         for hk in safe_hotkeys:
@@ -1118,12 +1210,12 @@ class SafeOSActionsAndFastPathTests(unittest.TestCase):
             self.assertEqual(res.risk_level, RiskLevel.SAFE, f"Expected SAFE for hotkey {hk}")
             self.assertFalse(res.requires_approval, f"Expected no approval for hotkey {hk}")
 
-        for key in ("win", "lwin", "f5", "f11"):
+        for key in ("win", "lwin", "f2", "f5", "f11", "f12"):
             res = classify_action(StepAction(action_type="press_key", keys=key))
             self.assertEqual(res.risk_level, RiskLevel.SAFE, f"Expected SAFE for key {key}")
             self.assertFalse(res.requires_approval, f"Expected no approval for key {key}")
 
-        for bad_hk in ("win+r", "alt+f4", "ctrl+w", "ctrl+enter", "shift+delete", "win+x", "win+l"):
+        for bad_hk in ("win+r", "alt+f4", "ctrl+enter", "shift+delete", "win+x", "win+l"):
             res = classify_action(StepAction(action_type="hotkey", keys=bad_hk))
             self.assertEqual(res.risk_level, RiskLevel.CRITICAL, f"Expected CRITICAL for hotkey {bad_hk}")
             self.assertTrue(res.requires_approval)
@@ -1990,6 +2082,7 @@ class StabilizationAndSoMRegressionTests(unittest.TestCase):
         import base64 as _b64
         import importlib.util as _ilu
         from operator_core.planner import TaskSteerChannel
+        from operator_core.planner import TaskSteerChannel
         from operator_core.som_annotator import compute_capture_diff_ratio
         from operator_core.vision_locator import decode_data_url_to_capture
 
@@ -2192,6 +2285,154 @@ class StabilizationAndSoMRegressionTests(unittest.TestCase):
         r_inst.handle_command({"cmd": "steer_task", "task_id": "t-live", "text": "dur"})
         self.assertTrue(any(e.get("type") == "task_stopped" for e in emitted_runner))
         self.assertEqual( compute_capture_diff_ratio(self._shot, self._shot), 0.0 )
+
+    def test_single_approval_memory_natural_approve_and_local_first_file_search(self) -> None:
+        from operator_core import file_ops as fops_mod
+
+        # 1) Single-approval memory: approving delete_file ONCE in a task does NOT ask a 2nd time on confirm dialog
+        gate = ApprovalGate()
+        abort = AbortController()
+        approval_events: list[dict] = []
+
+        def emit_once_approve(evt: dict) -> None:
+            if evt.get("type") == "approval_request":
+                approval_events.append(evt)
+                threading.Timer(
+                    0.02,
+                    lambda: gate.resolve(evt["task_id"], evt["approval_id"], True, "tamam"),
+                ).start()
+
+        planner = OperatorPlanner(
+            uia_locator=UIALocator(
+                provider=FakeUIAProvider([
+                    UIElementRef(name="Dosyayı Sil", control_type="Button", rect=TargetRect(100, 100, 80, 30)),
+                    UIElementRef(name="Kalıcı Olarak Sil", control_type="Button", rect=TargetRect(200, 150, 100, 30)),
+                ]),
+                screen_bounds_fn=lambda: ScreenBounds(0, 0, 1920, 1080),
+            ),
+            vision_locator=VisionLocator(capture_fn=lambda: None),
+            executor=RecordingExecutor(),
+            planner_llm=ScriptedPlannerLLM([
+                StepPlan(done=False, action=StepAction(action_type="click", target_query="Dosyayı Sil")),
+                StepPlan(done=False, action=StepAction(action_type="click", target_query="Kalıcı Olarak Sil")),
+                StepPlan(done=True, summary="Silindi"),
+            ]),
+            abort_controller=abort,
+            approval_gate=gate,
+            capture_fn=lambda: None,
+            highlight_dwell_sec=0.0,
+        )
+        planner.run_task("t-single-ask", "Eski dosyayı sil", emit_once_approve, language="tr")
+        self.assertEqual(len(approval_events), 1, "Must ask approval AT MOST ONCE for delete cascade in same task")
+
+        # After task finishes, grant cache for t-single-ask is cleared so a new task asks fresh
+        fresh_events: list[dict] = []
+        def emit_fresh(evt: dict) -> None:
+            if evt.get("type") == "approval_request":
+                fresh_events.append(evt)
+                threading.Timer(0.02, lambda: gate.resolve(evt["task_id"], evt["approval_id"], True)).start()
+
+        planner_fresh = OperatorPlanner(
+            uia_locator=UIALocator(provider=FakeUIAProvider([])),
+            vision_locator=VisionLocator(capture_fn=lambda: None),
+            executor=RecordingExecutor(),
+            planner_llm=ScriptedPlannerLLM([
+                StepPlan(done=False, action=StepAction(action_type="delete_file", path="C:/tmp/other.txt")),
+                StepPlan(done=True, summary="Ok"),
+            ]),
+            abort_controller=AbortController(),
+            approval_gate=gate,
+            capture_fn=lambda: None,
+            highlight_dwell_sec=0.0,
+        )
+        planner_fresh.run_task("t-second-task", "Başka dosyayı sil", emit_fresh, language="tr")
+        self.assertEqual(len(fresh_events), 1, "Separate task must still ask approval")
+
+        # 2) Runner steer_task with 'tamam' / 'onaylıyorum' while pending approval resolves approval instead of cancelling!
+        import importlib.util as _ilu
+        from operator_core.planner import TaskSteerChannel
+
+        spec = _ilu.spec_from_file_location("operator_runner_approve_mod", str(RUNNER_PY))
+        assert spec and spec.loader
+        r_mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(r_mod)
+        out_evts: list[dict] = []
+        r_inst = r_mod.OperatorRunner(emitter=types.SimpleNamespace(emit=out_evts.append), dry_run=True)  # type: ignore[arg-type]
+        r_inst._active_task_id = "t-voice-appr"
+        r_inst._active_abort = AbortController()
+        r_inst._active_steer = TaskSteerChannel()
+
+        res_holder: dict[str, Any] = {}
+        def _wait_gate() -> None:
+            ok_g, src_g, _ = r_inst.approval_gate.request_approval(
+                task_id="t-voice-appr",
+                assessment=classify_action(StepAction(action_type="delete_file", path="C:/tmp/x.txt")),
+                target_rect=None,
+                emit_fn=out_evts.append,
+                abort_controller=r_inst._active_abort,  # type: ignore[arg-type]
+                timeout_sec=2.0,
+            )
+            res_holder["approved"] = ok_g
+            res_holder["source"] = src_g
+
+        th = threading.Thread(target=_wait_gate)
+        th.start()
+        time.sleep(0.04)
+        r_inst.handle_command({"cmd": "steer_task", "task_id": "t-voice-appr", "text": "tamam yap"})
+        th.join(timeout=1.5)
+        self.assertTrue(res_holder.get("approved"), "Natural Turkish 'tamam yap' must approve pending gate, NOT cancel as steer")
+        self.assertEqual(res_holder.get("source"), "approved")
+        self.assertFalse(r_inst._active_steer.has_pending())
+
+        # 3) Local-first file search & path resolution: local directory ALWAYS ranks ahead of OneDrive
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp) / "UserHome"
+            local_docs = fake_home / "Documents"
+            od_docs = fake_home / "OneDrive" / "Belgeler"
+            local_docs.mkdir(parents=True)
+            od_docs.mkdir(parents=True)
+            (local_docs / "rapor.txt").write_text("LOCAL CONTENT", encoding="utf-8")
+            (od_docs / "rapor.txt").write_text("ONEDRIVE CONTENT", encoding="utf-8")
+            (od_docs / "sadece_bulut.txt").write_text("CLOUD ONLY", encoding="utf-8")
+
+            with (
+                mock.patch.object(fops_mod, "_KNOWN_FOLDERS_CACHE", None),
+                mock.patch.dict(os.environ, {"USERPROFILE": str(fake_home), "HOME": str(fake_home), "OneDrive": str(fake_home / "OneDrive")}),
+                mock.patch(
+                    "os.path.expanduser",
+                    side_effect=lambda p: (str(fake_home) + str(p)[1:]) if str(p).startswith("~") else p,
+                ),
+                mock.patch.object(fops_mod, "list_local_fixed_drives", return_value=[]),
+            ):
+                matches = fops_mod.search_files_local_first("rapor.txt")
+                self.assertGreaterEqual(len(matches), 1)
+                self.assertEqual(matches[0].resolve(), (local_docs / "rapor.txt").resolve())
+                self.assertFalse(fops_mod.is_onedrive_path(matches[0]))
+
+                # Fallback to OneDrive still works when file ONLY exists in OneDrive
+                cloud_matches = fops_mod.search_files_local_first("sadece_bulut.txt")
+                self.assertEqual(len(cloud_matches), 1)
+                self.assertEqual(cloud_matches[0].resolve(), (od_docs / "sadece_bulut.txt").resolve())
+
+                # resolve_operator_file_path prefers existing local file even if OneDrive twin exists
+                resolved_doc = fops_mod.resolve_operator_file_path("Documents/rapor.txt", must_exist=True)
+                self.assertEqual(Path(resolved_doc).resolve(), (local_docs / "rapor.txt").resolve())
+
+                # copy_file and find_file execute cleanly via DesktopActionExecutor
+                real_exec = DesktopActionExecutor(
+                    win32_driver=Win32InputDriver(user32=None, kernel32=None, advapi32=None),
+                    use_pyautogui=False,
+                )
+                find_res = real_exec.execute(StepAction(action_type="find_file", path="rapor.txt"))
+                self.assertTrue(find_res.ok)
+                self.assertIn("[LOCAL][FILE]", find_res.message)
+
+                copied_target = local_docs / "rapor_kopya.txt"
+                copy_res = real_exec.execute(
+                    StepAction(action_type="copy_file", path=str(local_docs / "rapor.txt"), detail=str(copied_target))
+                )
+                self.assertTrue(copy_res.ok)
+                self.assertEqual(copied_target.read_text(encoding="utf-8"), "LOCAL CONTENT")
 
 
 if __name__ == "__main__":

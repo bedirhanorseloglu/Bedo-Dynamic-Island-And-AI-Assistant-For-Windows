@@ -7,6 +7,14 @@ from operator_core.executor import (
     Win32InputDriver,
     uipi_error_message,
 )
+from operator_core.file_ops import (
+    get_known_user_folders,
+    get_local_user_folders,
+    is_onedrive_path,
+    resolve_operator_file_path,
+    run_file_action,
+    search_files_local_first,
+)
 from operator_core.models import (
     ExecutionResult,
     LocateStrategy,
@@ -27,6 +35,7 @@ from operator_core.planner import (
     HybridLocator,
     OperatorPlanner,
     PlannerLLM,
+    TaskSteerChannel,
 )
 from operator_core.safety import (
     AbortController,
@@ -78,6 +87,7 @@ __all__ = [
     "TargetPoint",
     "TargetRect",
     "TaskState",
+    "TaskSteerChannel",
     "UIALocator",
     "UIElementRef",
     "UIAProvider",
@@ -90,10 +100,16 @@ __all__ = [
     "classify_action",
     "ensure_dpi_awareness",
     "get_foreground_window_info",
+    "get_known_user_folders",
+    "get_local_user_folders",
     "get_virtual_screen_bounds",
+    "is_onedrive_path",
     "is_opaque_or_web_surface",
     "is_vision_capture_available",
     "map_normalized_to_physical",
     "normalize_hotkey",
+    "resolve_operator_file_path",
+    "run_file_action",
+    "search_files_local_first",
     "uipi_error_message",
 ]

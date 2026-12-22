@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronLeft, ChevronRight, Clock, Plus, Trash2, X } from 'lucide-react';
 import { useI18n } from './i18n';
+import { formatCalendarDate } from './calendar/calendarDateFormat.mjs';
 
 const HOUR_OFFSETS = [-2, -1, 0, 1, 2];
 
@@ -297,7 +298,7 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
                 </button>
                 <span className="agenda-event-time">{event.time || '09:00'}</span>
                 <i className="agenda-event-accent" />
-                <div><strong title={event.title || String(event)}>{event.title || event}</strong><small className={selectedDate === todayKey ? '' : 'clock-number-text'}>{selectedDate === todayKey ? t('agenda.today') : selectedDateObject.toLocaleDateString(locale, { day: 'numeric', month: 'long' })}</small></div>
+                <div><strong title={event.title || String(event)}>{event.title || event}</strong><small className={selectedDate === todayKey ? '' : 'clock-number-text'}>{selectedDate === todayKey ? t('agenda.today') : formatCalendarDate(selectedDate, { lang: locale })}</small></div>
                 <button type="button" className="agenda-event-delete" onClick={() => onDeleteEvent?.(event.id)} aria-label={t('agenda.deleteEventAria', { title: titleText })} title={t('agenda.deleteEvent')}><Trash2 size={14} /></button>
               </div>
               );

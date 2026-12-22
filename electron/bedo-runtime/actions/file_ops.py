@@ -1,20 +1,20 @@
 """
-Bilgisayar Geneli Dosya & Klasör Arama, Açma ve Oluşturma.
+Bilgisayar Geneli Dosya & Klasör Arama, Açma ve Oluşturma (Önce Lokal Bilgisayar, Sonra OneDrive Yedeği).
 """
 
 from __future__ import annotations
 
 import os
-import time
-from collections import deque
 from pathlib import Path
+import sys
 
 from actions.open_app import _clean_target_name, _fold_key, _get_special_folders
 
-_SKIP_DIRS = {
-    "windows", "$recycle.bin", "system volume information", "programdata",
-    "appdata", "node_modules", ".git", "__pycache__", "venv", ".venv",
-}
+_OP_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "operator"))
+if _OP_DIR not in sys.path:
+    sys.path.insert(0, _OP_DIR)
+
+from operator_core.file_ops import search_files_local_first  # noqa: E402
 
 
 def find_and_open(
@@ -30,75 +30,13 @@ def find_and_open(
     if not needle:
         return "Aranacak dosya veya klasör adı belirtilmedi."
 
-    folders = _get_special_folders()
-    roots: list[Path] = []
-    if search_root:
-        sr = Path(os.path.expandvars(os.path.expanduser(search_root.strip())))
-        if sr.exists():
-            roots.append(sr)
-    if not roots:
-        home = Path.home()
-        raw_roots = [
-            folders["desktop"],
-            home / "OneDrive" / "Masaüstü",
-            home / "OneDrive" / "Desktop",
-            home / "Desktop",
-            folders["downloads"],
-            folders["documents"],
-            folders["pictures"],
-            folders["videos"],
-            folders["music"],
-        ]
-        seen_roots: set[str] = set()
-        for r in raw_roots:
-            key = str(r).lower()
-            if key not in seen_roots and r.exists():
-                seen_roots.add(key)
-                roots.append(r)
-
-    exact_matches: list[Path] = []
-    partial_matches: list[Path] = []
-    deadline = time.monotonic() + timeout_sec
-
-    # Breadth-First Search (BFS): Masaüstü/Belgeler kök klasörleri milisaniyeler içinde bulunur
-    queue: deque[Path] = deque(r for r in roots if r.exists())
-    visited: set[str] = set()
-
-    while queue and time.monotonic() <= deadline:
-        current = queue.popleft()
-        cur_key = str(current).lower()
-        if cur_key in visited:
-            continue
-        visited.add(cur_key)
-
-        try:
-            with os.scandir(current) as it:
-                entries = list(it)
-        except OSError:
-            continue
-
-        subdirs: list[Path] = []
-        for entry in entries:
-            name = entry.name
-            if name.startswith(".") or name.lower() in _SKIP_DIRS:
-                continue
-            full_p = Path(entry.path)
-            folded = _fold_key(name)
-            stem_folded = _fold_key(Path(name).stem)
-            if folded == needle or stem_folded == needle:
-                exact_matches.append(full_p)
-            elif needle in folded:
-                partial_matches.append(full_p)
-            if entry.is_dir(follow_symlinks=False):
-                subdirs.append(full_p)
-
-        if exact_matches and open_first:
-            break
-        if len(exact_matches) + len(partial_matches) >= max_results * 2:
-            break
-        queue.extend(subdirs)
-
-    matches = (exact_matches + partial_matches)[:max_results]
+    matches = search_files_local_first(
+        cleaned,
+        search_root=search_root,
+        max_results=max_results,
+        timeout_sec=timeout_sec,
+        stop_on_first_exact=bool(open_first),
+    )
     if not matches:
         return f"'{cleaned}' ile eşleşen dosya veya klasör bulunamadı."
 

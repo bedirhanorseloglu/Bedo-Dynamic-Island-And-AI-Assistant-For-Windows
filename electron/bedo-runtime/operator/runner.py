@@ -38,6 +38,23 @@ _PURE_STOP_RE = re.compile(
     re.IGNORECASE,
 )
 
+_PURE_APPROVE_RE = re.compile(
+    r"^\s*(?:lütfen\s+|please\s+)?(?:"
+    r"onayla|onaylıyorum|onayliyorum|evet|evet\s+onayla|evet\s+yap|tamam|tamam\s+yap|"
+    r"olur|yap|yapabilirsin|devam|devam\s+et|izin\s+ver|izin\s+veriyorum|kabul|peki|"
+    r"ok|okay|yes|yep|sure|approve|approved|confirm|confirmed|proceed|go\s+ahead|do\s+it|allow"
+    r")[.!?]*\s*$",
+    re.IGNORECASE,
+)
+
+_PURE_REJECT_RE = re.compile(
+    r"^\s*(?:lütfen\s+|please\s+)?(?:"
+    r"reddet|reddediyorum|hayır|hayir|yok|yapma|sakın|sakin|izin\s+verme|istemiyorum|"
+    r"no|nope|reject|deny|don'?t|do\s+not"
+    r")[.!?]*\s*$",
+    re.IGNORECASE,
+)
+
 
 class StdioJsonEmitter:
     """Thread-safe JSON-Lines writer bound to original stdout."""
@@ -232,6 +249,22 @@ class OperatorRunner:
             if not steer_text and ref_cap is None:
                 return True
 
+            if steer_text and ref_cap is None and self.approval_gate.has_pending(active_id):
+                if _PURE_APPROVE_RE.match(steer_text):
+                    self.approval_gate.resolve_for_task(active_id, approved=True, reason=steer_text)
+                    self._emit_for_task(
+                        active_id,
+                        {"type": "approval_resolved", "task_id": active_id, "approved": True},
+                    )
+                    return True
+                if _PURE_REJECT_RE.match(steer_text):
+                    self.approval_gate.resolve_for_task(active_id, approved=False, reason=steer_text)
+                    self._emit_for_task(
+                        active_id,
+                        {"type": "approval_resolved", "task_id": active_id, "approved": False},
+                    )
+                    return True
+
             active_steer.push(text=steer_text, reference_capture=ref_cap)
             self.approval_gate.cancel_for_steer(task_id=active_id, reason=steer_text or "User steered task")
             is_en = active_lang.startswith("en")
@@ -416,6 +449,7 @@ class OperatorRunner:
                     },
                 )
         finally:
+            self.approval_gate.clear_task(task_id)
             with self._task_lock:
                 if self._active_task_id == task_id:
                     self._active_task_id = None

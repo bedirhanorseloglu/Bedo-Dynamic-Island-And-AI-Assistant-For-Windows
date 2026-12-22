@@ -1,0 +1,749 @@
+/* =========================================================
+   Modular Home Layouts (Grid / Dial / Minimal) & Carousel
+   ========================================================= */
+
+/* Shared truncation utility (also fixes carousel mini-card overflow) */
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.truncate > strong,
+.truncate > small,
+.truncate > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------
+   1. GRID LAYOUT (2x2 Apple Bento Widgets)
+   --------------------------------------------------------- */
+.home-grid-layout {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 2px 2px;
+  box-sizing: border-box;
+}
+
+.bento-widget {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 13px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  color: #ffffff;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.bento-widget:hover {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.bento-widget:active {
+  transform: scale(0.985);
+}
+
+.bento-widget-bg-art {
+  position: absolute;
+  inset: -16px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(22px) saturate(1.35);
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.bento-widget-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bento-kicker {
+  font-family: var(--font-family-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bento-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bento-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.58);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bento-big-num {
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.bento-media-cover {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.bento-media-cover.is-empty {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.bento-action-btn {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0b0c10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.bento-action-btn:hover {
+  transform: scale(1.06);
+}
+
+.bento-focus-ring-wrap {
+  position: relative;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bento-focus-ring-svg {
+  width: 38px;
+  height: 38px;
+  transform: rotate(-90deg);
+}
+
+.bento-focus-ring-btn {
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.14s ease;
+}
+
+.bento-focus-ring-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(1.05);
+}
+
+.bento-bedo-orb {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.bento-note-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.bento-widget-chevron {
+  color: rgba(255, 255, 255, 0.34);
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------
+   2. DIAL LAYOUT (Dual StandBy: Analog Clock + Smart Ring)
+   --------------------------------------------------------- */
+.home-dial-layout {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 14px;
+  padding: 6px 12px 4px;
+  box-sizing: border-box;
+}
+
+.dial-side-card {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.dial-side-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.dial-side-card:active {
+  transform: scale(0.985);
+}
+
+.analog-clock-face {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+}
+
+.analog-clock-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.analog-clock-digital {
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.analog-clock-date {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.52);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.smart-ring-wrap {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.smart-ring-svg {
+  width: 104px;
+  height: 104px;
+  transform: rotate(-90deg);
+}
+
+.smart-ring-center {
+  position: absolute;
+  inset: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.smart-ring-value {
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.smart-ring-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.smart-ring-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.smart-ring-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smart-ring-meta small {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.56);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smart-ring-pill-btn {
+  margin-top: 4px;
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.smart-ring-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.dial-duration-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.dial-duration-pill {
+  height: 20px;
+  min-width: 28px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.65);
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.dial-duration-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.dial-duration-pill.is-selected {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.92);
+  color: #0b0c10;
+}
+
+/* ---------------------------------------------------------
+   3. MINIMAL LAYOUT (Pure Calm StandBy Clock)
+   --------------------------------------------------------- */
+.home-view.is-layout-minimal {
+  padding-top: 0;
+  justify-content: center;
+}
+
+.home-minimal-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0 0;
+  box-sizing: border-box;
+}
+
+.home-minimal-layout .hero-clock {
+  margin: 0;
+  line-height: 0.92;
+  align-items: center;
+  justify-content: center;
+}
+
+.minimal-status-pill {
+  max-width: 78%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.minimal-status-pill:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+
+.minimal-status-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.minimal-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #34d399;
+  flex-shrink: 0;
+}
+
+.minimal-status-dot.is-focus {
+  background: #fbbf24;
+}
+
+/* ---------------------------------------------------------
+   4. CUSTOMIZE CAROUSEL POLISH
+   --------------------------------------------------------- */
+.carousel-card-preview-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.carousel-side-card .cc-big-clock {
+  font-size: 28px;
+}
+
+.carousel-side-card .cc-cards-row {
+  gap: 4px;
+}
+
+.carousel-side-card .cc-mini-card {
+  padding: 3px 5px;
+  border-radius: 6px;
+}
+
+.carousel-side-card .cc-mini-card strong {
+  font-size: 7.5px;
+}
+
+.carousel-side-card .cc-mini-card small {
+  font-size: 6px;
+}
+
+.carousel-side-card .cc-dial-analog {
+  width: 48px;
+  height: 48px;
+}
+
+.carousel-side-card .cc-dial-ring-svg {
+  width: 48px;
+  height: 48px;
+}
+
+.cc-minimal-preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.cc-minimal-sub {
+  font-size: 8px;
+  color: rgba(255, 255, 255, 0.56);
+  max-width: 82%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-dial-preview-v2 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 8px;
+  min-height: 0;
+}
+
+.cc-dial-analog {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.cc-dial-ring-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cc-dial-ring-svg {
+  width: 72px;
+  height: 72px;
+  transform: rotate(-90deg);
+}
+
+.cc-dial-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.cc-dial-ring-center strong {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-dial-ring-center small {
+  font-size: 6.5px;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.carousel-center-card {
+  overflow: hidden;
+  width: 344px;
+  height: 136px;
+  padding: 8px 10px 6px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+.carousel-center-card .cc-topbar {
+  width: 100%;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.customize-carousel-view {
+  padding: 8px 0 4px;
+  box-sizing: border-box;
+}
+
+.carousel-track-stage {
+  gap: 14px;
+  padding: 2px 0;
+  box-sizing: border-box;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 30px,
+    #000 calc(100% - 30px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 30px,
+    #000 calc(100% - 30px),
+    transparent 100%
+  );
+}
+
+.carousel-side-card {
+  width: 224px;
+  height: 84px;
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.carousel-snapshot-frame {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.carousel-snapshot-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.carousel-snapshot-canvas > .home-grid-layout,
+.carousel-snapshot-canvas > .home-dial-layout,
+.carousel-snapshot-canvas > .home-minimal-layout,
+.carousel-snapshot-canvas > .home-view {
+  width: 100%;
+  height: 100%;
+}
+
+.customize-carousel-view .cc-topbar,
+.customize-carousel-view .carousel-layout-counter {
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------
+   5. LIGHT THEME SUPPORT
+   --------------------------------------------------------- */
+:root[data-theme="light"] .bento-widget,
+:root[data-theme="light"] .dial-side-card {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .bento-widget:hover,
+:root[data-theme="light"] .dial-side-card:hover {
+  background: rgba(15, 23, 42, 0.075);
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+:root[data-theme="light"] .bento-title,
+:root[data-theme="light"] .bento-big-num,
+:root[data-theme="light"] .analog-clock-digital,
+:root[data-theme="light"] .smart-ring-value,
+:root[data-theme="light"] .smart-ring-meta strong {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .bento-kicker,
+:root[data-theme="light"] .bento-sub,
+:root[data-theme="light"] .analog-clock-date,
+:root[data-theme="light"] .smart-ring-label,
+:root[data-theme="light"] .smart-ring-meta small,
+:root[data-theme="light"] .bento-widget-chevron {
+  color: rgba(15, 23, 42, 0.56);
+}
+
+:root[data-theme="light"] .bento-action-btn {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .bento-focus-ring-btn,
+:root[data-theme="light"] .smart-ring-pill-btn,
+:root[data-theme="light"] .minimal-status-pill {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .bento-bedo-orb {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .bento-media-cover.is-empty {
+  background: rgba(15, 23, 42, 0.08);
+  color: rgba(15, 23, 42, 0.5);
+}

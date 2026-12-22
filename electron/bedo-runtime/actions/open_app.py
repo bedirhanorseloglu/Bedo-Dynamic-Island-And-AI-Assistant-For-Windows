@@ -135,24 +135,41 @@ def _read_shell_folder(value_name: str) -> Path | None:
     return None
 
 
+def _is_onedrive_path(p: Path | str) -> bool:
+    norm = str(p or "").replace("/", "\\").lower()
+    for env_key in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        ev = (os.environ.get(env_key) or "").strip().replace("/", "\\").rstrip("\\").lower()
+        if ev and (norm == ev or norm.startswith(ev + "\\")):
+            return True
+    return any(seg == "onedrive" or seg.startswith("onedrive -") for seg in norm.split("\\") if seg)
+
+
 def _get_special_folders() -> dict[str, Path]:
     home = Path.home()
     onedrive = Path(os.environ.get("OneDrive") or (home / "OneDrive"))
 
     def _pick(reg_name: str | None, *candidates: Path) -> Path:
+        # Local computer directories take priority over OneDrive redirects
+        for c in candidates:
+            if c.exists() and not _is_onedrive_path(c):
+                return c
         if reg_name:
             reg_path = _read_shell_folder(reg_name)
-            if reg_path is not None:
+            if reg_path is not None and not _is_onedrive_path(reg_path):
                 return reg_path
         for c in candidates:
             if c.exists():
                 return c
-        return candidates[-1]
+        if reg_name:
+            reg_path = _read_shell_folder(reg_name)
+            if reg_path is not None:
+                return reg_path
+        return candidates[0]
 
-    desktop = _pick("Desktop", onedrive / "Masaüstü", onedrive / "Desktop", home / "Desktop", home / "Masaüstü")
-    documents = _pick("Personal", onedrive / "Belgeler", onedrive / "Documents", home / "Documents")
-    downloads = _pick("{374DE290-123F-4565-9164-39C4925E467B}", home / "Downloads", onedrive / "İndirilenler", home / "İndirilenler")
-    pictures = _pick("My Pictures", onedrive / "Resimler", onedrive / "Pictures", home / "Pictures")
+    desktop = _pick("Desktop", home / "Desktop", home / "Masaüstü", onedrive / "Masaüstü", onedrive / "Desktop")
+    documents = _pick("Personal", home / "Documents", home / "Belgeler", onedrive / "Belgeler", onedrive / "Documents")
+    downloads = _pick("{374DE290-123F-4565-9164-39C4925E467B}", home / "Downloads", home / "İndirilenler", onedrive / "İndirilenler")
+    pictures = _pick("My Pictures", home / "Pictures", home / "Resimler", onedrive / "Resimler", onedrive / "Pictures")
     music = _pick("My Music", home / "Music", home / "Müzik")
     videos = _pick("My Video", home / "Videos", home / "Videolar")
 
@@ -202,12 +219,30 @@ def _resolve_folder_or_path(raw: str) -> Path | None:
     if low in folders and folders[low].exists():
         return folders[low]
 
-    # "Masaüstündeki X" veya doğrudan Masaüstü / İndirilenler / Belgeler içindeki alt klasör
+    # "Masaüstündeki X" veya doğrudan önce lokal kullanıcı klasörleri, bulamazsa OneDrive alt klasörleri
     sub_query = re.sub(r"^(?:masaüstündeki|masaustundeki|indirilenlerdeki|belgelerdeki)\s+", "", low).strip()
     if sub_query:
-        for base in (folders["desktop"], folders["downloads"], folders["documents"], folders["home"]):
-            if not base.exists():
+        home = Path.home()
+        onedrive = Path(os.environ.get("OneDrive") or (home / "OneDrive"))
+        search_bases = (
+            home / "Desktop",
+            home / "Masaüstü",
+            home / "Downloads",
+            home / "İndirilenler",
+            home / "Documents",
+            home / "Belgeler",
+            folders["home"],
+            onedrive / "Masaüstü",
+            onedrive / "Desktop",
+            onedrive / "Belgeler",
+            onedrive / "Documents",
+        )
+        seen_bases: set[str] = set()
+        for base in search_bases:
+            bkey = str(base).lower()
+            if bkey in seen_bases or not base.exists():
                 continue
+            seen_bases.add(bkey)
             try:
                 for entry in base.iterdir():
                     if _fold_key(entry.name) == sub_query or _fold_key(entry.stem) == sub_query:
