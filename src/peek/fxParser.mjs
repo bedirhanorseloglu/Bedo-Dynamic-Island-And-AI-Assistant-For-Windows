@@ -318,8 +318,10 @@ export function convertCurrencyOrGold(parsedInput, fxData, options = {}) {
       parts.push(usdStr);
       actions.push({
         id: 'copy',
-        labelTr: 'USD Kopyala',
-        labelEn: 'Copy USD',
+        labelTr: 'USD',
+        labelEn: 'USD',
+        tooltipTr: 'USD Kopyala',
+        tooltipEn: 'Copy USD',
         value: usdVal.toFixed(2),
       });
     }
@@ -329,8 +331,10 @@ export function convertCurrencyOrGold(parsedInput, fxData, options = {}) {
       parts.push(eurStr);
       actions.push({
         id: hasUsd ? 'copy-eur' : 'copy',
-        labelTr: 'EUR Kopyala',
-        labelEn: 'Copy EUR',
+        labelTr: 'EUR',
+        labelEn: 'EUR',
+        tooltipTr: 'EUR Kopyala',
+        tooltipEn: 'Copy EUR',
         value: eurVal.toFixed(2),
       });
     }

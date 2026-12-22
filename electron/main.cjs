@@ -2908,8 +2908,8 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
         : modeKey === 'operator-live' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
         ? Math.min(500, Math.max(320, Math.round(customBodyWidth)))
         // [/Bedo Operator]
-        : modeKey === 'peek' && typeof customBodyWidth === 'number' && customBodyWidth >= 200
-        ? Math.min(480, Math.max(340, Math.round(customBodyWidth)))
+        : modeKey === 'peek' && typeof customBodyWidth === 'number' && customBodyWidth >= 160
+        ? Math.min(480, Math.max(168, Math.round(customBodyWidth)))
         : baseTarget.bodyWidth,
     height:
       modeKey === 'expanded' && typeof customHeight === 'number' && customHeight >= 240

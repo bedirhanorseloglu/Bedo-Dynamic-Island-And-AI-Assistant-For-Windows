@@ -259,13 +259,95 @@ function formatMathDisplay(num, lang) {
   }).format(cleaned);
 }
 
-function formatVatDisplay(num, lang) {
-  const cleaned = cleanFloat(num);
-  const locale = lang === 'en' ? 'en-US' : 'tr-TR';
-  return new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(cleaned);
+function formatExpressionSubtitle(expr) {
+  const tokens = [];
+  let i = 0;
+
+  while (i < expr.length) {
+    const ch = expr[i];
+
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+
+    if (/\d/.test(ch)) {
+      let end = i;
+      while (end < expr.length && /[\d.,]/.test(expr[end])) {
+        end += 1;
+      }
+      tokens.push({ type: 'num', value: expr.slice(i, end) });
+      i = end;
+      continue;
+    }
+
+    if (ch === '*' || ch === '×') {
+      tokens.push({ type: 'op', value: '×' });
+      i += 1;
+      continue;
+    }
+
+    if (ch === '/' || ch === '÷') {
+      tokens.push({ type: 'op', value: '÷' });
+      i += 1;
+      continue;
+    }
+
+    if (ch === '+' || ch === '-' || ch === '%' || ch === '(' || ch === ')') {
+      tokens.push({ type: 'op', value: ch });
+      i += 1;
+      continue;
+    }
+
+    return expr;
+  }
+
+  let out = '';
+  for (let idx = 0; idx < tokens.length; idx += 1) {
+    const token = tokens[idx];
+    const prev = idx > 0 ? tokens[idx - 1] : null;
+    const next = idx < tokens.length - 1 ? tokens[idx + 1] : null;
+
+    if (token.type === 'op' && token.value === '(') {
+      out += '(';
+      continue;
+    }
+
+    if (token.type === 'op' && token.value === ')') {
+      out += ')';
+      continue;
+    }
+
+    if (token.type === 'op' && token.value === '%') {
+      const nextStartsFactor =
+        next &&
+        (next.type === 'num' ||
+          (next.type === 'op' && (next.value === '(' || next.value === '+' || next.value === '-')));
+      out += nextStartsFactor ? ' % ' : '%';
+      continue;
+    }
+
+    if (token.type === 'op' && (token.value === '+' || token.value === '-')) {
+      const isUnary =
+        !prev ||
+        (prev.type === 'op' && prev.value !== ')');
+      if (isUnary) {
+        out += token.value;
+      } else {
+        out += ` ${token.value} `;
+      }
+      continue;
+    }
+
+    if (token.type === 'op' && (token.value === '×' || token.value === '÷')) {
+      out += ` ${token.value} `;
+      continue;
+    }
+
+    out += token.value;
+  }
+
+  return out.trim();
 }
 
 export function parseMathPeek(text, options = {}) {
@@ -285,20 +367,9 @@ export function parseMathPeek(text, options = {}) {
   if (rawResult === null || !Number.isFinite(rawResult)) return null;
 
   const result = cleanFloat(rawResult);
-  const vatRate = typeof options.vatRate === 'number' && options.vatRate > 0 ? options.vatRate : 0.2;
-  const vatPct = Math.round(vatRate * 100);
-  const vatIncluded = cleanFloat(result * (1 + vatRate));
-  const vatExcluded = cleanFloat(result / (1 + vatRate));
-
   const lang = options.lang === 'en' ? 'en' : 'tr';
   const title = formatMathDisplay(result, lang);
-  const incStr = formatVatDisplay(vatIncluded, lang);
-  const excStr = formatVatDisplay(vatExcluded, lang);
-
-  const subtitle =
-    lang === 'en'
-      ? `+${vatPct}% VAT: ${incStr} · Excl.: ${excStr}`
-      : `+%${vatPct} KDV: ${incStr} · Hariç: ${excStr}`;
+  const subtitle = formatExpressionSubtitle(expr);
 
   return {
     id: `peek_math_${result}`,
@@ -306,7 +377,6 @@ export function parseMathPeek(text, options = {}) {
     sourceText: trimmed,
     title,
     subtitle,
-    badge: lang === 'en' ? `VAT ${vatPct}%` : `KDV %${vatPct}`,
     actions: [
       {
         id: 'copy',
@@ -314,19 +384,10 @@ export function parseMathPeek(text, options = {}) {
         labelEn: 'Copy Result',
         value: String(result),
       },
-      {
-        id: 'copy-vat-included',
-        labelTr: `KDV Dahil`,
-        labelEn: `Incl. VAT`,
-        value: String(Number(vatIncluded.toFixed(2))),
-      },
     ],
     meta: {
       expression: expr,
       result,
-      vatRate,
-      vatIncluded: Number(vatIncluded.toFixed(4)),
-      vatExcluded: Number(vatExcluded.toFixed(4)),
     },
   };
 }

@@ -356,6 +356,45 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 40px;
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab {
+  height: auto;
+  gap: 8px;
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab .music-service-logo-btn {
+  height: 34px;
+  max-height: 34px;
+  border-radius: 999px;
+  padding: 0 14px;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab .music-service-logo-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab .music-service-logo-btn:hover {
+  transform: scale(1.02);
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab .music-service-logo-btn:active {
+  transform: scale(0.97);
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab .music-picker-close-btn {
+  width: 34px;
+  height: 34px;
+}
+
+.music-view.theme-apple-music .music-service-picker-row.in-music-tab .music-picker-close-btn:active {
+  transform: scale(0.92);
 }
 
 .music-am-left-spacer {

@@ -26,8 +26,9 @@ public static class WinFocusHelper {
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool GetWindowPlacement(IntPtr hWnd, ref WINDOWPLACEMENT lpwndpl);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
@@ -44,12 +45,33 @@ public static class WinFocusHelper {
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 
+    private const int SW_SHOWMAXIMIZED = 3;
+    private const int SW_SHOW = 5;
+    private const int SW_RESTORE = 9;
+    private const int WPF_RESTORETOMAXIMIZED = 0x0002;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT {
+        public int X;
+        public int Y;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT {
         public int Left;
         public int Top;
         public int Right;
         public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPLACEMENT {
+        public int length;
+        public int flags;
+        public int showCmd;
+        public POINT ptMinPosition;
+        public POINT ptMaxPosition;
+        public RECT rcNormalPosition;
     }
 
     public class WinInfo {
@@ -136,15 +158,23 @@ public static class WinFocusHelper {
         return IntPtr.Zero;
     }
 
+    private static void RestoreIfMinimized(IntPtr hWnd) {
+        if (!IsIconic(hWnd)) return;
+        WINDOWPLACEMENT wp = new WINDOWPLACEMENT();
+        wp.length = Marshal.SizeOf(typeof(WINDOWPLACEMENT));
+        bool shouldMaximize = false;
+        if (GetWindowPlacement(hWnd, ref wp)) {
+            shouldMaximize = (wp.flags & WPF_RESTORETOMAXIMIZED) != 0;
+        }
+        ShowWindow(hWnd, shouldMaximize ? SW_SHOWMAXIMIZED : SW_RESTORE);
+        System.Threading.Thread.Sleep(45);
+    }
+
     public static bool FocusWindow(IntPtr hWnd) {
         if (hWnd == IntPtr.Zero) return false;
         try { AllowSetForegroundWindow(-1); } catch {}
         bool wasTopmost = (GetWindowLong(hWnd, -20) & 0x00000008) != 0;
-        if (IsIconic(hWnd)) {
-            ShowWindow(hWnd, 9); // SW_RESTORE
-            ShowWindowAsync(hWnd, 9);
-            System.Threading.Thread.Sleep(45);
-        }
+        RestoreIfMinimized(hWnd);
         BringWindowToTop(hWnd);
         bool ok = SetForegroundWindow(hWnd);
         if (!ok || GetForegroundWindow() != hWnd) {
@@ -164,9 +194,9 @@ public static class WinFocusHelper {
                     attachedTarget = AttachThreadInput(curTid, targetTid, true);
                 }
                 if (IsIconic(hWnd)) {
-                    ShowWindow(hWnd, 9);
-                } else {
-                    ShowWindow(hWnd, 5); // SW_SHOW
+                    RestoreIfMinimized(hWnd);
+                } else if (!IsWindowVisible(hWnd)) {
+                    ShowWindow(hWnd, SW_SHOW);
                 }
                 // Raise window physically to top of normal Z-order even if Windows foreground lock resists
                 if (!wasTopmost) {
@@ -175,7 +205,9 @@ public static class WinFocusHelper {
                 }
                 BringWindowToTop(hWnd);
                 SetForegroundWindow(hWnd);
-                SwitchToThisWindow(hWnd, true);
+                if (GetForegroundWindow() != hWnd && !IsIconic(hWnd)) {
+                    SwitchToThisWindow(hWnd, true);
+                }
             } finally {
                 if (attachedTarget) AttachThreadInput(curTid, targetTid, false);
                 if (attachedFg) AttachThreadInput(curTid, fgTid, false);

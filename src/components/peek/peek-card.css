@@ -1,25 +1,33 @@
 /* ==========================================================================
-   Contextual Peek — Pure Apple Dynamic Island Language
-   Minimal surface, zero clutter, segmented micro-actions, seamless morph.
+   Contextual Peek — Bedo Apple Liquid Glass Design System
+   Translucent frosted glass, kind-reactive ambient bloom, luminous edge rim,
+   sculpted glass orbs, and compact optical rhythm matching state-battery /
+   state-hud / state-notif-toast / state-music-bar.
    ========================================================================== */
 
-/* 1. Island Shell — Seamless Morph from Idle Notch or Floating Pill */
+/* 1. Island Shell — Seamless Liquid Glass Morph */
 .notch-morph-shell.state-peek {
   width: var(--dynamic-peek-w, 268px);
   height: var(--dynamic-peek-h, 56px);
   border-radius: 0 0 22px 22px;
   cursor: default;
   transform-origin: top center;
-  --peek-accent-rgb: 255, 255, 255;
-  --peek-accent-hex: #ffffff;
-  background: var(--shell-liquid-sheen), var(--shell-liquid-body);
-  backdrop-filter: blur(32px) saturate(185%);
-  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  --peek-accent-rgb: 110, 142, 185;
+  --shell-border-tint: var(--peek-accent-rgb);
+  background:
+    radial-gradient(
+      ellipse 86% 54% at 50% 112%,
+      rgba(var(--peek-accent-rgb), 0.22) 0%,
+      rgba(var(--peek-accent-rgb), 0.07) 48%,
+      transparent 76%
+    ),
+    rgba(12, 15, 22, 0.48);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
   box-shadow:
-    inset 0 10px 14px -8px rgba(0, 0, 0, 0.85),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.11),
-    0 14px 34px rgba(0, 0, 0, 0.46),
-    0 3px 10px rgba(0, 0, 0, 0.26);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 6px rgba(var(--peek-accent-rgb), 0.18),
+    0 12px 28px rgba(0, 0, 0, 0.34);
   transition:
     width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
     height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
@@ -29,47 +37,100 @@
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-math) {
+  --peek-accent-rgb: 167, 139, 250;
+}
+
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-currency) {
+  --peek-accent-rgb: 52, 211, 153;
+}
+
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-gold) {
+  --peek-accent-rgb: 245, 196, 81;
+}
+
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-unit) {
+  --peek-accent-rgb: 56, 189, 248;
+}
+
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-time) {
+  --peek-accent-rgb: 96, 165, 250;
+}
+
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-duration) {
+  --peek-accent-rgb: 192, 132, 252;
+}
+
+.notch-morph-shell.state-peek:has(.peek-card.is-kind-url) {
+  --peek-accent-rgb: 45, 212, 191;
+}
+
 .notch-morph-shell.style-floating.state-peek {
-  border-radius: 999px;
+  border-radius: 22px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    0 16px 38px rgba(0, 0, 0, 0.52),
-    0 4px 12px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 6px rgba(var(--peek-accent-rgb), 0.18),
+    0 14px 34px rgba(0, 0, 0, 0.42);
 }
 
 .notch-morph-shell.state-peek::before {
-  border-color: rgba(255, 255, 255, 0.10);
+  border-color: rgba(var(--peek-accent-rgb), 0.24);
   border-top: none;
-  box-shadow: none;
+  box-shadow:
+    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
+    inset 0 0 14px rgba(255, 255, 255, 0.04);
 }
 
 .notch-morph-shell.style-floating.state-peek::before {
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 
+/* Signature Bedo 1px bottom specular refraction beam */
 .notch-morph-shell.state-peek::after {
-  content: none;
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.30) 30%,
+    rgba(255, 255, 255, 0.48) 50%,
+    rgba(255, 255, 255, 0.30) 70%,
+    transparent 100%
+  );
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 41;
 }
 
-/* Color Previewer — Restrained Chromatic Rim */
+/* Color Previewer — Chromatic Liquid Glass Rim */
 .notch-morph-shell.state-peek.is-color-peek {
   background:
     radial-gradient(
-      circle at 10% 50%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.20) 0%,
-      transparent 42%
+      circle at 12% 50%,
+      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.24) 0%,
+      transparent 44%
     ),
-    var(--shell-liquid-sheen),
-    var(--shell-liquid-body);
+    radial-gradient(
+      ellipse 86% 54% at 50% 112%,
+      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.22) 0%,
+      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.07) 48%,
+      transparent 76%
+    ),
+    rgba(12, 15, 22, 0.48);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 14px 36px rgba(0, 0, 0, 0.50),
-    0 0 0 0.75px rgba(var(--peek-accent-rgb, 10, 132, 255), 0.42);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 7px rgba(var(--peek-accent-rgb, 10, 132, 255), 0.22),
+    0 12px 30px rgba(0, 0, 0, 0.36);
 }
 
 .notch-morph-shell.state-peek.is-color-peek::before {
-  border-color: color-mix(in srgb, var(--peek-accent-hex, #0a84ff) 48%, rgba(255, 255, 255, 0.12));
+  border-color: color-mix(in srgb, var(--peek-accent-hex, #0a84ff) 46%, rgba(255, 255, 255, 0.14));
 }
 
 /* 2. Morph Layer — Emerges from Within the Island */
@@ -110,8 +171,8 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 0 13px;
   overflow: hidden;
   user-select: none;
   isolation: isolate;
@@ -120,8 +181,8 @@
 .peek-specular-top {
   position: absolute;
   top: 0;
-  left: 18%;
-  right: 18%;
+  left: 16%;
+  right: 16%;
   height: 1px;
   pointer-events: none;
   z-index: 2;
@@ -131,7 +192,7 @@
     rgba(255, 255, 255, 0.22) 50%,
     transparent 100%
   );
-  opacity: 0.65;
+  opacity: 0.6;
 }
 
 .peek-color-bloom {
@@ -146,74 +207,86 @@
   );
 }
 
-/* Left Orb Anchor */
+/* Left Sculpted Glass Orb Anchor */
 .peek-card-anchor {
   position: relative;
   z-index: 1;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .peek-orb-anchor {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 620;
   line-height: 1;
   letter-spacing: -0.02em;
-  background: rgba(255, 255, 255, 0.09);
-  color: rgba(255, 255, 255, 0.90);
+  border: 1px solid rgba(var(--peek-card-rgb, 255, 255, 255), 0.28);
+  background: rgba(var(--peek-card-rgb, 255, 255, 255), 0.16);
+  color: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3px 10px rgba(0, 0, 0, 0.22);
 }
 
 .peek-orb-anchor.is-currency {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.30);
+  color: #6ee7b7;
   font-size: 15px;
-  color: #ffffff;
 }
 
 .peek-orb-anchor.is-gold {
-  background: rgba(245, 196, 81, 0.16);
-  color: #f6c95e;
+  background: rgba(245, 196, 81, 0.17);
+  border-color: rgba(245, 196, 81, 0.32);
+  color: #fcd34d;
   font-size: 11px;
   font-weight: 700;
 }
 
 .peek-orb-anchor.is-math {
-  background: rgba(167, 139, 250, 0.16);
-  color: #c4b5fd;
-  font-size: 16px;
+  background: rgba(167, 139, 250, 0.18);
+  border-color: rgba(167, 139, 250, 0.32);
+  color: #d8b4fe;
+  font-size: 16.5px;
 }
 
 .peek-orb-anchor.is-unit {
-  background: rgba(56, 189, 248, 0.15);
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.30);
   color: #7dd3fc;
 }
 
 .peek-orb-anchor.is-time {
-  background: rgba(96, 165, 250, 0.15);
+  background: rgba(96, 165, 250, 0.16);
+  border-color: rgba(96, 165, 250, 0.30);
   color: #93c5fd;
 }
 
 .peek-orb-anchor.is-duration {
-  background: rgba(192, 132, 252, 0.16);
+  background: rgba(192, 132, 252, 0.17);
+  border-color: rgba(192, 132, 252, 0.30);
   color: #d8b4fe;
 }
 
 .peek-orb-anchor.is-url {
-  background: rgba(45, 212, 191, 0.15);
+  background: rgba(45, 212, 191, 0.16);
+  border-color: rgba(45, 212, 191, 0.30);
   color: #5eead4;
 }
 
 .peek-color-orb {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   box-shadow:
     inset 0 1.5px 3px rgba(255, 255, 255, 0.36),
@@ -221,7 +294,7 @@
     0 2px 10px rgba(var(--peek-card-rgb, 10, 132, 255), 0.44);
 }
 
-/* Center Typography — Quiet, Sharp, Uncluttered */
+/* Center Typography — Crisp, Optical, Uncluttered */
 .peek-card-body {
   position: relative;
   z-index: 1;
@@ -234,8 +307,7 @@
 }
 
 .peek-card-title {
-  display: flex;
-  align-items: baseline;
+  display: block;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -244,41 +316,81 @@
   line-height: 1.15;
 }
 
+.peek-title-segment {
+  white-space: nowrap;
+}
+
+.peek-title-prefix {
+  margin-right: 1px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.peek-title-sep {
+  display: inline-block;
+  margin: 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.30);
+}
+
 .peek-title-head {
-  font-size: 15.5px;
-  font-weight: 630;
-  letter-spacing: -0.028em;
-  color: rgba(255, 255, 255, 0.97);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: rgba(255, 255, 255, 0.98);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
 }
 
 .peek-title-decimal {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 520;
   letter-spacing: -0.015em;
-  color: rgba(255, 255, 255, 0.50);
+  color: rgba(255, 255, 255, 0.54);
 }
 
 .peek-title-unit {
   margin-left: 4px;
   font-size: 11px;
-  font-weight: 520;
+  font-weight: 540;
   letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.peek-card-title.is-multi .peek-title-head {
+  font-size: 15px;
+}
+
+.peek-card-title.is-multi .peek-title-prefix {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.peek-card-title.is-multi .peek-title-decimal {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.54);
+}
+
+.peek-card-title.is-multi .peek-title-unit {
+  font-size: 10.5px;
 }
 
 .peek-card-subtitle {
   font-size: 11px;
-  font-weight: 450;
+  font-weight: 480;
   letter-spacing: -0.005em;
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(255, 255, 255, 0.56);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Right Actions — Tactile Orb or Single Segmented Control */
+/* Right Actions — Tactile Liquid Glass Orb or Segmented Control */
 .peek-card-actions {
   position: relative;
   z-index: 2;
@@ -289,10 +401,13 @@
 
 .peek-card-actions.is-segmented {
   padding: 2px;
-  gap: 1px;
+  gap: 2px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 12px rgba(0, 0, 0, 0.22);
 }
 
 .peek-copy-orb {
@@ -302,45 +417,53 @@
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  border: none;
-  background: rgba(255, 255, 255, 0.085);
-  color: rgba(255, 255, 255, 0.80);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 10px rgba(0, 0, 0, 0.20);
   cursor: pointer;
   -webkit-app-region: no-drag;
   transition:
     background 0.16s ease,
+    border-color 0.16s ease,
     color 0.16s ease,
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .peek-copy-orb:hover {
   background: rgba(255, 255, 255, 0.17);
+  border-color: rgba(255, 255, 255, 0.24);
   color: #ffffff;
+  transform: scale(1.05);
 }
 
 .peek-copy-orb:active {
-  transform: scale(0.88);
+  transform: scale(0.90);
 }
 
 .peek-copy-orb.is-copied {
   background: rgba(52, 211, 153, 0.22);
-  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
 }
 
 .peek-seg-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 9px;
   border-radius: 999px;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 10px;
-  font-weight: 580;
-  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -351,8 +474,28 @@
     transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.peek-card-actions.is-segmented .peek-seg-btn + .peek-seg-btn::before {
+  content: '';
+  position: absolute;
+  left: -1.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.peek-card-actions.is-segmented .peek-seg-btn:hover::before,
+.peek-card-actions.is-segmented .peek-seg-btn:hover + .peek-seg-btn::before,
+.peek-card-actions.is-segmented .peek-seg-btn.is-copied::before,
+.peek-card-actions.is-segmented .peek-seg-btn.is-copied + .peek-seg-btn::before {
+  opacity: 0;
+}
+
 .peek-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.15);
   color: #ffffff;
 }
 
@@ -366,6 +509,7 @@
   font-size: 11px;
   background: rgba(255, 255, 255, 0.94);
   color: #09090c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
 }
 
 .peek-seg-btn.is-primary:hover {
@@ -384,18 +528,18 @@
   outline-offset: 1px;
 }
 
-/* 4. Whisper Countdown Beam */
+/* 4. Kind-Tinted Whisper Countdown Beam */
 .peek-whisper-track {
   position: absolute;
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 52%;
+  width: 56%;
   height: 1.5px;
   border-radius: 999px;
   overflow: hidden;
   pointer-events: none;
-  z-index: 3;
+  z-index: 42;
 }
 
 .peek-whisper-bar {
@@ -406,7 +550,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.45) 50%,
+    rgba(var(--peek-card-rgb, 255, 255, 255), 0.75) 50%,
     transparent 100%
   );
   animation: peekWhisperScale var(--peek-total-ms, 4500ms) linear forwards;
@@ -419,7 +563,7 @@
     var(--peek-card-hex, #0a84ff) 50%,
     transparent 100%
   );
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .peek-card.is-paused .peek-whisper-bar,
@@ -430,7 +574,7 @@
 @keyframes peekWhisperScale {
   from {
     transform: scaleX(1);
-    opacity: 0.9;
+    opacity: 0.95;
   }
   to {
     transform: scaleX(0);
@@ -439,51 +583,69 @@
 }
 
 /* ==========================================================================
-   5. LIGHT LIQUID GLASS THEME
+   5. LIGHT LIQUID GLASS THEME (Matches src/theme/light-shell-and-hud.css)
    ========================================================================== */
 :root[data-theme="light"] .notch-morph-shell.state-peek,
 [data-theme='light'] .notch-morph-shell.state-peek {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, calc(var(--island-bg-opacity, 0.76) * 0.98)) 0%,
-    rgba(242, 245, 251, calc(var(--island-bg-opacity, 0.76) * 0.94)) 100%
-  );
-  backdrop-filter: blur(32px) saturate(190%) brightness(1.05);
-  -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.05);
+  background:
+    radial-gradient(
+      ellipse 90% 58% at 50% 110%,
+      rgba(var(--peek-accent-rgb), 0.30) 0%,
+      rgba(var(--peek-accent-rgb), 0.11) 50%,
+      transparent 80%
+    ),
+    rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.84));
+  backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 14px 32px rgba(15, 23, 42, 0.14),
-    0 3px 10px rgba(15, 23, 42, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    inset 0 -2px 10px rgba(var(--peek-accent-rgb), 0.22),
+    0 14px 32px rgba(15, 23, 42, 0.15);
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-peek::before,
 [data-theme='light'] .notch-morph-shell.state-peek::before {
-  border-color: rgba(15, 23, 42, 0.08);
+  border-color: rgba(var(--peek-accent-rgb), 0.22);
   border-top: none;
+  box-shadow: inset 0 -1px 2px rgba(255, 255, 255, 0.72);
 }
 
 :root[data-theme="light"] .notch-morph-shell.style-floating.state-peek::before,
 [data-theme='light'] .notch-morph-shell.style-floating.state-peek::before {
-  border-top: 1px solid rgba(255, 255, 255, 0.95);
+  border-top: 1px solid rgba(255, 255, 255, 0.90);
+}
+
+:root[data-theme="light"] .notch-morph-shell.state-peek::after,
+[data-theme='light'] .notch-morph-shell.state-peek::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 28%,
+    rgba(var(--peek-accent-rgb), 0.72) 50%,
+    rgba(255, 255, 255, 0.55) 72%,
+    transparent 100%
+  );
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-peek.is-color-peek,
 [data-theme='light'] .notch-morph-shell.state-peek.is-color-peek {
   background:
     radial-gradient(
-      circle at 10% 50%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.16) 0%,
-      transparent 42%
+      circle at 12% 50%,
+      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.18) 0%,
+      transparent 44%
     ),
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, calc(var(--island-bg-opacity, 0.76) * 0.99)) 0%,
-      rgba(242, 245, 251, calc(var(--island-bg-opacity, 0.76) * 0.95)) 100%
-    );
+    radial-gradient(
+      ellipse 90% 58% at 50% 110%,
+      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.30) 0%,
+      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.11) 50%,
+      transparent 80%
+    ),
+    rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.86));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 14px 34px rgba(15, 23, 42, 0.14),
-    0 0 0 0.75px rgba(var(--peek-accent-rgb, 10, 132, 255), 0.36);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -2px 10px rgba(var(--peek-accent-rgb, 10, 132, 255), 0.24),
+    0 14px 34px rgba(15, 23, 42, 0.16);
 }
 
 :root[data-theme="light"] .peek-specular-top,
@@ -491,7 +653,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.92) 50%,
+    rgba(255, 255, 255, 0.88) 50%,
     transparent 100%
   );
 }
@@ -499,102 +661,139 @@
 :root[data-theme="light"] .peek-orb-anchor,
 [data-theme='light'] .peek-orb-anchor {
   background: rgba(15, 23, 42, 0.065);
-  color: rgba(15, 23, 42, 0.78);
+  border-color: rgba(15, 23, 42, 0.10);
+  color: rgba(15, 23, 42, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-currency,
 [data-theme='light'] .peek-orb-anchor.is-currency {
-  color: #0f172a;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: #059669;
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-gold,
 [data-theme='light'] .peek-orb-anchor.is-gold {
-  background: rgba(217, 119, 6, 0.13);
+  background: rgba(217, 119, 6, 0.14);
+  border-color: rgba(217, 119, 6, 0.28);
   color: #b45309;
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-math,
 [data-theme='light'] .peek-orb-anchor.is-math {
-  background: rgba(124, 58, 237, 0.11);
+  background: rgba(124, 58, 237, 0.12);
+  border-color: rgba(124, 58, 237, 0.26);
   color: #6d28d9;
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-unit,
 [data-theme='light'] .peek-orb-anchor.is-unit {
-  background: rgba(2, 132, 199, 0.11);
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.26);
   color: #0369a1;
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-time,
 [data-theme='light'] .peek-orb-anchor.is-time {
-  background: rgba(37, 99, 235, 0.11);
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.26);
   color: #1d4ed8;
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-duration,
 [data-theme='light'] .peek-orb-anchor.is-duration {
-  background: rgba(147, 51, 234, 0.11);
+  background: rgba(147, 51, 234, 0.12);
+  border-color: rgba(147, 51, 234, 0.26);
   color: #7e22ce;
 }
 
 :root[data-theme="light"] .peek-orb-anchor.is-url,
 [data-theme='light'] .peek-orb-anchor.is-url {
-  background: rgba(13, 148, 136, 0.11);
+  background: rgba(13, 148, 136, 0.12);
+  border-color: rgba(13, 148, 136, 0.26);
   color: #0f766e;
+}
+
+:root[data-theme="light"] .peek-title-prefix,
+[data-theme='light'] .peek-title-prefix {
+  color: rgba(15, 23, 42, 0.64);
+}
+
+:root[data-theme="light"] .peek-title-sep,
+[data-theme='light'] .peek-title-sep {
+  color: rgba(15, 23, 42, 0.28);
 }
 
 :root[data-theme="light"] .peek-title-head,
 [data-theme='light'] .peek-title-head {
   color: #0f172a;
+  text-shadow: none;
 }
 
 :root[data-theme="light"] .peek-title-decimal,
 [data-theme='light'] .peek-title-decimal {
-  color: rgba(15, 23, 42, 0.46);
+  color: rgba(15, 23, 42, 0.48);
 }
 
 :root[data-theme="light"] .peek-title-unit,
 [data-theme='light'] .peek-title-unit {
-  color: rgba(15, 23, 42, 0.44);
+  color: rgba(15, 23, 42, 0.46);
 }
 
 :root[data-theme="light"] .peek-card-subtitle,
 [data-theme='light'] .peek-card-subtitle {
-  color: rgba(15, 23, 42, 0.50);
+  color: rgba(15, 23, 42, 0.54);
 }
 
 :root[data-theme="light"] .peek-card-actions.is-segmented,
 [data-theme='light'] .peek-card-actions.is-segmented {
-  background: rgba(15, 23, 42, 0.06);
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.48);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .peek-card-actions.is-segmented .peek-seg-btn + .peek-seg-btn::before,
+[data-theme='light'] .peek-card-actions.is-segmented .peek-seg-btn + .peek-seg-btn::before {
+  background: rgba(15, 23, 42, 0.14);
 }
 
 :root[data-theme="light"] .peek-copy-orb,
 [data-theme='light'] .peek-copy-orb {
-  background: rgba(15, 23, 42, 0.06);
-  color: rgba(15, 23, 42, 0.72);
+  background: rgba(255, 255, 255, 0.52);
+  border-color: rgba(15, 23, 42, 0.11);
+  color: rgba(15, 23, 42, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
 :root[data-theme="light"] .peek-copy-orb:hover,
 [data-theme='light'] .peek-copy-orb:hover {
-  background: rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.80);
+  border-color: rgba(15, 23, 42, 0.16);
   color: #0f172a;
 }
 
 :root[data-theme="light"] .peek-copy-orb.is-copied,
 [data-theme='light'] .peek-copy-orb.is-copied {
-  background: rgba(16, 185, 129, 0.15);
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.34);
   color: #059669;
 }
 
 :root[data-theme="light"] .peek-seg-btn,
 [data-theme='light'] .peek-seg-btn {
-  color: rgba(15, 23, 42, 0.76);
+  color: rgba(15, 23, 42, 0.80);
 }
 
 :root[data-theme="light"] .peek-seg-btn:hover,
 [data-theme='light'] .peek-seg-btn:hover {
-  background: rgba(15, 23, 42, 0.10);
+  background: rgba(15, 23, 42, 0.09);
   color: #0f172a;
 }
 
@@ -606,7 +805,7 @@
 
 :root[data-theme="light"] .peek-seg-btn.is-copied,
 [data-theme='light'] .peek-seg-btn.is-copied {
-  background: rgba(16, 185, 129, 0.16);
+  background: rgba(16, 185, 129, 0.18);
   color: #047857;
 }
 
@@ -615,7 +814,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(15, 23, 42, 0.36) 50%,
+    rgba(var(--peek-card-rgb, 15, 23, 42), 0.72) 50%,
     transparent 100%
   );
 }

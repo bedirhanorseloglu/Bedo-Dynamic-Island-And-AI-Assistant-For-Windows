@@ -20,6 +20,7 @@ import {
 } from './focus/focusCompletionPolicy.mjs';
 import { resolveRulerMinutesFromRatio } from './focus/focusRuler.mjs';
 import FocusTabView from './components/focus/FocusTabView.jsx';
+import NotificationHistoryPanel from './components/notification-history/NotificationHistoryPanel.jsx';
 import ModesTabView, { getModeIconComponent } from './components/modes/ModesTabView.jsx';
 import {
   getActiveModeRuleCount,
@@ -2981,7 +2982,7 @@ export default function App() {
       (!bedoStatus.paused && bedoStatus.running && bedoStatus.jarvisState === 'THINKING'))
   );
 
-  const dynamicPeekSize = useMemo(() => computePeekDimensions(peekData), [peekData]);
+  const dynamicPeekSize = useMemo(() => computePeekDimensions(peekData, langCode), [peekData, langCode]);
 
   const clearPeekTimers = useCallback(() => {
     if (peekTimerRef.current) {
@@ -3140,6 +3141,7 @@ export default function App() {
 
       const reqId = ++peekRequestIdRef.current;
       const initialLang = normalizeLanguage(islandSettingsRef.current?.language);
+      let resolvedLang = initialLang;
       let result = evaluatePeek(payload.text, { lang: initialLang, allowPendingFx: true });
       if (!result) return;
 
@@ -3153,6 +3155,7 @@ export default function App() {
         if (reqId !== peekRequestIdRef.current || !canPresentPeek()) return;
         if (!fxData) return;
         const freshLang = normalizeLanguage(islandSettingsRef.current?.language);
+        resolvedLang = freshLang;
         result = evaluatePeek(payload.text, { lang: freshLang, fxData, allowPendingFx: false });
         if (!result) return;
       }
@@ -3164,7 +3167,7 @@ export default function App() {
         triggerTimestamp: payload.timestamp || Date.now(),
         nonce: reqId,
       };
-      const { width, height } = computePeekDimensions(stampedResult);
+      const { width, height } = computePeekDimensions(stampedResult, resolvedLang);
       clearPeekTimers();
       setPeekCopiedActionId(null);
       setPeekHovered(false);
@@ -6557,143 +6560,34 @@ export default function App() {
           )}
 
           {notificationHistoryOpen && (
-            <section
-              ref={notificationHistoryPanelRef}
-              id="notification-history-panel"
-              className={`notification-history-panel ${notificationHistory.length === 0 ? 'is-empty' : ''}`}
-              aria-label={t('notif.historyAria')}
-              style={(() => {
-                const newest = notificationHistory[0];
-                if (!newest) {
-                  return { '--notif-panel-rgb': '255, 255, 255', '--notif-panel-hex': '#e2e8f0' };
-                }
-                const accent = resolveNotifBrand(newest, newest?.logoAccent);
-                return { '--notif-panel-rgb': accent.rgb, '--notif-panel-hex': accent.hex };
-              })()}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="notif-panel-ambient-glow" aria-hidden="true" />
-
-              <header className="notification-history-header">
-                <div className="notification-history-heading">
-                  <span className="notification-history-icon"><Bell size={13} strokeWidth={2.2} /></span>
-                  <strong className="notification-history-title">{t('notif.title')}</strong>
-                  {notificationHistory.length > 0 && (
-                    <span className="notif-history-badge">
-                      {unreadNotificationCount > 0 ? t('notif.newCount', { count: unreadNotificationCount }) : `${notificationHistory.length}`}
-                    </span>
-                  )}
-                </div>
-                <div className="notification-history-actions">
-                  {notificationHistory.length > 0 && (
-                    <button
-                      className="notification-history-clear"
-                      type="button"
-                      onClick={() => setNotificationHistory([])}
-                      title={t('notif.clearAllTitle')}
-                    >
-                      {t('common.clear')}
-                    </button>
-                  )}
-                  <button
-                    className="notification-history-close"
-                    type="button"
-                    aria-label={t('common.close')}
-                    title={t('common.close')}
-                    onClick={() => setNotificationHistoryOpen(false)}
-                  >
-                    <X size={14} strokeWidth={2.2} />
-                  </button>
-                </div>
-              </header>
-
-              <div className="notification-history-list" onScroll={hideNotifPreview}>
-                {notificationHistory.length ? notificationHistory.map((item, index) => {
-                  const accent = resolveNotifBrand(item, item.logoAccent);
-                  const cardPresentation = resolveNotificationPresentation(item, langCode);
-                  const primaryTitle = String(
-                    cardPresentation.title || item.title || item.app || t('notif.systemFallback')
-                  ).trim();
-                  const rawSub = String(cardPresentation.subtitle || item.body || '').trim();
-                  const hasBody = Boolean(
-                    rawSub &&
-                    rawSub !== primaryTitle &&
-                    rawSub !== item.app
-                  );
-                  return (
-                    <div
-                      className={`notif-card ${item.isRead ? 'is-read' : 'is-unread'}`}
-                      key={item.id}
-                      style={{
-                        '--notif-accent-rgb': accent.rgb,
-                        '--notif-accent-hex': accent.hex,
-                        '--card-delay': `${Math.min(index * 35, 240)}ms`,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="notif-card-main"
-                        onMouseEnter={(event) => scheduleNotifPreview(event, item, primaryTitle, hasBody ? rawSub : '', accent)}
-                        onMouseLeave={hideNotifPreview}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          hideNotifPreview();
-                          openNotification(item);
-                        }}
-                        aria-label={t('notif.openAppNotifAria', { app: item.app || t('notif.appFallback') })}
-                      >
-                        <div className="notif-card-avatar">
-                          <NotificationAvatar
-                            banner={item}
-                            brand={accent.brand}
-                            presentation={cardPresentation}
-                            roboAppearance={islandSettings}
-                          />
-                        </div>
-
-                        <div className="notif-card-content">
-                          <div className="notif-card-top-row">
-                            <span className="notif-card-title">
-                              <NotificationText text={primaryTitle} />
-                            </span>
-                            <span className="notif-card-time">{formatNotifTime(item.timestamp, langCode)}</span>
-                          </div>
-                          {hasBody && (
-                            <div className="notif-card-message-row">
-                              <span className="notif-card-body">
-                                <NotificationText text={rawSub} />
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="notif-card-delete"
-                        aria-label={t('notif.deleteNotifAria')}
-                        title={t('notif.deleteNotifAria')}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          hideNotifPreview();
-                          setNotificationHistory((items) => items.filter((entry) => entry.id !== item.id));
-                        }}
-                      >
-                        <Trash2 size={13} strokeWidth={2} />
-                      </button>
-                    </div>
-                  );
-                }) : (
-                  <div className="notification-history-empty">
-                    <div className="notification-empty-icon">
-                      <Bell size={20} strokeWidth={2} />
-                    </div>
-                    <strong className="notification-empty-title">{t('notif.emptyTitle')}</strong>
-                    <span className="notification-empty-desc">{t('notif.emptyDesc')}</span>
-                  </div>
-                )}
-              </div>
-            </section>
+            <NotificationHistoryPanel
+              panelRef={notificationHistoryPanelRef}
+              items={notificationHistory}
+              unreadCount={unreadNotificationCount}
+              langCode={langCode}
+              t={t}
+              resolveBrand={resolveNotifBrand}
+              resolvePresentation={resolveNotificationPresentation}
+              formatTime={formatNotifTime}
+              renderAvatar={(item, accent, cardPresentation) => (
+                <NotificationAvatar
+                  banner={item}
+                  brand={accent.brand}
+                  presentation={cardPresentation}
+                  roboAppearance={islandSettings}
+                />
+              )}
+              renderText={(text) => <NotificationText text={text} />}
+              onOpenNotification={openNotification}
+              onDeleteNotification={(id) => {
+                setNotificationHistory((items) => items.filter((entry) => entry.id !== id));
+              }}
+              onClearAll={() => setNotificationHistory([])}
+              onClose={() => setNotificationHistoryOpen(false)}
+              onPreviewEnter={scheduleNotifPreview}
+              onPreviewLeave={hideNotifPreview}
+              onListScroll={hideNotifPreview}
+            />
           )}
 
           {updateBanner && (

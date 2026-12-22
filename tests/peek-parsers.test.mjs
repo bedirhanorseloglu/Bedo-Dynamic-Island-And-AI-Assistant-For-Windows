@@ -88,6 +88,21 @@ test('Currency & Gold: converts USD, EUR, GBP, TRY and pairs with updatedAtLabel
   assert.ok(trPair);
   assert.equal(trPair.kind, 'currency');
   assert.ok(Math.abs(parseDisplayNumber(trPair.title) - 250 * 36.85) < 0.5);
+
+  const trySummary = evaluatePeek('8.269,43 TL', { fxData: SAMPLE_FX, lang: 'tr' });
+  assert.ok(trySummary);
+  assert.equal(trySummary.kind, 'currency');
+  assert.ok(trySummary.title.includes('$'), `expected $ in "${trySummary.title}"`);
+  assert.ok(trySummary.title.includes('€'), `expected € in "${trySummary.title}"`);
+  assert.equal(trySummary.actions.length, 2);
+  assert.equal(trySummary.actions[0].labelTr, 'USD');
+  assert.equal(trySummary.actions[0].labelEn, 'USD');
+  assert.equal(trySummary.actions[0].tooltipTr, 'USD Kopyala');
+  assert.equal(trySummary.actions[0].tooltipEn, 'Copy USD');
+  assert.equal(trySummary.actions[1].labelTr, 'EUR');
+  assert.equal(trySummary.actions[1].labelEn, 'EUR');
+  assert.equal(trySummary.actions[1].tooltipTr, 'EUR Kopyala');
+  assert.equal(trySummary.actions[1].tooltipEn, 'Copy EUR');
 });
 
 test('Currency & Gold: supports Turkish and US decimal formats', () => {
@@ -227,10 +242,10 @@ test('Units: rejects false positives like "10 in stock" and bare "K"', () => {
 });
 
 // ============================================================================
-// Category 2: Calculator + VAT
+// Category 2: Calculator
 // ============================================================================
 
-test('Math + VAT: evaluates arithmetic, modulo, percentage shorthand, parentheses, and dot-vs-comma', () => {
+test('Math: evaluates arithmetic, modulo, percentage shorthand, parentheses, and dot-vs-comma', () => {
   const cases = [
     ['12 + 30', 42],
     ['100 - 37', 63],
@@ -257,17 +272,28 @@ test('Math + VAT: evaluates arithmetic, modulo, percentage shorthand, parenthese
   }
 });
 
-test('Math + VAT: includes 20% KDV inclusive and exclusive hints', () => {
-  const res = evaluatePeek('100 * 10');
+test('Math: shows clean expression subtitle with no KDV/VAT and single copy action', () => {
+  const res = evaluatePeek('15*15');
   assert.ok(res);
   assert.equal(res.kind, 'math');
-  // Result is 1000 -> +20% KDV = 1200, -20% KDV (1000 / 1.2) = 833.33
-  const combinedText = `${res.subtitle || ''} ${JSON.stringify(res.meta || {})}`;
-  assert.ok(/1[.,]?200/.test(combinedText), `expected KDV included 1200 in "${combinedText}"`);
-  assert.ok(/833[.,]33/.test(combinedText), `expected KDV excluded 833.33 in "${combinedText}"`);
+  assert.equal(res.title, '225');
+  assert.equal(res.subtitle, '15 × 15');
+  assert.equal(res.badge, undefined);
+  assert.equal(res.actions.length, 1);
+  assert.equal(res.actions[0].id, 'copy');
+  assert.deepEqual(res.meta, { expression: '15*15', result: 225 });
+
+  const serialized = JSON.stringify(res);
+  assert.equal(/KDV|VAT/i.test(serialized), false, `unexpected KDV/VAT in ${serialized}`);
+
+  assert.equal(evaluatePeek('(10+5)*2')?.subtitle, '(10 + 5) × 2');
+  assert.equal(evaluatePeek('150/3')?.subtitle, '150 ÷ 3');
+  assert.equal(evaluatePeek('100%7')?.subtitle, '100 % 7');
+  assert.equal(evaluatePeek('200+18%')?.subtitle, '200 + 18%');
+  assert.equal(evaluatePeek('-5 * 4')?.subtitle, '-5 × 4');
 });
 
-test('Math + VAT: rejects bare percentage, single numbers, dates, times, versions, IPs, and div-by-zero', () => {
+test('Math: rejects bare percentage, single numbers, dates, times, versions, IPs, and div-by-zero', () => {
   for (const bad of [
     '18%',
     '42',
