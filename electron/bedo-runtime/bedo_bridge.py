@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -53,6 +54,15 @@ def _stdin_loop(ui: BridgeUI) -> None:
 def main(argv: list[str] | None = None) -> int:
     _configure_utf8_stdio()
 
+    # Keep BLAS/OpenMP/CTranslate2 single-threaded to avoid 30+ idle threads & ~800MB commit arenas
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("MKL_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+    os.environ.setdefault("CT2_INTER_THREADS", "1")
+    os.environ.setdefault("CT2_INTRA_THREADS", "1")
+    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+
     parser = argparse.ArgumentParser(description="Bedo Headless Bridge")
     parser.add_argument(
         "--dry-run",
@@ -63,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
         "--start-paused",
         action="store_true",
         help="Başlangıçta Gemini Live oturumunu duraklatılmış (wake-word bekler) başlatır.",
+    )
+    parser.add_argument(
+        "--start-muted",
+        action="store_true",
+        help="Sistem mikrofonu kapalıysa wake-word modelini RAM'e yüklemeden sessiz başlatır.",
     )
     parser.add_argument(
         "--no-wake",
@@ -79,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
     ui = BridgeUI()
     if args.start_paused:
         ui.paused = True
+    if args.start_muted or os.environ.get("BEDO_START_MUTED") == "1":
+        ui.system_mic_muted = True
 
     ui.emit(
         "ready",
@@ -105,7 +122,6 @@ def main(argv: list[str] | None = None) -> int:
     stdin_thread = threading.Thread(target=_stdin_loop, args=(ui,), daemon=True, name="BedoStdin")
     stdin_thread.start()
 
-    import os
     ui.wait_for_api_key(check_fn=_lightweight_get_api_key)
     if ui._shutdown_requested.is_set():
         return 0
@@ -200,12 +216,11 @@ def main(argv: list[str] | None = None) -> int:
                 enable_voice=True,
                 enable_clap=bool(args.enable_clap),
             )
-            wake_status = wake_manager.start()
+            wake_status = wake_manager.start(
+                start_muted=ui.is_effectively_muted(),
+                start_paused=not ui.paused,
+            )
             ui.emit("wake_status", **wake_status)
-            if ui.is_effectively_muted():
-                wake_manager.set_muted(True)
-            if not ui.paused:
-                wake_manager.pause()
         except Exception as exc:
             ui.write_debug(f"WakeManager başlatılamadı: {exc}", level="WARN")
             wake_manager = None

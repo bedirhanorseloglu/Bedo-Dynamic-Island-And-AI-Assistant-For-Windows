@@ -1,0 +1,390 @@
+/* ==========================================================================
+   Apple Music Track Transition Choreography
+   - Layered deck cover cross-glide with outgoing depth veil & incoming
+     leading-edge shadow (pure translate3d + opacity, zero scale/blur jitter)
+   - Staggered editorial typography cascade & synced scrubber glide-reset
+   - Strict containment so outer Dynamic Island shell stays 100% locked
+   ========================================================================== */
+
+/* ---- 1. Layered Deck Cover Cross-Glide ---- */
+.music-view.theme-apple-music .music-cover-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  contain: strict;
+  transform: translateZ(0);
+}
+
+.music-cover-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, rgb(42, 44, 54) 0%, rgb(20, 21, 28) 100%);
+  backface-visibility: hidden;
+}
+
+:root[data-theme="light"] .music-cover-layer {
+  background: linear-gradient(155deg, #f8fafc 0%, #e2e8f0 100%);
+}
+
+.music-cover-layer.is-current {
+  z-index: 2;
+}
+
+.music-cover-layer.is-outgoing {
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.music-cover-layer.is-outgoing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.34);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.music-cover-layer.is-incoming {
+  will-change: transform, opacity, box-shadow;
+}
+
+.music-cover-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Outgoing recedes cleanly underneath the opaque incoming sleeve (zero gap, zero alpha dip) */
+.music-view.theme-apple-music.is-track-transitioning.dir-next .music-cover-layer.is-outgoing {
+  animation: coverDeckOutNext 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-prev .music-cover-layer.is-outgoing {
+  animation: coverDeckOutPrev 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning .music-cover-layer.is-outgoing::after {
+  animation: coverDepthVeilIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Incoming sweeps smoothly across with a subtle leading-edge shadow */
+.music-view.theme-apple-music.is-track-transitioning.dir-next .music-cover-layer.is-incoming {
+  animation: coverDeckInNext 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-prev .music-cover-layer.is-incoming {
+  animation: coverDeckInPrev 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes coverDeckOutNext {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 1; transform: translate3d(-28%, 0, 0) scale(0.95); }
+}
+
+@keyframes coverDeckOutPrev {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 1; transform: translate3d(28%, 0, 0) scale(0.95); }
+}
+
+@keyframes coverDepthVeilIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes coverDeckInNext {
+  0% {
+    opacity: 1;
+    transform: translate3d(100%, 0, 0);
+    box-shadow: -14px 0 24px rgba(0, 0, 0, 0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+
+@keyframes coverDeckInPrev {
+  0% {
+    opacity: 1;
+    transform: translate3d(-100%, 0, 0);
+    box-shadow: 14px 0 24px rgba(0, 0, 0, 0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+
+/* ---- 2. Tactile Skip-Button Directional Impulse ---- */
+.transport-kick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+.transport-kick-icon.is-kick-prev {
+  animation: transportBtnKickPrev 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.transport-kick-icon.is-kick-next {
+  animation: transportBtnKickNext 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes transportBtnKickPrev {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  36% { transform: translate3d(-3.5px, 0, 0) scale(0.88); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes transportBtnKickNext {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  36% { transform: translate3d(3.5px, 0, 0) scale(0.88); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Gentle late thumbnail reveal on first empty -> loaded cover only */
+.music-cover-img-reveal {
+  animation: coverImgFadeIn 220ms ease-out both;
+}
+
+@keyframes coverImgFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* ---- 3. Unified Right-Panel Stage (Title/Artist + Synced Lyrics) ---- */
+.music-right-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  contain: layout paint style;
+}
+
+.music-stage-layer {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.music-stage-layer.is-current {
+  position: relative;
+  z-index: 2;
+}
+
+.music-stage-layer.is-outgoing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.music-view.theme-apple-music.is-track-transitioning .music-stage-layer.is-incoming {
+  will-change: transform, opacity;
+}
+
+.music-mode-panel {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.music-mode-panel.is-meta-panel {
+  justify-content: center;
+}
+
+.music-mode-panel.is-lyrics-panel {
+  justify-content: center;
+  gap: 3px;
+}
+
+.music-mode-panel.is-mode-enter {
+  animation: musicModeEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes musicModeEnter {
+  0% { opacity: 0; transform: translate3d(0, 5px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Horizontal track-switch glide for BOTH metadata and synced lyrics */
+.music-view.theme-apple-music.is-track-transitioning.dir-next .music-stage-layer.is-outgoing {
+  animation: textFadeOutNext 210ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-prev .music-stage-layer.is-outgoing {
+  animation: textFadeOutPrev 210ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-next .music-stage-layer.is-incoming .music-track-header-row,
+.music-view.theme-apple-music.is-track-transitioning.dir-next .music-stage-layer.is-incoming .lyric-line-active {
+  animation: textFadeInTitleNext 360ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-next .music-stage-layer.is-incoming .lyric-line-next {
+  animation: textFadeInSubNext 380ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-prev .music-stage-layer.is-incoming .music-track-header-row,
+.music-view.theme-apple-music.is-track-transitioning.dir-prev .music-stage-layer.is-incoming .lyric-line-active {
+  animation: textFadeInTitlePrev 360ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both;
+}
+
+.music-view.theme-apple-music.is-track-transitioning.dir-prev .music-stage-layer.is-incoming .lyric-line-next {
+  animation: textFadeInSubPrev 380ms cubic-bezier(0.22, 1, 0.36, 1) 65ms both;
+}
+
+@keyframes textFadeOutNext {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(-14px, 0, 0); }
+}
+
+@keyframes textFadeOutPrev {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(14px, 0, 0); }
+}
+
+@keyframes textFadeInTitleNext {
+  0% { opacity: 0; transform: translate3d(18px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes textFadeInSubNext {
+  0% { opacity: 0; transform: translate3d(22px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes textFadeInTitlePrev {
+  0% { opacity: 0; transform: translate3d(-18px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes textFadeInSubPrev {
+  0% { opacity: 0; transform: translate3d(-22px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ---- 3b. Vertical Apple Music Line-to-Line Lyric Glide ---- */
+.music-lyrics-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  contain: layout paint style;
+  padding: 2px 0;
+  margin: -2px 0;
+}
+
+.music-lyric-layer.is-lyric-current {
+  position: relative;
+  z-index: 2;
+}
+
+.music-lyric-layer.is-lyric-outgoing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: lyricLineOutUp 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.music-lyric-layer.is-lyric-incoming {
+  will-change: transform, opacity;
+}
+
+.music-lyric-layer.is-lyric-incoming .lyric-line-active {
+  animation: lyricLineInUp 300ms cubic-bezier(0.18, 0.94, 0.32, 1) both;
+}
+
+.music-lyric-layer.is-lyric-incoming .lyric-line-next {
+  animation: lyricLineNextInUp 320ms cubic-bezier(0.18, 0.94, 0.32, 1) 35ms both;
+}
+
+@keyframes lyricLineOutUp {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0); }
+}
+
+@keyframes lyricLineInUp {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes lyricLineNextInUp {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ---- 4. Scrubber Glide-Reset Sync ---- */
+.music-view.theme-apple-music.is-track-anticipating .music-scrubber-fill,
+.music-view.theme-apple-music.is-track-transitioning .music-scrubber-fill {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+
+/* ---- 5. Reduced Motion Accessibility ---- */
+@media (prefers-reduced-motion: reduce) {
+  .music-view.theme-apple-music.is-track-transitioning .music-cover-layer.is-outgoing::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .music-view.theme-apple-music.is-track-transitioning .music-cover-layer.is-outgoing,
+  .music-view.theme-apple-music.is-track-transitioning .music-stage-layer.is-outgoing,
+  .music-lyric-layer.is-lyric-outgoing {
+    animation: reducedTrackFadeOut 160ms ease both !important;
+    box-shadow: none !important;
+  }
+
+  .music-view.theme-apple-music.is-track-transitioning .music-cover-layer.is-incoming,
+  .music-view.theme-apple-music.is-track-transitioning .music-stage-layer.is-incoming .music-track-header-row,
+  .music-view.theme-apple-music.is-track-transitioning .music-stage-layer.is-incoming .lyric-line-active,
+  .music-view.theme-apple-music.is-track-transitioning .music-stage-layer.is-incoming .lyric-line-next,
+  .music-lyric-layer.is-lyric-incoming .lyric-line-active,
+  .music-lyric-layer.is-lyric-incoming .lyric-line-next,
+  .music-mode-panel.is-mode-enter,
+  .music-cover-img-reveal {
+    animation: reducedTrackFadeIn 160ms ease both !important;
+    box-shadow: none !important;
+  }
+
+  .transport-kick-icon.is-kick-prev,
+  .transport-kick-icon.is-kick-next {
+    animation: none !important;
+  }
+
+  .music-view.theme-apple-music.is-track-anticipating .music-scrubber-fill,
+  .music-view.theme-apple-music.is-track-transitioning .music-scrubber-fill {
+    transition: none !important;
+  }
+
+  @keyframes reducedTrackFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes reducedTrackFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}

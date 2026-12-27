@@ -112,7 +112,6 @@ export default {
   'dock.mail': 'POSTA',
   'dock.addAppTooltip': 'Kendi uygulamanı ekle',
   'dock.modesAria': 'Dynamic Island Modları',
-  'dock.volumeTitle': 'Ses Kontrolü (Tıkla: Sessize Al, Tekerlek: Ses Aç/Kıs)',
 
   // App.jsx — Collapsed / Battery / HUD
   'island.miniProgressTitle': 'Normal görünüme dönmek için sağ tıkla veya tıkla',
@@ -147,7 +146,11 @@ export default {
   'hud.static': 'Sabit',
 
   // App.jsx — More menu & All apps
-  'menu.allApps': 'Tüm uygulamalar',
+  'menu.allApps': 'Uygulamalar',
+  'menu.volumeAria': 'Sistem sesi',
+  'menu.volumeMuted': 'Sessiz',
+  'menu.volumeMuteTooltip': 'Sessize al',
+  'menu.volumeUnmuteTooltip': 'Sesi aç',
   'menu.customize': 'Özelleştir',
   'menu.settings': 'Ayarlar',
   'menu.updates': 'Güncellemeler',
@@ -162,6 +165,17 @@ export default {
   'allApps.calendar': 'Takvim',
   'allApps.mirror': 'Ayna',
   'allApps.settings': 'Ayarlar',
+  'allApps.title': 'Uygulamalar',
+  'allApps.backAria': 'Uygulamalardan dön',
+  'allApps.filterAll': 'Tümü',
+  'allApps.filterBedo': 'Bedo',
+  'allApps.filterPinned': 'Kısayollar',
+  'allApps.manageApps': 'Uygulamaları yönet',
+  'allApps.prevPage': 'Önceki sayfa',
+  'allApps.nextPage': 'Sonraki sayfa',
+  'allApps.pageIndicator': 'Sayfa {page}',
+  'allApps.emptyPinnedTitle': 'Henüz sabitlenmiş uygulama yok',
+  'allApps.emptyPinnedAction': 'Uygulama Ekle',
 
   // App.jsx — Notification presentation & history
   'notif.title': 'Bildirimler',
@@ -184,6 +198,10 @@ export default {
   'notif.emptyHistory': 'Henüz bildirim yok',
   'notif.clearAll': 'Tümünü temizle',
   'notif.markAllRead': 'Tümünü okundu say',
+  'notif.dismissAria': 'Bildirimi kapat',
+  'notif.moreInStack': '+{count} bildirim daha · Tümünü gör',
+  'notif.stackCycleTitle': 'Diğer bildirimlere geç',
+  'notif.clearStackAria': 'Tüm aktif bildirimleri kapat',
 
   // App.jsx — Control Center & Radio
   'cc.searchingNetwork': 'Ağ aranıyor…',
@@ -240,7 +258,7 @@ export default {
   'carousel.inSettings': 'Ayarlar’da',
   'carousel.music': 'Müzik',
   'carousel.ready': 'Hazır',
-  'carousel.focusReady': 'Odak, hazır',
+  'carousel.focusReady': 'Odak',
   'carousel.fontAndApps': 'Yazı tipi ve uygulamalar',
   'layout.clock': 'Saat',
   'layout.grid': 'Izgara',
@@ -260,6 +278,24 @@ export default {
   'customizer.24h': '24 saat',
   'customizer.12h': '12 saat',
   'customizer.seconds': 'Saniye',
+  'customizer.tabNumeral': 'Rakam Fontu',
+  'customizer.tabTextFont': 'Yazı Tipi',
+  'customizer.tabColor': 'Renk',
+  'customizer.tabFormat': 'Biçim',
+  'customizer.adaptiveShort': 'Dinamik',
+  'customizer.customShort': 'Özel',
+  'customizer.showSeconds': 'Saniyeyi göster',
+  'customizer.resetAll': 'Varsayılana sıfırla',
+  'customizer.panelAria': 'Saat özelleştirme menüsü',
+  'customizer.color.white': 'Beyaz',
+  'customizer.color.blush': 'Gül',
+  'customizer.color.coral': 'Mercan',
+  'customizer.color.amber': 'Kehribar',
+  'customizer.color.gold': 'Altın',
+  'customizer.color.mint': 'Nane',
+  'customizer.color.sky': 'Gökyüzü',
+  'customizer.color.cobalt': 'Kobalt',
+  'customizer.color.lavender': 'Lavanta',
 
   // App.jsx — Home Cards
   'home.openAiHistory': 'AI & Görev geçmişini aç',
@@ -273,8 +309,9 @@ export default {
   'home.openMediaSource': 'Çaldığı sekmeyi / uygulamayı aç',
   'home.playOrPause': 'Oynat veya Duraklat',
   'home.openFocusTimer': 'Odak sayacını aç',
-  'home.focusRunning': 'Odak, çalışıyor',
-  'home.focusReady': 'Odak, hazır',
+  'home.focusLabel': 'Odak',
+  'home.focusRunning': 'Odak',
+  'home.focusReady': 'Odak',
   'home.startOrPauseFocus': 'Odak Sayacını Başlat veya Duraklat',
 
   // App.jsx — Code / Agents Tab
@@ -366,14 +403,6 @@ export default {
   'modes.summaryNormal': 'Varsayılan',
   'modes.summaryCount': '{count} kural aktif',
   'modes.summaryNone': 'Kural seçili değil',
-  'modes.statusActive': 'Etkin',
-  'modes.tileCount': '{count} kural',
-  'modes.tileOff': 'Kapalı',
-  'modes.normalKicker': 'Kısıt yok',
-  'modes.baselineNotifs': 'Bildirimler',
-  'modes.baselineOpen': 'Açık',
-  'modes.baselineRestrictions': 'Kısıtlamalar',
-  'modes.baselineNone': 'Yok',
 
   // App.jsx — Clips Tab
   'clips.copiedImageAlt': 'Kopyalanan görsel',
@@ -593,7 +622,6 @@ export default {
   // [/Bedo Operator]
 
   // [Mirror Studio]
-  'mirror.status.live': 'CANLI',
   'mirror.status.frozen': 'DONDURULDU',
   'mirror.status.connecting': 'Kamera hazırlanıyor',
   'mirror.error.permissionDenied': 'Kamera izni gerekli',

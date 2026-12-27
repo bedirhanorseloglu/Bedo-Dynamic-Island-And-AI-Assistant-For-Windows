@@ -467,6 +467,266 @@ function IslandYieldScene({ outfit, seasonalOutfits }) {
   );
 }
 
+/**
+ * Scene 9: Bedo Operator — live top operator strip + floating target highlight
+ * box and subtle Bedo cursor pulse.
+ */
+function OperatorAgentScene({ outfit, seasonalOutfits }) {
+  const [stepIdx, setStepIdx] = useState(0);
+  const targets = [
+    { x: -56, y: 12, w: 68, h: 30, label: 'Step 2/6' },
+    { x: 48, y: 20, w: 74, h: 30, label: 'Step 3/6' },
+    { x: 0, y: 4, w: 86, h: 32, label: 'Step 4/6' },
+  ];
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setStepIdx((prev) => (prev + 1) % targets.length);
+    }, 1700);
+    return () => clearInterval(id);
+  }, []);
+
+  const target = targets[stepIdx];
+
+  return (
+    <div className="wn-display-frame is-operator" aria-hidden="true">
+      <div className="wn-sim-island is-operator-strip">
+        <div className="wn-sim-eyes">
+          <RoboEyes
+            mood="happy"
+            active={true}
+            trackCursor={false}
+            blinkingEnabled={true}
+            outfit={outfit || 'None'}
+            seasonalOutfits={seasonalOutfits}
+            size="small"
+          />
+        </div>
+        <div className="wn-operator-meta">
+          <span className="wn-operator-step">{target.label}</span>
+          <span className="wn-operator-dot" />
+        </div>
+      </div>
+
+      <div className="wn-operator-canvas">
+        <motion.div
+          className="wn-operator-target"
+          animate={{ x: target.x, y: target.y, width: target.w, height: target.h }}
+          transition={SPRING}
+        >
+          <span className="wn-bar-primary is-short" />
+          <motion.span
+            className="wn-operator-cursor"
+            animate={{ scale: [1, 1.22, 1] }}
+            transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Scene 10: Contextual Peek — Island expands cleanly to show live FX
+ * conversion alternating with a color swatch card and copy chip.
+ */
+function ContextualPeekScene({ outfit, seasonalOutfits }) {
+  const [showColor, setShowColor] = useState(false);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setShowColor((prev) => !prev);
+    }, 2000);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="wn-display-frame is-hud" aria-hidden="true">
+      <motion.div
+        className="wn-sim-island is-peek-pill"
+        animate={{
+          width: showColor ? 206 : 226,
+          height: 40,
+          borderRadius: 999,
+        }}
+        transition={SPRING}
+      >
+        <div className="wn-sim-eyes">
+          <RoboEyes
+            mood={showColor ? 'happy' : 'normal'}
+            active={true}
+            trackCursor={false}
+            blinkingEnabled={true}
+            outfit={outfit || 'None'}
+            seasonalOutfits={seasonalOutfits}
+            size="small"
+          />
+        </div>
+
+        <AnimatePresence mode="wait">
+          {showColor ? (
+            <motion.div
+              key="color"
+              className="wn-peek-body"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+            >
+              <span className="wn-peek-swatch" />
+              <span className="wn-peek-value">#0A84FF</span>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="fx"
+              className="wn-peek-body"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+            >
+              <span className="wn-peek-value">$120 → ₺4.280</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <span className="wn-peek-chip">Copy</span>
+      </motion.div>
+    </div>
+  );
+}
+
+/**
+ * Scene 11: Music, Mirror, Focus & Layouts — alternates smoothly between an
+ * ambient-glow music deck and a compact Bento/Dial home layout preview.
+ */
+function MusicStudioLayoutsScene({ outfit, seasonalOutfits }) {
+  const [showLayouts, setShowLayouts] = useState(false);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setShowLayouts((prev) => !prev);
+    }, 2200);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div
+      className={`wn-display-frame is-music-layouts ${showLayouts ? 'is-layout-mode' : ''}`}
+      aria-hidden="true"
+    >
+      <AnimatePresence mode="wait">
+        {!showLayouts ? (
+          <motion.div
+            key="music"
+            className="wn-sim-island is-music-deck"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.22 }}
+          >
+            <div className="wn-music-cover">
+              <div className="wn-sim-eyes is-centered is-mini">
+                <RoboEyes
+                  mood="happy"
+                  active={true}
+                  trackCursor={false}
+                  blinkingEnabled={true}
+                  outfit={outfit || 'None'}
+                  seasonalOutfits={seasonalOutfits}
+                  size="small"
+                />
+              </div>
+            </div>
+            <div className="wn-music-meta">
+              <span className="wn-bar-primary is-med" />
+              <span className="wn-bar-secondary is-short" />
+              <div className="wn-hud-track is-thin">
+                <motion.div
+                  className="wn-hud-fill"
+                  animate={{ scaleX: [0.28, 0.78] }}
+                  transition={{ duration: 1.9, ease: 'easeInOut' }}
+                />
+              </div>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="layouts"
+            className="wn-bento-preview"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.22 }}
+          >
+            <div className="wn-bento-tile is-tall">
+              <span className="wn-bento-clock">19:42</span>
+            </div>
+            <div className="wn-bento-col">
+              <div className="wn-bento-tile is-dial">
+                <span className="wn-dial-ring" />
+              </div>
+              <div className="wn-bento-tile is-mini-row">
+                <span className="wn-bar-secondary is-short" />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Scene 12: Wardrobe, Holidays & Smart Modes — Bedo centered above crisp mode
+ * pills (Odak · Toplantı · Oyun) cycling active state smoothly.
+ */
+function WardrobeModesScene({ outfit, seasonalOutfits }) {
+  const modes = ['Odak', 'Toplantı', 'Oyun'];
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % modes.length);
+    }, 1500);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="wn-display-frame is-agents" aria-hidden="true">
+      <div className="wn-sim-island is-agent-host">
+        <div className="wn-sim-eyes is-centered">
+          <RoboEyes
+            mood="happy"
+            active={true}
+            trackCursor={false}
+            blinkingEnabled={true}
+            outfit={outfit || 'None'}
+            seasonalOutfits={seasonalOutfits}
+            size="small"
+          />
+        </div>
+      </div>
+
+      <div className="wn-modes-dock">
+        {modes.map((label, idx) => (
+          <motion.span
+            key={label}
+            className={`wn-mode-pill ${idx === activeIdx ? 'is-active' : ''}`}
+            animate={{
+              y: idx === activeIdx ? -2 : 0,
+              scale: idx === activeIdx ? 1.04 : 0.98,
+            }}
+            transition={SPRING}
+          >
+            {label}
+          </motion.span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function WhatsNewVisualStage({
   preset = 'island-only-banners',
   outfit = 'None',
@@ -483,7 +743,15 @@ export default function WhatsNewVisualStage({
           exit={{ opacity: 0, scale: 0.98, y: -6 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
-          {preset === 'liquid-glass-light' ? (
+          {preset === 'operator-agent' ? (
+            <OperatorAgentScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'contextual-peek' ? (
+            <ContextualPeekScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'music-studio-layouts' ? (
+            <MusicStudioLayoutsScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'wardrobe-modes' ? (
+            <WardrobeModesScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'liquid-glass-light' ? (
             <LiquidGlassLightScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
           ) : preset === 'zero-fps-efficiency' ? (
             <ZeroFpsEfficiencyScene outfit={outfit} seasonalOutfits={seasonalOutfits} />

@@ -11,7 +11,6 @@ opencv-python         # Webcam canlı akışı (toggle_webcam)
 pyperclip             # Pano kopyalama (WhatsApp otomasyonu)
 pyautogui             # WhatsApp Web otomatik gönderim (Enter)
 vosk                  # Offline "Hey Bedo" wake-word algılama
-webrtcvad-wheels      # Modern WebRTC VAD (gürültü/sessizlik filtreleme)
 pyrnnoise>=0.4.5
 webrtcvad-wheels>=2.0.14
 faster-whisper>=1.2.0

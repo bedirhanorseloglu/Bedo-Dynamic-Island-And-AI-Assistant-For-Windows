@@ -1,0 +1,41 @@
+/* Layout-only geometry for DockShortcutsPill.
+ * Theme colors, borders, shadows, and light-mode overrides live in
+ * src/styles.css and src/theme/light-island-tabs.css.
+ */
+
+.dock-shortcuts-pill {
+  gap: 6px;
+  padding: 0 8px;
+  height: 30px;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 16px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.shortcut-brand-btn {
+  width: 16px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.shortcut-brand-btn img,
+.shortcut-brand-btn svg {
+  max-width: 16px;
+  max-height: 16px;
+}
+
+.shortcut-plus-wrap {
+  flex-shrink: 0;
+}
+
+.shortcut-plus-btn {
+  width: 14px;
+  height: 18px;
+  flex-shrink: 0;
+}

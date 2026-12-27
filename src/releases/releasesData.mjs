@@ -3,6 +3,10 @@
  * Keep copy ultra-concise (Apple style: 2-5 word title, 1 short sentence).
  *
  * Supported visual presets:
+ * - 'operator-agent'
+ * - 'contextual-peek'
+ * - 'music-studio-layouts'
+ * - 'wardrobe-modes'
  * - 'liquid-glass-light'
  * - 'zero-fps-efficiency'
  * - 'island-yield'
@@ -13,6 +17,81 @@
  * - 'agent-bridge'
  */
 export const RELEASES = [
+  {
+    version: '1.0.14',
+    date: '2026-12-22',
+    headline: { tr: 'Daha akıllı, daha kişisel.', en: 'Smarter, more personal.' },
+    highlights: [
+      {
+        id: 'operator-agent',
+        preset: 'operator-agent',
+        title: {
+          tr: 'Bedo Operator ve Hibrit RAG',
+          en: 'Bedo Operator & Hybrid RAG',
+        },
+        subtitle: {
+          tr: 'Ekranda adımları canlı yürüten otonom masaüstü ajanı, anlık yönlendirme ve yeni nesil yerel + web RAG motoru.',
+          en: 'Autonomous desktop agent with live screen cursor, mid-task steering, and next-gen local + web RAG.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'bedochat',
+          label: { tr: 'Aç', en: 'Open' },
+        },
+      },
+      {
+        id: 'contextual-peek',
+        preset: 'contextual-peek',
+        title: {
+          tr: 'Anlık Peek ve Akıllı Hareketler',
+          en: 'Contextual Peek & Gestures',
+        },
+        subtitle: {
+          tr: 'Seçilen döviz, altın, birim, renk, saat ve linkler anında Ada’da; sağ tıkla tek hamlede gizleme ve mini çubuk.',
+          en: 'Instant Island cards for selected FX, gold, units, colors, time, and URLs — plus right-click tuck and mini-bar.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'island',
+          label: { tr: 'Ayarla', en: 'Configure' },
+        },
+      },
+      {
+        id: 'music-studio-layouts',
+        preset: 'music-studio-layouts',
+        title: {
+          tr: 'Yeni Müzik, Ayna, Odak ve Düzenler',
+          en: 'Music, Mirror, Focus & Layouts',
+        },
+        subtitle: {
+          tr: 'Ortam ışıklı Apple Music, halka ışıklı Mirror Studio, hassas Odak cetveli ve 4 farklı Ana Ekran düzeni.',
+          en: 'Ambient-glow Apple Music, Ring Light Mirror Studio, tactile Focus ruler, and 4 Home Layouts.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'island',
+          label: { tr: 'İncele', en: 'Explore' },
+        },
+      },
+      {
+        id: 'wardrobe-modes',
+        preset: 'wardrobe-modes',
+        title: {
+          tr: 'Yeni Gardırop ve Akıllı Modlar',
+          en: 'Wardrobe, Holidays & Smart Modes',
+        },
+        subtitle: {
+          tr: '1:1 yeniden tasarlanan Gardırop, ülkenize özel bayram kıyafetleri, Odak/Toplantı/Oyun modları ve ekran uyumlu ölçekleme.',
+          en: 'Redesigned 1:1 Wardrobe with country holiday outfits, Focus/Meeting/Game modes, and screen-aware Island scaling.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'wardrobe',
+          label: { tr: 'Dene', en: 'Try it' },
+        },
+      },
+    ],
+  },
   {
     version: '1.0.13',
     date: '2026-12-02',

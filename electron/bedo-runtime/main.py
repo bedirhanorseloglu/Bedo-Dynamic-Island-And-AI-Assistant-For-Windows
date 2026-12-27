@@ -18,15 +18,13 @@ import os
 import time
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Any
 
 import pyaudio  # type: ignore[reportMissingModuleSource]
 from google import genai  # type: ignore[reportMissingImports]
 from google.genai import types  # type: ignore[reportMissingImports]
 
 from app_config import get_app_config_value
-if TYPE_CHECKING:
-    from ui import JarvisUI
 from memory.memory_manager import (
     load_memory,
     update_memory,
@@ -207,7 +205,7 @@ def load_system_prompt() -> str:
 
 
 class JarvisLive:
-    def __init__(self, ui: JarvisUI):
+    def __init__(self, ui: Any):
         self.ui             = ui
         self.session        = None
         self.audio_in_queue = None
@@ -1264,37 +1262,3 @@ class JarvisLive:
                     self.ui.set_state("ERROR")
                     print("[JARVIS] 🔄 5 saniyede yeniden bağlanıyor...")
                     await asyncio.sleep(5)
-
-
-def main():
-    from ui import JarvisUI
-
-    if os.environ.get("TERM_PROGRAM") == "vscode":
-        print("[JARVIS] VS Code icinden baslatildi.")
-
-    ui = JarvisUI()
-
-    def runner():
-        ui.wait_for_api_key()
-        jarvis = JarvisLive(ui)
-        try:
-            asyncio.run(jarvis.run())
-        except KeyboardInterrupt:
-            print("\n🔴 Kapatılıyor...")
-
-    threading.Thread(target=runner, daemon=True).start()
-
-    ENABLE_CLAP_WAKE = False
-    if ENABLE_CLAP_WAKE:
-        try:
-            from wakeup_listener import WakeGestureListener
-            wake_listener = WakeGestureListener(on_wake=ui.wake_up)
-            wake_listener.start()
-        except Exception as exc:
-            print(f"[Wake] Alkış dinleyici başlatılamadı: {exc}")
-
-    ui.root.mainloop()
-
-
-if __name__ == "__main__":
-    main()

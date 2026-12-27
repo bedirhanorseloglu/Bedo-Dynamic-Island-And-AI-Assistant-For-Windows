@@ -25,6 +25,18 @@ const os = require('os');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { executeLocalRagSearch } = require('./local-rag-bridge.cjs');
+const { createLyricsService } = require('./lyrics-service.cjs');
+const { shouldSuppressTransientMediaSwap } = require('./media-session-policy.cjs');
+const {
+  PAUSED_TRACK_SIG_TTL_MS,
+  SUPPRESSED_SIG_TTL_MS,
+  normalizeTrackCoverKey,
+  computeDataUrlSignature,
+  isSameTrackMetadataHydration,
+  evaluateIncomingTrackCover,
+  shouldContinueSkipFollowupPoll,
+} = require('./media-cover-policy.cjs');
+const lyricsService = createLyricsService();
 const { analyzeScreenImage } = require('./robo-vision.cjs');
 const {
   isSafeLaunchUri,
@@ -36,6 +48,11 @@ const {
   toastXmlMatchesNotification,
   resolveNotificationActivationPlan,
 } = require('./notification-activator.cjs');
+const {
+  createNotificationDedupeGuard,
+  isWhatsAppNotification,
+  readBaselineWpnToasts,
+} = require('./notification-dedupe.cjs');
 const {
   resolveBackgroundPollIntervals,
   computeCursorPollDelay,
@@ -98,6 +115,17 @@ const { createWindowsBannerSuppressor } = require('./win-banner-suppressor.cjs')
 const { syncWindowsStartup } = require('./startup-policy.cjs');
 const { createPeekWatcher } = require('./peek-watcher.cjs');
 const { createFxService } = require('./peek-fx-service.cjs');
+const { resolveSystemWatcherCommand } = require('./system-watcher-launcher.cjs');
+const {
+  MEMORY_SWITCHES,
+  CACHE_LIMITS,
+  applyBootMemorySwitches,
+  setBoundedMapEntry,
+  trimMapToSize,
+  createTtlCache,
+  createMemoryHygieneController,
+  collectMemoryDiagnostics,
+} = require('./memory-policy.cjs');
 const {
   DEFAULT_GEMINI_FALLBACK_CHAIN,
   PREFERRED_FAST_GEMINI,
@@ -115,6 +143,23 @@ let operatorBridge = null;
 // [/Bedo Operator]
 let windowsBannerSuppressor = null;
 let modeBannerSuppressionOverride = false;
+let notificationDedupeGuard = null;
+
+function getNotificationDedupeGuard() {
+  if (!notificationDedupeGuard) {
+    notificationDedupeGuard = createNotificationDedupeGuard({
+      stateFilePath: path.join(app.getPath('userData'), 'notification-dedupe-state.json'),
+    });
+  }
+  return notificationDedupeGuard;
+}
+
+function seedNotificationDedupeBaseline(minAgeMs = 5000) {
+  try {
+    const rows = readBaselineWpnToasts();
+    getNotificationDedupeGuard().seedBaseline(rows, { minAgeMs });
+  } catch {}
+}
 
 function getWindowsBannerSuppressor() {
   if (!windowsBannerSuppressor) {
@@ -470,6 +515,7 @@ function buildDefaultBedoStartOptions({ startPaused = true } = {}) {
       : 1,
     speakerMuted: Boolean(userSettings.bedoSpeakerMuted),
     startPaused: Boolean(startPaused),
+    startMuted: Boolean(lastSystemMicMuted),
     enableWake: userSettings.bedoEnableWake !== false,
     enableClap: false,
   };
@@ -633,10 +679,8 @@ const earlyGpuSettings = (() => {
 
 app.commandLine.appendSwitch('no-sandbox');
 applyBootGpuFlags(app, earlyGpuSettings);
-app.commandLine.appendSwitch('force-gpu-mem-available-mb', '96');
-app.commandLine.appendSwitch('gpu-program-cache-size-kb', '2048');
-app.commandLine.appendSwitch('num-raster-threads', '2');
-app.commandLine.appendSwitch('js-flags', '--expose-gc --max-old-space-size=192');
+app.commandLine.appendSwitch('force-gpu-mem-available-mb', MEMORY_SWITCHES.forceGpuMemAvailableMb);
+applyBootMemorySwitches(app, { skipForceGpuMemAvailable: true });
 app.commandLine.appendSwitch('disable-breakpad');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-dev-shm-usage');
@@ -648,13 +692,6 @@ app.commandLine.appendSwitch('disable-print-preview');
 app.commandLine.appendSwitch('disable-speech-api');
 app.commandLine.appendSwitch('disable-speech-synthesis-api');
 app.commandLine.appendSwitch('disable-extensions');
-app.commandLine.appendSwitch('disk-cache-size', '10485760');
-app.commandLine.appendSwitch('media-cache-size', '10485760');
-app.commandLine.appendSwitch('enable-features', 'TrimOnMemoryPressure');
-app.commandLine.appendSwitch(
-  'disable-features',
-  'SpareRendererForSitePerProcess,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater,MetricsReporting,OptimizationHints,MediaRouter'
-);
 
 // Handle Squirrel.Windows install / update / uninstall lifecycle events cleanly
 function handleSquirrelEvent() {
@@ -736,8 +773,8 @@ const MODE_DIMENSIONS = {
   battery: { bodyWidth: 366, height: 60, earRadius: 0, bottomRadius: 24, droplet: 0 },
   'notif-toast': { bodyWidth: 396, height: 60, earRadius: 0, bottomRadius: 24, droplet: 0 },
   'music-bar': { bodyWidth: 350, height: 26, earRadius: 9, bottomRadius: 13, droplet: 0 },
-  'focus-bar': { bodyWidth: 110, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
-  'focus-bar-media': { bodyWidth: 104, height: 26, earRadius: 8, bottomRadius: 13, droplet: 1 },
+  'focus-bar': { bodyWidth: 76, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
+  'focus-bar-media': { bodyWidth: 102, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
   'bedo-live': { bodyWidth: 256, height: 32, earRadius: 10, bottomRadius: 16, droplet: 0 },
   // [Bedo Operator]
   'operator-live': { bodyWidth: 344, height: 36, earRadius: 10, bottomRadius: 18, droplet: 0 },
@@ -774,20 +811,46 @@ let notificationTargetFocusTimer = null;
 let ghelperBridgeClient = null;
 let lastMediaTitle = '';
 let lastMediaArtist = '';
+let lastMediaAlbum = '';
 let lastMediaSourceApp = '';
 let cachedThumbnail = '';
 let cachedThumbnailIsKick = false;
 let hdCoverAttemptedKey = '';
+let lastSmtcSignature = '';
+let prevTrackCoverMeta = null;
+let trackChangedAtMs = 0;
+let staleSmtcSuspected = false;
+let needsVerifyThumbRepoll = false;
+let forceThumbRefreshNextPoll = false;
 let cachedLyrics = [];
-let lyricsCacheMap = new Map();
 let lyricsRequestId = 0;
 let lyricsLookupKey = '';
+let lyricsLookupDuration = 0;
 let coverCacheMap = new Map();
+let trackCoverCache = new Map();
+let suppressedSmtcSignatures = new Map();
+let pausedTrackSmtcSignatures = new Map();
+
+function recordSuppressedSignatures(data, nowMs = Date.now()) {
+  if (!data || typeof data !== 'object') return;
+  const expiresAt = nowMs + SUPPRESSED_SIG_TTL_MS;
+  if (typeof data.thumbnail === 'string' && data.thumbnail.startsWith('data:image/')) {
+    const sig = computeDataUrlSignature(data.thumbnail);
+    if (sig) {
+      setBoundedCache(suppressedSmtcSignatures, sig, expiresAt, 16);
+    }
+  }
+  if (Array.isArray(data.suppressedThumbSigs)) {
+    for (const rawSig of data.suppressedThumbSigs) {
+      if (typeof rawSig === 'string' && rawSig) {
+        setBoundedCache(suppressedSmtcSignatures, rawSig, expiresAt, 16);
+      }
+    }
+  }
+}
 
 function setBoundedCache(cache, key, value, limit) {
-  cache.delete(key);
-  cache.set(key, value);
-  while (cache.size > limit) cache.delete(cache.keys().next().value);
+  setBoundedMapEntry(cache, key, value, limit);
 }
 
 function getDataUrlMinDimension(dataUrl) {
@@ -812,7 +875,10 @@ function getDataUrlMinDimension(dataUrl) {
 
 function normalizeMatchText(str) {
   return String(str || '')
+    .replace(/[İIı]/g, 'i')
     .toLowerCase()
+    .normalize('NFKC')
+    .replace(/\p{M}+/gu, '')
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
     .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -842,7 +908,7 @@ async function fetchAlbumCover(title, artist, album, options = {}) {
     }
     const kickCover = await fetchKickStreamerCover(title, artist, album);
     if (kickCover) {
-      setBoundedCache(coverCacheMap, kickCacheKey, kickCover, 40);
+      setBoundedCache(coverCacheMap, kickCacheKey, kickCover, CACHE_LIMITS.coverCache);
     }
     return kickCover;
   }
@@ -904,7 +970,7 @@ async function fetchAlbumCover(title, artist, album, options = {}) {
         });
       });
       if (coverUrl) {
-        setBoundedCache(coverCacheMap, cacheKey, coverUrl, 100);
+        setBoundedCache(coverCacheMap, cacheKey, coverUrl, CACHE_LIMITS.coverCache);
         return coverUrl;
       }
     } catch {}
@@ -945,7 +1011,7 @@ async function fetchAlbumCover(title, artist, album, options = {}) {
         });
       });
       if (coverUrl) {
-        setBoundedCache(coverCacheMap, cacheKey, coverUrl, 100);
+        setBoundedCache(coverCacheMap, cacheKey, coverUrl, CACHE_LIMITS.coverCache);
         return coverUrl;
       }
     } catch {}
@@ -961,6 +1027,7 @@ const EMPTY_MEDIA_STATE = {
   isPlaying: false,
   position: 0,
   duration: 0,
+  positionUpdatedAt: 0,
   sourceApp: '',
   thumbnail: '',
   lyrics: [],
@@ -1833,193 +1900,50 @@ function loadLocalAiHistory({ force = false } = {}) {
   return localAgentHistory;
 }
 
-function parseLrc(lrcText) {
-  if (!lrcText || typeof lrcText !== 'string') return [];
-  const lines = lrcText.split(/\r?\n/);
-  const parsed = [];
-  const offsetMatch = lrcText.match(/^\[offset:([+-]?\d+)\]/im);
-  const offset = offsetMatch ? Number(offsetMatch[1]) / 1000 : 0;
-  const timeRegex = /\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g;
-  for (const line of lines) {
-    const text = line.replace(/\[[^\]]*\]/g, '').trim();
-    if (!text) continue;
-    let match;
-    timeRegex.lastIndex = 0;
-    while ((match = timeRegex.exec(line)) !== null) {
-      const min = parseInt(match[1], 10);
-      const sec = parseInt(match[2], 10);
-      const ms = match[3] ? parseInt(match[3].padEnd(3, '0'), 10) : 0;
-      const time = Math.max(0, min * 60 + sec + ms / 1000 + offset);
-      parsed.push({
-        time,
-        text,
-      });
-    }
+function resolveCurrentMainMediaPosition(state, nowMs = Date.now()) {
+  if (!state || !state.hasSession) return 0;
+  const rawPos = Number(state.position);
+  const basePos = Number.isFinite(rawPos) ? Math.max(0, rawPos) : 0;
+  const rawDur = Number(state.duration);
+  const dur = Number.isFinite(rawDur) ? Math.max(0, rawDur) : 0;
+  if (!state.isPlaying) {
+    return dur > 0 ? Math.min(dur, basePos) : basePos;
   }
-  return parsed.sort((a, b) => a.time - b.time).filter((line, i, all) =>
-    i === 0 || line.time > all[i - 1].time || line.text !== all[i - 1].text
-  );
-}
-
-function normalizeLyricsMatch(value) {
-  return String(value || '')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\b(feat(?:uring)?|ft)\.?\b.*$/i, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function queryLrclibGet(trackName, artistName) {
-  return new Promise((resolve) => {
-    if (!trackName) return resolve([]);
-    const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(trackName)}&artist_name=${encodeURIComponent(artistName || '')}`;
-    const req = https.get(
-      url,
-      { headers: { 'User-Agent': 'TwoCode-DynamicIsland/1.0' }, timeout: 4000 },
-      (res) => {
-        let body = '';
-        res.on('data', (chunk) => (body += chunk));
-        res.on('end', () => {
-          try {
-            const data = JSON.parse(body);
-            if (data && data.syncedLyrics) {
-              return resolve(parseLrc(data.syncedLyrics));
-            }
-          } catch {}
-          resolve([]);
-        });
-      }
-    );
-    req.on('error', () => resolve([]));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve([]);
-    });
-  });
-}
-
-function queryLrclibSearch(q, expectedTitle, expectedArtist) {
-  return new Promise((resolve) => {
-    if (!q || !q.trim()) return resolve([]);
-    const url = `https://lrclib.net/api/search?q=${encodeURIComponent(q.trim())}`;
-    const req = https.get(
-      url,
-      { headers: { 'User-Agent': 'TwoCode-DynamicIsland/1.0' }, timeout: 4500 },
-      (res) => {
-        let body = '';
-        res.on('data', (chunk) => (body += chunk));
-        res.on('end', () => {
-          try {
-            const arr = JSON.parse(body);
-            if (Array.isArray(arr) && arr.length > 0) {
-              const wantedTitle = normalizeLyricsMatch(expectedTitle);
-              const wantedWords = new Set(wantedTitle.split(' ').filter((word) => word.length > 1));
-              const wantedArtist = normalizeLyricsMatch(expectedArtist);
-              const candidates = arr
-                .filter((item) => item.syncedLyrics && item.trackName)
-                .map((item) => {
-                  const title = normalizeLyricsMatch(item.trackName);
-                  const artist = normalizeLyricsMatch(item.artistName);
-                  const titleWords = title.split(' ').filter((word) => word.length > 1);
-                  const overlap = titleWords.filter((word) => wantedWords.has(word)).length;
-                  const titleScore = wantedWords.size ? overlap / wantedWords.size : 0;
-                  const artistMatch = !wantedArtist || !artist || artist === wantedArtist || artist.includes(wantedArtist) || wantedArtist.includes(artist);
-                  return { item, titleScore, artistMatch, score: titleScore + (artistMatch ? 0.25 : -1) };
-                })
-                .filter(({ titleScore, artistMatch }) => titleScore >= 0.75 && artistMatch)
-                .sort((a, b) => b.score - a.score);
-              const selected = candidates[0]?.item;
-              if (selected?.syncedLyrics) return resolve(parseLrc(selected.syncedLyrics));
-            }
-          } catch {}
-          resolve([]);
-        });
-      }
-    );
-    req.on('error', () => resolve([]));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve([]);
-    });
-  });
-}
-
-async function fetchLyricsFromLrclib(title, artist) {
-  if (!title || isKickStream(title, artist)) return [];
-  const cleanTitle = (title || '')
-    .replace(/\(.*?\)|\[.*?\]/g, ' ')
-    .replace(/\b(official|music|video|audio|lyric|lyrics|live|performance|hd|4k|klip|akustik)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const cleanArtist = (artist || '')
-    .replace(/\s*-\s*Topic$/i, '')
-    .replace(/VEVO$/i, '')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .trim();
-
-  // YouTube SMTC often reports titles as "Artist - Track". When that prefix
-  // agrees with the artist metadata, search LRCLIB using the actual track name.
-  const titleParts = cleanTitle.split(/\s+[–—-]\s+/);
-  const titlePrefix = titleParts.shift() || '';
-  const lookupTitle = titleParts.length > 0 &&
-    normalizeLyricsMatch(titlePrefix) === normalizeLyricsMatch(cleanArtist)
-    ? titleParts.join(' - ').trim()
-    : cleanTitle;
-
-  const cacheKey = `${cleanArtist}__${cleanTitle}`.toLowerCase();
-  if (lyricsCacheMap.has(cacheKey)) {
-    return lyricsCacheMap.get(cacheKey);
-  }
-
-  // 1. Direct GET endpoint (fastest, most accurate)
-  if (lookupTitle) {
-    const directRes = await queryLrclibGet(lookupTitle, cleanArtist);
-    if (directRes && directRes.length > 0) {
-      setBoundedCache(lyricsCacheMap, cacheKey, directRes, 40);
-      return directRes;
-    }
-  }
-
-  // 2. Candidate queries from most specific to broadest
-  const candidates = [];
-  const noFt = cleanTitle.replace(/\b(ft\.?|feat\.?|featuring)\s+[^-]+/gi, ' ').replace(/\s+/g, ' ').trim();
-
-  if (noFt.includes(' - ')) {
-    const parts = noFt.split(' - ').map((s) => s.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      candidates.push(`${parts[0]} ${parts[parts.length - 1]}`);
-      candidates.push(parts[parts.length - 1]);
-    }
-  }
-  if (cleanArtist && !noFt.toLowerCase().includes(cleanArtist.toLowerCase())) {
-    candidates.push(`${cleanArtist} ${noFt}`);
-  }
-  if (cleanArtist && noFt) candidates.push(`${cleanArtist} ${noFt}`);
-
-  const seen = new Set();
-  for (const cand of candidates) {
-    const key = cand.toLowerCase().trim();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    const res = await queryLrclibSearch(cand, lookupTitle, cleanArtist);
-    if (res && res.length > 0) {
-      setBoundedCache(lyricsCacheMap, cacheKey, res, 40);
-      return res;
-    }
-  }
-  return [];
+  const anchorMs = Number(state.positionUpdatedAt);
+  const elapsed =
+    Number.isFinite(anchorMs) && anchorMs > 0
+      ? Math.max(0, Math.min(3600, (nowMs - anchorMs) / 1000))
+      : 0;
+  const est = basePos + elapsed;
+  return dur > 0 ? Math.min(dur, est) : est;
 }
 
 let isPollingMedia = false;
 let pendingMediaRepoll = false;
 let lastMediaPollAt = 0;
+let mediaRpcSeq = 0;
 let mediaControlSeq = 0;
 let lastMediaControlAt = 0;
+let lastMediaSkipAt = 0;
+let lastMediaSkipFromPlaying = false;
+let lastMediaSkipSourceApp = '';
+let lastMediaSkipBeforePos = 0;
+let lastMediaControlAction = '';
+let lastMediaAppliedAt = 0;
+let lastAcceptedSnapshotTs = 0;
+let lastSkipPrevTitle = '';
+let lastSkipPrevArtist = '';
+let lastSkipTransitionedAt = 0;
+let trackChangedSinceSkip = false;
+let restartedSameTrackSinceSkip = false;
 const pendingFastMediaCommands = new Map();
+
+function hasPendingUserMediaCommand() {
+  for (const entry of pendingFastMediaCommands.values()) {
+    if (entry && entry.action !== 'status') return true;
+  }
+  return false;
+}
 
 function broadcastMediaState() {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -2047,41 +1971,184 @@ async function applyMediaSnapshot(data, action = 'status') {
     }
   }
 
-  let titleChanged = false;
-  if (sessionActive) {
-    titleChanged = data.title !== lastMediaTitle || data.artist !== lastMediaArtist;
-    if (
-      action === 'status' &&
-      titleChanged &&
-      !data.isPlaying &&
-      lastMediaState.hasSession
-    ) {
-      return { state: lastMediaState, titleChanged: false };
+  const nowMs = Date.now();
+  if (Array.isArray(data?.suppressedThumbSigs) && data.suppressedThumbSigs.length > 0) {
+    const expiresAt = nowMs + SUPPRESSED_SIG_TTL_MS;
+    for (const rawSig of data.suppressedThumbSigs) {
+      if (typeof rawSig === 'string' && rawSig) {
+        setBoundedCache(suppressedSmtcSignatures, rawSig, expiresAt, 16);
+      }
     }
+  }
+
+  let titleChanged = false;
+  let shouldForceThumbRepoll = false;
+  const swapDecision = shouldSuppressTransientMediaSwap({
+    currentState: lastMediaState,
+    incoming: { ...data, hasSession: sessionActive },
+    action,
+    nowMs,
+    lastSkipAt: lastMediaSkipAt,
+    lastSkipFromPlaying: lastMediaSkipFromPlaying,
+    lastSkipSourceApp: lastMediaSkipSourceApp,
+    lastSkipPrevTitle,
+    lastSkipPrevArtist,
+    lastSkipTransitionedAt,
+    isBrowserSource: isBrowserMediaSource(data?.sourceApp || lastMediaSourceApp),
+  });
+  if (swapDecision.suppress) {
+    if (
+      swapDecision.reason === 'paused-background-swap' ||
+      swapDecision.reason === 'skip-paused-swap' ||
+      swapDecision.reason === 'foreign-paused-source'
+    ) {
+      recordSuppressedSignatures(data, nowMs);
+    }
+    return {
+      state: lastMediaState,
+      titleChanged: false,
+      suppressed: true,
+      repollDelayMs: swapDecision.repollDelayMs,
+      shouldForceThumbRepoll: false,
+    };
+  }
+
+  if (sessionActive) {
+    const metadataHydration = isSameTrackMetadataHydration({
+      prevTitle: lastMediaTitle,
+      prevArtist: lastMediaArtist,
+      nextTitle: data.title,
+      nextArtist: data.artist,
+      nowMs,
+      trackChangedAtMs,
+    });
+    titleChanged =
+      !metadataHydration &&
+      (data.title !== lastMediaTitle || data.artist !== lastMediaArtist);
     lastMediaSourceApp = data.sourceApp || '';
+    const trackCoverKey = normalizeTrackCoverKey(data.sourceApp, data.artist, data.title);
     if (titleChanged) {
+      prevTrackCoverMeta = {
+        title: lastMediaTitle,
+        artist: lastMediaArtist,
+        album: lastMediaAlbum,
+        smtcSignature: lastSmtcSignature,
+        thumbnail: cachedThumbnail,
+      };
       lastMediaTitle = data.title;
       lastMediaArtist = data.artist || '';
+      lastMediaAlbum = data.album || '';
+      lastSmtcSignature = '';
+      trackChangedAtMs = nowMs;
+      if (lastMediaSkipAt > 0 && nowMs - lastMediaSkipAt <= 2500) {
+        lastSkipTransitionedAt = nowMs;
+      }
+      trackChangedSinceSkip = true;
+      restartedSameTrackSinceSkip = false;
+      staleSmtcSuspected = false;
+      needsVerifyThumbRepoll = false;
       cachedThumbnail = '';
       cachedThumbnailIsKick = false;
       hdCoverAttemptedKey = '';
       cachedLyrics = [];
       lyricsLookupKey = `${data.artist || ''}__${data.title || ''}`.toLowerCase();
+      lyricsLookupDuration = 0;
       lyricsRequestId += 1;
       lastMediaState = { ...lastMediaState, lyrics: [] };
+    } else {
+      if (metadataHydration) {
+        lastMediaArtist = data.artist || '';
+        if (!cachedThumbnail || staleSmtcSuspected) {
+          hdCoverAttemptedKey = '';
+        }
+        if (cachedLyrics.length === 0) {
+          lyricsLookupKey = '';
+          lyricsLookupDuration = 0;
+        }
+      }
+      if (data.album) {
+        lastMediaAlbum = data.album;
+      }
+      if (
+        lastMediaSkipAt > 0 &&
+        !trackChangedSinceSkip &&
+        lastMediaControlAction === 'prev' &&
+        lastMediaSkipBeforePos > 3.5 &&
+        Number(data.position) <= 2.5
+      ) {
+        restartedSameTrackSinceSkip = true;
+      }
     }
 
-    // 1. Resolve Cover Art (Kick streamer avatar takes priority over browser SMTC icon; otherwise SMTC or iTunes/Deezer)
+    const resolveFallbackCoverAsync = (data, { requireTrackKey = false } = {}) => {
+      const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
+      if (requireTrackKey) {
+        if (hdCoverAttemptedKey === trackKey) return;
+        hdCoverAttemptedKey = trackKey;
+      }
+      const requestedTitle = data.title;
+      const requestedArtist = data.artist || '';
+      const requestedSourceApp = data.sourceApp || '';
+      const requestedDuration = Number(data.duration) || 0;
+      const requestedTrackCoverKey = normalizeTrackCoverKey(
+        requestedSourceApp,
+        requestedArtist,
+        requestedTitle
+      );
+      (async () => {
+        let coverUrl = '';
+        const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
+          requestedSourceApp
+        );
+        if (prefersMusicCatalog) {
+          coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+        } else {
+          coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
+          if (!coverUrl) {
+            coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+          }
+        }
+        if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+        // Never overwrite a valid, non-stale cover that already arrived for this track
+        // (avoids showing one cover first and swapping to a different cover moments later).
+        if (cachedThumbnail && !staleSmtcSuspected) return;
+        if (coverUrl) {
+          if (requestedTrackCoverKey) {
+            setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, 40);
+          }
+          staleSmtcSuspected = false;
+          if (lastMediaState.thumbnail !== coverUrl) {
+            cachedThumbnail = coverUrl;
+            lastMediaState.thumbnail = coverUrl;
+            broadcastMediaState();
+          }
+        }
+      })();
+    };
+
+    const maybeUpgradeThumbnailToHd = (thumbnailDataUrl, data) => {
+      const minSide = getDataUrlMinDimension(thumbnailDataUrl);
+      if (minSide > 0 && minSide < 320) {
+        resolveFallbackCoverAsync(data, { requireTrackKey: true });
+      }
+    };
+
+    // 1. Resolve Cover Art (Kick streamer avatar takes priority over browser SMTC icon; otherwise SMTC with stale-cover guard or iTunes/Deezer/YouTube HD)
     const kickStream = isKickStream(data.title, data.artist, data.album);
     if (kickStream) {
       if (!cachedThumbnailIsKick) {
         const requestedTitle = data.title;
         const requestedArtist = data.artist || '';
+        const requestedTrackCoverKey = trackCoverKey;
         fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
           if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
           if (coverUrl) {
             cachedThumbnail = coverUrl;
             cachedThumbnailIsKick = true;
+            staleSmtcSuspected = false;
+            if (requestedTrackCoverKey) {
+              setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, 40);
+            }
             if (lastMediaState.thumbnail !== coverUrl) {
               lastMediaState.thumbnail = coverUrl;
               broadcastMediaState();
@@ -2089,117 +2156,140 @@ async function applyMediaSnapshot(data, action = 'status') {
           }
         });
       }
-    } else if (data.thumbnail && data.thumbnail.startsWith('data:image/')) {
-      const currentIsHiResRemote = /^https?:\/\//i.test(cachedThumbnail);
-      if (!currentIsHiResRemote) {
-        cachedThumbnail = data.thumbnail;
-      }
-      const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
-      const minSide = getDataUrlMinDimension(data.thumbnail);
-      if (minSide > 0 && minSide < 320 && hdCoverAttemptedKey !== trackKey) {
-        hdCoverAttemptedKey = trackKey;
-        const requestedTitle = data.title;
-        const requestedArtist = data.artist || '';
-        const requestedSourceApp = data.sourceApp || '';
-        (async () => {
-          let coverUrl = '';
-          const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
-            requestedSourceApp
-          );
-          if (prefersMusicCatalog) {
-            coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
-          } else {
-            coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist);
-            if (!coverUrl) {
-              coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
-            }
-          }
-          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
-          if (coverUrl && lastMediaState.thumbnail !== coverUrl) {
-            cachedThumbnail = coverUrl;
-            lastMediaState.thumbnail = coverUrl;
-            broadcastMediaState();
-          }
-        })();
-      }
-    } else if (cachedThumbnail && cachedThumbnail.startsWith('data:image/')) {
-      const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
-      const minSide = getDataUrlMinDimension(cachedThumbnail);
-      if (minSide > 0 && minSide < 320 && hdCoverAttemptedKey !== trackKey) {
-        hdCoverAttemptedKey = trackKey;
-        const requestedTitle = data.title;
-        const requestedArtist = data.artist || '';
-        const requestedSourceApp = data.sourceApp || '';
-        (async () => {
-          let coverUrl = '';
-          const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
-            requestedSourceApp
-          );
-          if (prefersMusicCatalog) {
-            coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
-          } else {
-            coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist);
-            if (!coverUrl) {
-              coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
-            }
-          }
-          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
-          if (coverUrl && lastMediaState.thumbnail !== coverUrl) {
-            cachedThumbnail = coverUrl;
-            lastMediaState.thumbnail = coverUrl;
-            broadcastMediaState();
-          }
-        })();
-      }
-    } else if (titleChanged || !cachedThumbnail) {
-      const requestedTitle = data.title;
-      const requestedArtist = data.artist || '';
-      fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
-        if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
-        if (coverUrl && (!lastMediaState.thumbnail || lastMediaState.thumbnail !== coverUrl)) {
-          cachedThumbnail = coverUrl;
-          lastMediaState.thumbnail = coverUrl;
-          broadcastMediaState();
-        }
+    } else {
+      const cachedCoverForTrack = trackCoverKey ? (trackCoverCache.get(trackCoverKey) || '') : '';
+      const isBrowser = isBrowserMediaSource(data?.sourceApp || lastMediaSourceApp);
+      const coverDecision = evaluateIncomingTrackCover({
+        titleChanged,
+        prevTrack: prevTrackCoverMeta,
+        incoming: data,
+        cachedCoverForTrack,
+        currentCachedThumbnail: cachedThumbnail,
+        suppressedSignatures: suppressedSmtcSignatures,
+        pausedTrackSignatures: pausedTrackSmtcSignatures,
+        isBrowserSource: isBrowser,
+        nowMs,
+        trackChangedAtMs,
       });
+
+      cachedThumbnail = coverDecision.thumbnail;
+      staleSmtcSuspected = coverDecision.isStaleSmtc;
+      shouldForceThumbRepoll = coverDecision.shouldForceThumbRepoll;
+      if (coverDecision.shouldVerifyOnce) {
+        needsVerifyThumbRepoll = true;
+      }
+      if (coverDecision.smtcSignature && !coverDecision.isStaleSmtc) {
+        lastSmtcSignature = coverDecision.smtcSignature;
+      }
+      if (!data.isPlaying) {
+        const pausedDataUrl =
+          typeof data.thumbnail === 'string' && data.thumbnail.startsWith('data:image/')
+            ? data.thumbnail
+            : cachedThumbnail && cachedThumbnail.startsWith('data:image/')
+              ? cachedThumbnail
+              : '';
+        if (pausedDataUrl) {
+          const pausedSig = computeDataUrlSignature(pausedDataUrl);
+          if (pausedSig) {
+            setBoundedCache(
+              pausedTrackSmtcSignatures,
+              pausedSig,
+              {
+                title: data.title,
+                artist: data.artist || '',
+                expiresAt: nowMs + PAUSED_TRACK_SIG_TTL_MS,
+              },
+              12
+            );
+          }
+        }
+      }
+      if (coverDecision.shouldCacheForTrack && trackCoverKey) {
+        setBoundedCache(trackCoverCache, trackCoverKey, coverDecision.thumbnail, 40);
+      }
+
+      if (coverDecision.shouldFetchFallback) {
+        resolveFallbackCoverAsync(data, { requireTrackKey: true });
+      }
     }
 
     // 2. Resolve Lyrics
-    if (titleChanged || (!lyricsLookupKey && data.title)) {
+    const incomingDuration = Number(data.duration) || 0;
+    const shouldRetryWithDuration =
+      cachedLyrics.length === 0 && lyricsLookupDuration === 0 && incomingDuration > 0;
+    if (
+      !kickStream &&
+      (titleChanged || (!lyricsLookupKey && data.title) || shouldRetryWithDuration)
+    ) {
       const requestId = lyricsRequestId;
       const requestedTitle = data.title;
       const requestedArtist = data.artist || '';
-      fetchLyricsFromLrclib(requestedTitle, requestedArtist).then((lrc) => {
-        if (
-          requestId !== lyricsRequestId ||
-          requestedTitle !== lastMediaTitle ||
-          requestedArtist !== lastMediaArtist
-        ) return;
-        cachedLyrics = lrc || [];
-        lastMediaState = { ...lastMediaState, lyrics: cachedLyrics };
-        broadcastMediaState();
-      });
+      const requestedAlbum = data.album || '';
+      lyricsLookupDuration = incomingDuration;
+      lyricsService
+        .fetchSyncedLyrics({
+          title: requestedTitle,
+          artist: requestedArtist,
+          album: requestedAlbum,
+          duration: incomingDuration,
+          sourceApp: data.sourceApp || '',
+        })
+        .then((lrc) => {
+          if (
+            requestId !== lyricsRequestId ||
+            requestedTitle !== lastMediaTitle ||
+            requestedArtist !== lastMediaArtist
+          ) return;
+          cachedLyrics = lrc || [];
+          lastMediaState = { ...lastMediaState, lyrics: cachedLyrics };
+          broadcastMediaState();
+        });
     }
 
     lastMediaState = {
       ...data,
-      thumbnail: kickStream ? (cachedThumbnail || '') : (cachedThumbnail || data.thumbnail || ''),
+      optimistic: false,
+      positionUpdatedAt: Number(data.positionUpdatedAt) || Date.now(),
+      thumbnail: kickStream ? (cachedThumbnail || '') : (cachedThumbnail || ''),
       lyrics: cachedLyrics,
     };
   } else {
     lastMediaTitle = '';
     lastMediaArtist = '';
+    lastMediaAlbum = '';
     lastMediaSourceApp = '';
     cachedThumbnail = '';
     cachedThumbnailIsKick = false;
     hdCoverAttemptedKey = '';
+    lastSmtcSignature = '';
+    prevTrackCoverMeta = null;
+    trackChangedAtMs = 0;
+    staleSmtcSuspected = false;
+    needsVerifyThumbRepoll = false;
+    forceThumbRefreshNextPoll = false;
+    lastSkipPrevTitle = '';
+    lastSkipPrevArtist = '';
+    lastSkipTransitionedAt = 0;
+    lastAcceptedSnapshotTs = 0;
     cachedLyrics = [];
     lyricsLookupKey = '';
+    lyricsLookupDuration = 0;
     lastMediaState = { ...EMPTY_MEDIA_STATE };
   }
 
+  lastMediaAppliedAt = Date.now();
+  const acceptedTs = Number(data && data.positionUpdatedAt) || 0;
+  if (sessionActive && acceptedTs > 0) {
+    lastAcceptedSnapshotTs = Math.max(lastAcceptedSnapshotTs, acceptedTs);
+  }
   broadcastMediaState();
-  return { state: lastMediaState, titleChanged };
+  return {
+    state: lastMediaState,
+    titleChanged,
+    suppressed: false,
+    repollDelayMs: 0,
+    shouldForceThumbRepoll,
+  };
 }
 
 function sendFastMediaControl(rawAction, value = null) {
@@ -2207,20 +2297,57 @@ function sendFastMediaControl(rawAction, value = null) {
   if (!action) return Promise.resolve(lastMediaState);
 
   lastMediaControlAt = Date.now();
-  const seq = ++mediaControlSeq;
+  lastMediaControlAction = action;
+  const seq = ++mediaRpcSeq;
+  mediaControlSeq = seq;
 
   // Immediate optimistic update on main-process state so renderer responds at 0ms
   if (lastMediaState && lastMediaState.hasSession) {
+    const now = Date.now();
     if (action === 'playpause') {
-      lastMediaState = { ...lastMediaState, isPlaying: !lastMediaState.isPlaying };
+      // Clear active skip guards so explicit Pause immediately after Next/Prev is never suppressed
+      lastMediaSkipAt = 0;
+      lastMediaSkipFromPlaying = false;
+      lastSkipPrevTitle = '';
+      lastSkipPrevArtist = '';
+      lastSkipTransitionedAt = 0;
+      trackChangedSinceSkip = false;
+      restartedSameTrackSinceSkip = false;
+      const frozenPos = resolveCurrentMainMediaPosition(lastMediaState, now);
+      lastMediaState = {
+        ...lastMediaState,
+        optimistic: true,
+        isPlaying: !lastMediaState.isPlaying,
+        position: Math.round(frozenPos * 1000) / 1000,
+        positionUpdatedAt: now,
+      };
       broadcastMediaState();
     } else if (action === 'seek' && typeof value === 'number' && Number.isFinite(value)) {
       const dur = Number(lastMediaState.duration) || 0;
       const clamped = dur > 0 ? Math.max(0, Math.min(dur, value)) : Math.max(0, value);
-      lastMediaState = { ...lastMediaState, position: Math.round(clamped * 10) / 10 };
+      lastMediaState = {
+        ...lastMediaState,
+        optimistic: true,
+        position: Math.round(clamped * 1000) / 1000,
+        positionUpdatedAt: now,
+      };
       broadcastMediaState();
     } else if (action === 'next' || action === 'prev') {
-      lastMediaState = { ...lastMediaState, position: 0 };
+      lastMediaSkipAt = now;
+      lastMediaSkipFromPlaying = Boolean(lastMediaState && lastMediaState.isPlaying);
+      lastMediaSkipSourceApp = lastMediaSourceApp || (lastMediaState && lastMediaState.sourceApp) || '';
+      lastMediaSkipBeforePos = resolveCurrentMainMediaPosition(lastMediaState, now);
+      lastSkipPrevTitle = lastMediaTitle || '';
+      lastSkipPrevArtist = lastMediaArtist || '';
+      lastSkipTransitionedAt = 0;
+      trackChangedSinceSkip = false;
+      restartedSameTrackSinceSkip = false;
+      lastMediaState = {
+        ...lastMediaState,
+        optimistic: true,
+        position: 0,
+        positionUpdatedAt: now,
+      };
       broadcastMediaState();
     }
   }
@@ -2233,24 +2360,25 @@ function sendFastMediaControl(rawAction, value = null) {
   );
 
   if (!canUseFastWatcher) {
-    return pollWindowsMedia(action, value).then((res) => {
+    return pollWindowsMediaPowerShell(action, value).then((res) => {
       scheduleNextMediaPoll(action === 'next' || action === 'prev' ? 350 : undefined);
       return res;
     });
   }
 
   return new Promise((resolve) => {
+    const startedAt = Date.now();
     const timer = setTimeout(() => {
       if (!pendingFastMediaCommands.has(seq)) return;
       pendingFastMediaCommands.delete(seq);
       // Fallback to win-media.ps1 only if watcher didn't answer in time
-      pollWindowsMedia(action, value).then((res) => {
+      pollWindowsMediaPowerShell(action, value).then((res) => {
         scheduleNextMediaPoll();
         resolve(res);
       });
-    }, 900);
+    }, 950);
 
-    pendingFastMediaCommands.set(seq, { resolve, timer, action });
+    pendingFastMediaCommands.set(seq, { resolve, timer, action, startedAt });
     try {
       const posArg = action === 'seek' && typeof value === 'number' && Number.isFinite(value)
         ? String(Math.max(0, value))
@@ -2260,7 +2388,7 @@ function sendFastMediaControl(rawAction, value = null) {
     } catch {
       clearTimeout(timer);
       pendingFastMediaCommands.delete(seq);
-      pollWindowsMedia(action, value).then((res) => {
+      pollWindowsMediaPowerShell(action, value).then((res) => {
         scheduleNextMediaPoll();
         resolve(res);
       });
@@ -2269,9 +2397,70 @@ function sendFastMediaControl(rawAction, value = null) {
 }
 
 function pollWindowsMedia(action = 'status', value = null) {
+  const normalizedAction = String(action || 'status').trim().toLowerCase();
+  if (normalizedAction !== 'status') {
+    return pollWindowsMediaPowerShell(normalizedAction, value);
+  }
+  if (gameModeActive) return Promise.resolve(lastMediaState);
+  if (hasPendingUserMediaCommand()) return Promise.resolve(lastMediaState);
+  if (isPollingMedia) {
+    pendingMediaRepoll = true;
+    return Promise.resolve(lastMediaState);
+  }
+
+  const canUseFastWatcher = Boolean(
+    process.platform === 'win32' &&
+      systemWatcherProc &&
+      systemWatcherProc.stdin &&
+      !systemWatcherProc.stdin.destroyed
+  );
+
+  if (!canUseFastWatcher) {
+    return pollWindowsMediaPowerShell('status', null);
+  }
+
+  return new Promise((resolve) => {
+    isPollingMedia = true;
+    const pollStartedAt = Date.now();
+    lastMediaPollAt = pollStartedAt;
+    const seq = ++mediaRpcSeq;
+    const forceThumbFlag =
+      forceThumbRefreshNextPoll || staleSmtcSuspected || !cachedThumbnail ? '1' : '0';
+    forceThumbRefreshNextPoll = false;
+
+    const timer = setTimeout(() => {
+      if (!pendingFastMediaCommands.has(seq)) return;
+      pendingFastMediaCommands.delete(seq);
+      isPollingMedia = false;
+      pollWindowsMediaPowerShell('status', null).then(resolve);
+    }, 700);
+
+    pendingFastMediaCommands.set(seq, {
+      resolve,
+      timer,
+      action: 'status',
+      startedAt: pollStartedAt,
+    });
+
+    try {
+      const safeSource = String(lastMediaSourceApp || '').replace(/[\r\n]/g, '');
+      systemWatcherProc.stdin.write(`media-status:${seq}:${forceThumbFlag}:${safeSource}\n`);
+    } catch {
+      clearTimeout(timer);
+      pendingFastMediaCommands.delete(seq);
+      isPollingMedia = false;
+      pollWindowsMediaPowerShell('status', null).then(resolve);
+    }
+  });
+}
+
+function pollWindowsMediaPowerShell(action = 'status', value = null) {
   return new Promise((resolve) => {
     const normalizedAction = String(action || 'status').trim().toLowerCase();
     if (gameModeActive && normalizedAction === 'status') return resolve(lastMediaState);
+    if (normalizedAction === 'status' && hasPendingUserMediaCommand()) {
+      return resolve(lastMediaState);
+    }
     if (isPollingMedia && normalizedAction === 'status') {
       pendingMediaRepoll = true;
       return resolve(lastMediaState);
@@ -2280,6 +2469,11 @@ function pollWindowsMedia(action = 'status', value = null) {
     const pollStartedAt = Date.now();
     lastMediaPollAt = pollStartedAt;
     const scriptPath = resolveScriptPath('win-media.ps1');
+    const passLastTitle =
+      !forceThumbRefreshNextPoll && !staleSmtcSuspected && cachedThumbnail
+        ? lastMediaTitle || ''
+        : '';
+    forceThumbRefreshNextPoll = false;
     const args = [
       '-WindowStyle',
       'Hidden',
@@ -2291,7 +2485,7 @@ function pollWindowsMedia(action = 'status', value = null) {
       '-Action',
       normalizedAction,
       '-LastTitle',
-      cachedThumbnail ? lastMediaTitle || '' : '',
+      passLastTitle,
       '-LastSourceApp',
       lastMediaSourceApp || '',
     ];
@@ -2308,14 +2502,47 @@ function pollWindowsMedia(action = 'status', value = null) {
       if (err || !stdout) {
         return resolve(lastMediaState);
       }
-      // Drop stale passive status poll if the user clicked a media control while this poll was in flight
-      if (normalizedAction === 'status' && lastMediaControlAt > pollStartedAt) {
+      // Drop stale passive status poll if a newer control or snapshot completed while this poll was in flight
+      if (
+        normalizedAction === 'status' &&
+        (lastMediaControlAt > pollStartedAt || lastMediaAppliedAt > pollStartedAt)
+      ) {
         return resolve(lastMediaState);
       }
       try {
         const line = stdout.trim().split(/\r?\n/).pop();
         const data = JSON.parse(line);
-        await applyMediaSnapshot(data, normalizedAction);
+        const incomingTs = Number(data && data.positionUpdatedAt) || 0;
+        if (
+          normalizedAction === 'status' &&
+          incomingTs > 0 &&
+          lastAcceptedSnapshotTs > 0 &&
+          incomingTs < lastAcceptedSnapshotTs - 50
+        ) {
+          return resolve(lastMediaState);
+        }
+        const result = await applyMediaSnapshot(data, normalizedAction);
+        const followup = shouldContinueSkipFollowupPoll({
+          nowMs: Date.now(),
+          lastSkipAt: lastMediaSkipAt,
+          trackChangedSinceSkip,
+          restartedSameTrack: restartedSameTrackSinceSkip,
+          hasValidThumbnail: Boolean(lastMediaState && lastMediaState.thumbnail),
+          staleSmtcSuspected,
+        });
+        if (result && result.suppressed && result.repollDelayMs > 0) {
+          scheduleNextMediaPoll(result.repollDelayMs);
+        } else if (followup.repoll) {
+          forceThumbRefreshNextPoll = followup.forceThumbRefresh;
+          scheduleNextMediaPoll(followup.delayMs);
+        } else if (needsVerifyThumbRepoll) {
+          needsVerifyThumbRepoll = false;
+          forceThumbRefreshNextPoll = true;
+          scheduleNextMediaPoll(550);
+        } else if (result && result.shouldForceThumbRepoll) {
+          forceThumbRefreshNextPoll = true;
+          scheduleNextMediaPoll(300);
+        }
       } catch {}
       resolve(lastMediaState);
     });
@@ -2600,32 +2827,22 @@ function openOrFocusSettingsWindow(tabId = 'home') {
     if (!userSettings.onboardingCompleted) {
       saveSettingsToDisk({ onboardingCompleted: true });
     }
-    trimWorkingSetAndGC({ trimWorkingSet: true });
+    memoryHygiene.notifySettingsClosed();
   });
 }
 
+let trayDpiListenersAttached = false;
+
+function refreshTrayIcon() {
+  if (!tray || tray.isDestroyed()) return;
+  try {
+    const icon = require('./tray-icon.cjs').resolveTrayIconInput({ nativeImage });
+    tray.setImage(icon);
+  } catch {}
+}
+
 function createTray() {
-  const size = 16;
-  const buf = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const idx = (y * size + x) * 4;
-      const isEyeLeft = x >= 4 && x <= 6 && y >= 5 && y <= 10;
-      const isEyeRight = x >= 9 && x <= 11 && y >= 5 && y <= 10;
-      if (isEyeLeft || isEyeRight) {
-        buf[idx] = 255;
-        buf[idx + 1] = 255;
-        buf[idx + 2] = 255;
-        buf[idx + 3] = 255;
-      } else {
-        buf[idx] = 15;
-        buf[idx + 1] = 15;
-        buf[idx + 2] = 18;
-        buf[idx + 3] = 255;
-      }
-    }
-  }
-  const icon = nativeImage.createFromBuffer(buf, { width: size, height: size });
+  const icon = require('./tray-icon.cjs').resolveTrayIconInput({ nativeImage });
   tray = new Tray(icon);
   tray.setToolTip('Bedo');
   tray.on('click', () => {
@@ -2634,6 +2851,16 @@ function createTray() {
       mainWindow.webContents.send('notch-hover-change', true);
     }
   });
+  if (!trayDpiListenersAttached) {
+    trayDpiListenersAttached = true;
+    screen.on('display-metrics-changed', (_event, _display, changedMetrics) => {
+      if (!Array.isArray(changedMetrics) || changedMetrics.includes('scaleFactor')) {
+        refreshTrayIcon();
+      }
+    });
+    screen.on('display-added', refreshTrayIcon);
+    screen.on('display-removed', refreshTrayIcon);
+  }
   buildTrayContextMenu();
 }
 
@@ -2899,7 +3126,7 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
       modeKey === 'music-bar' && typeof customBodyWidth === 'number' && customBodyWidth >= 200
         ? Math.min(360, Math.max(222, Math.round(customBodyWidth)))
         : modeKey === 'notif-toast' && typeof customBodyWidth === 'number' && customBodyWidth >= 180
-        ? Math.min(460, Math.max(210, Math.round(customBodyWidth)))
+        ? Math.min(540, Math.max(210, Math.round(customBodyWidth)))
         : modeKey === 'hud' && typeof customBodyWidth === 'number' && customBodyWidth >= 180
         ? Math.min(460, Math.max(180, Math.round(customBodyWidth)))
         : modeKey === 'battery' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
@@ -2908,12 +3135,16 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
         : modeKey === 'operator-live' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
         ? Math.min(500, Math.max(320, Math.round(customBodyWidth)))
         // [/Bedo Operator]
+        : modeKey === 'focus-bar-media' && typeof customBodyWidth === 'number' && customBodyWidth >= 80
+        ? Math.min(240, Math.max(96, Math.round(customBodyWidth)))
         : modeKey === 'peek' && typeof customBodyWidth === 'number' && customBodyWidth >= 160
         ? Math.min(480, Math.max(168, Math.round(customBodyWidth)))
         : baseTarget.bodyWidth,
     height:
       modeKey === 'expanded' && typeof customHeight === 'number' && customHeight >= 240
         ? Math.min(CANVAS_HEIGHT - 16, Math.max(baseTarget.height, Math.round(customHeight)))
+        : modeKey === 'notif-toast' && typeof customHeight === 'number' && customHeight >= 48
+        ? Math.min(CANVAS_HEIGHT - 16, Math.max(50, Math.round(customHeight)))
         : modeKey === 'peek' && typeof customHeight === 'number' && customHeight >= 40
         ? Math.min(80, Math.max(62, Math.round(customHeight)))
         : baseTarget.height,
@@ -2927,6 +3158,7 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
       scheduleGameModeHide(450);
     }
   }
+  memoryHygiene.notifyIslandMode(modeKey);
 }
 
 function startCursorHoverWatcher() {
@@ -3265,6 +3497,8 @@ function registerGlobalShortcuts() {
 }
 
 let systemWatcherProc = null;
+let lastSystemAudioState = { value: null, muted: false, initialized: false };
+let lastSystemMicMuted = false;
 let systemWatcherRestartTimer = null;
 let systemWatcherRestartAttempts = 0;
 let isAppQuitting = false;
@@ -3569,7 +3803,147 @@ function scheduleSystemWatcherRestart() {
   }, delayMs);
 }
 
-function startSystemWatcher() {
+function finalizeSystemNotification(ev, toastMeta = {}) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const exactLaunch = toastMeta?.matchedByExactId ? (toastMeta.launch || '') : '';
+  const decision = getNotificationDedupeGuard().evaluate({
+    id: ev.id,
+    app: ev.app || '',
+    appId: ev.appId || '',
+    title: ev.title || '',
+    body: ev.body || '',
+    createdAt: Number(ev.createdAt) || 0,
+    toastLaunch: exactLaunch,
+    notificationKind: ev.notificationKind || '',
+  });
+  if (!decision.allow) return;
+
+  if (((userSettings.suppressWindowsBanners && userSettings.windowsNotifications !== false) || modeBannerSuppressionOverride) && ev.appId) {
+    getWindowsBannerSuppressor()
+      .ensureAppSuppressed(ev.appId)
+      .then((r) => {
+        if (r && !r.alreadySuppressed && !r.skipped) {
+          broadcastWindowsBannerStatus();
+        }
+      })
+      .catch(() => {});
+  }
+  const isEmail = /gmail|outlook|mail|posta/i.test(`${ev.app || ''} ${ev.appId || ''} ${ev.title || ''}`);
+  if (isEmail && localGoogleState.connected) {
+    localGoogleState.mailCounts.primary = (localGoogleState.mailCounts.primary || 0) + 1;
+    localGoogleState.mailCounts.unreadTotal = (localGoogleState.mailCounts.unreadTotal || 0) + 1;
+    localGoogleState.latestMails = [
+      {
+        id: 'm_' + Date.now(),
+        from: ev.title || 'Google Mail',
+        subject: ev.body || 'Yeni e-posta alındı',
+        time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+      },
+      ...(localGoogleState.latestMails || []),
+    ].slice(0, 10);
+    mainWindow.webContents.send('google-data-update', localGoogleState);
+  }
+  if (!isGameOptHudAllowed()) return;
+  if (gameModeActive) showWindowForGameModeOverlay();
+  if (ev.id && (toastMeta.launch || toastMeta.protocolUrl || toastMeta.localFilePath)) {
+    rememberNotificationPayload(ev.id, toastMeta);
+  } else if (ev.id && ev.appId) {
+    const retryId = String(ev.id);
+    const retryAppId = String(ev.appId);
+    const retryTitle = String(ev.title || '');
+    const retryBody = String(ev.body || '');
+    const retryApp = String(ev.app || '');
+    setTimeout(() => {
+      try {
+        const lateMeta = lookupWindowsToastLaunchPayload({
+          id: retryId,
+          appId: retryAppId,
+          title: retryTitle,
+          body: retryBody,
+        });
+        if (lateMeta.launch || lateMeta.protocolUrl || lateMeta.localFilePath) {
+          rememberNotificationPayload(retryId, lateMeta);
+          if (lateMeta.matchedByExactId) {
+            getNotificationDedupeGuard().rememberLateMetadata({
+              id: retryId,
+              app: retryApp,
+              appId: retryAppId,
+              toastLaunch: lateMeta.launch || '',
+            });
+          }
+        }
+      } catch {}
+    }, 400);
+  }
+  mainWindow.webContents.send('windows-notification', {
+    id: ev.id,
+    app: isEmail ? 'Gmail' : ev.app || 'Windows',
+    appId: ev.appId || '',
+    logo: ev.logo || '',
+    sender: ev.sender || '',
+    profileImage: ev.profileImage || ev.avatar || '',
+    notificationKind: ev.notificationKind || '',
+    callKind: ev.callKind || '',
+    targetUrl: ev.targetUrl || toastMeta.protocolUrl || '',
+    toastLaunch: toastMeta.launch || '',
+    toastActivationType: toastMeta.activationType || '',
+    title: ev.title || ev.app || 'Notification',
+    body: ev.body || '',
+  });
+}
+
+function dispatchIncomingSystemNotification(ev) {
+  const guard = getNotificationDedupeGuard();
+  const quickCheck = guard.isObviouslyStaleOrDuplicateId({
+    id: ev.id,
+    app: ev.app || '',
+    appId: ev.appId || '',
+    createdAt: Number(ev.createdAt) || 0,
+  });
+  if (quickCheck.blocked) {
+    guard.evaluate({
+      id: ev.id,
+      app: ev.app || '',
+      appId: ev.appId || '',
+      title: ev.title || '',
+      body: ev.body || '',
+      createdAt: Number(ev.createdAt) || 0,
+      notificationKind: ev.notificationKind || '',
+    });
+    return;
+  }
+
+  const toastMeta = lookupWindowsToastLaunchPayload({
+    id: ev.id,
+    appId: ev.appId || '',
+    title: ev.title || '',
+    body: ev.body || '',
+  });
+
+  if (isWhatsAppNotification(ev) && !toastMeta.matchedByExactId && ev.id) {
+    setTimeout(() => {
+      let effectiveMeta = toastMeta;
+      try {
+        const retryMeta = lookupWindowsToastLaunchPayload({
+          id: ev.id,
+          appId: ev.appId || '',
+          title: ev.title || '',
+          body: ev.body || '',
+          exactIdOnly: true,
+        });
+        if (retryMeta.matchedByExactId) {
+          effectiveMeta = retryMeta;
+        }
+      } catch {}
+      finalizeSystemNotification(ev, effectiveMeta);
+    }, 180);
+    return;
+  }
+
+  finalizeSystemNotification(ev, toastMeta);
+}
+
+function startSystemWatcher(options = {}) {
   if (isAppQuitting) return;
   if (systemWatcherRestartTimer) {
     clearTimeout(systemWatcherRestartTimer);
@@ -3579,21 +3953,19 @@ function startSystemWatcher() {
     return;
   }
   try {
-    const watcherScript = resolveScriptPath('win-system-watcher.ps1');
     const overlayHwndStr = getMainWindowHwndString();
+    const launch = resolveSystemWatcherCommand({
+      resolveScriptPath,
+      electronPid: process.pid,
+      overlayHwnd: overlayHwndStr,
+      preferPowerShell: Boolean(options.preferPowerShell),
+    });
     const proc = spawn(
-      'powershell.exe',
-      [
-        '-WindowStyle', 'Hidden',
-        '-NoProfile',
-        '-STA',
-        '-ExecutionPolicy', 'Bypass',
-        '-File', watcherScript,
-        '-ElectronPid', String(process.pid),
-        '-OverlayHwnd', overlayHwndStr,
-      ],
+      launch.command,
+      launch.args,
       { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }
     );
+    let fellBackToPs = false;
     systemWatcherProc = proc;
     try { proc.stdin?.on?.('error', ignoreBrokenPipeError); } catch {}
     try { proc.stdout?.on?.('error', ignoreBrokenPipeError); } catch {}
@@ -3633,6 +4005,7 @@ function startSystemWatcher() {
           }
           if (ev.event === 'mic-mute') {
             const isMuted = Boolean(ev.muted);
+            lastSystemMicMuted = isMuted;
             try {
               getBedoService().setSystemMicMuted(isMuted);
             } catch {}
@@ -3678,20 +4051,34 @@ function startSystemWatcher() {
           // Suppress any volume HUD popup during startup grace period (first 4.5 seconds)
           const isStartupGrace = Date.now() - watcherStartedAt < 4500;
           if (ev.event === 'init-audio') {
+            const rawVol = typeof ev.volume === 'number' ? ev.volume : ev.value;
+            const vol = Math.max(0, Math.min(100, Math.round(Number(rawVol) || 0)));
+            const muted = Boolean(ev.muted);
+            lastSystemAudioState = { value: vol, muted, initialized: true };
             mainWindow.webContents.send('system-hud', {
               type: 'init-audio',
-              value: typeof ev.volume === 'number' ? ev.volume : ev.value,
-              muted: Boolean(ev.muted),
+              value: vol,
+              muted,
               isInit: true,
             });
           } else if (ev.event === 'volume') {
+            const vol = Math.max(0, Math.min(100, Math.round(Number(ev.value) || 0)));
+            const muted = Boolean(ev.muted);
+            lastSystemAudioState = { value: vol, muted, initialized: true };
             if (!isStartupGrace && isGameOptHudAllowed()) {
               ensureWindowVisibleForHud();
               mainWindow.webContents.send('system-hud', {
                 type: 'volume',
-                value: ev.value,
-                muted: Boolean(ev.muted),
+                value: vol,
+                muted,
                 isInit: false,
+              });
+            } else {
+              mainWindow.webContents.send('system-hud', {
+                type: 'init-audio',
+                value: vol,
+                muted,
+                isInit: true,
               });
             }
           } else if (ev.event === 'brightness') {
@@ -3710,13 +4097,53 @@ function startSystemWatcher() {
               clearTimeout(pending.timer);
               pendingFastMediaCommands.delete(seqNum);
             }
+            const evAction = String(ev.action || pending?.action || 'status').trim().toLowerCase();
+            if (evAction === 'status') {
+              isPollingMedia = false;
+              if (pendingMediaRepoll) {
+                pendingMediaRepoll = false;
+                scheduleNextMediaPoll(20);
+              }
+            }
+            const startedAt = pending?.startedAt || 0;
+            const isFreshStatus =
+              evAction === 'status' &&
+              seqNum > mediaControlSeq &&
+              (!startedAt || (lastMediaControlAt <= startedAt && lastMediaAppliedAt <= startedAt));
+            const isFreshCommand =
+              evAction !== 'status' && (!seqNum || seqNum >= mediaControlSeq);
+
             // Ignore outdated out-of-order responses if a newer control command was already issued
-            if (!seqNum || seqNum >= mediaControlSeq) {
-              applyMediaSnapshot(ev, ev.action || 'status')
-                .then(({ state, titleChanged }) => {
-                  // When track changed (next/prev), fetch fresh SMTC artwork asynchronously without delaying control response
-                  if (titleChanged || ev.action === 'next' || ev.action === 'prev') {
-                    scheduleNextMediaPoll(260);
+            if (isFreshCommand || isFreshStatus) {
+              applyMediaSnapshot(ev, evAction)
+                .then(({ state, titleChanged, suppressed, repollDelayMs, shouldForceThumbRepoll }) => {
+                  const followup = shouldContinueSkipFollowupPoll({
+                    nowMs: Date.now(),
+                    lastSkipAt: lastMediaSkipAt,
+                    trackChangedSinceSkip,
+                    restartedSameTrack: restartedSameTrackSinceSkip,
+                    hasValidThumbnail: Boolean(state && state.thumbnail),
+                    staleSmtcSuspected,
+                  });
+                  if (suppressed && repollDelayMs > 0) {
+                    scheduleNextMediaPoll(repollDelayMs);
+                  } else if (followup.repoll) {
+                    forceThumbRefreshNextPoll = followup.forceThumbRefresh;
+                    scheduleNextMediaPoll(followup.delayMs);
+                  } else if (needsVerifyThumbRepoll) {
+                    needsVerifyThumbRepoll = false;
+                    forceThumbRefreshNextPoll = true;
+                    scheduleNextMediaPoll(550);
+                  } else if (shouldForceThumbRepoll) {
+                    forceThumbRefreshNextPoll = true;
+                    scheduleNextMediaPoll(300);
+                  } else if (titleChanged || evAction === 'next' || evAction === 'prev') {
+                    if (!state || !state.thumbnail) {
+                      forceThumbRefreshNextPoll = true;
+                      scheduleNextMediaPoll(220);
+                    } else {
+                      scheduleNextMediaPoll();
+                    }
                   } else {
                     scheduleNextMediaPoll();
                   }
@@ -3728,86 +4155,53 @@ function startSystemWatcher() {
             } else if (pending) {
               pending.resolve(lastMediaState);
             }
+          } else if (ev.event === 'media-timeline') {
+            const nowTimelineMs = Date.now();
+            const skipInFlight =
+              (lastMediaControlAction === 'next' || lastMediaControlAction === 'prev') &&
+              !trackChangedSinceSkip &&
+              !restartedSameTrackSinceSkip &&
+              lastMediaSkipAt > 0 &&
+              nowTimelineMs - lastMediaSkipAt < 1800;
+            if (ev.sourceApp && lastMediaSourceApp && ev.sourceApp !== lastMediaSourceApp) {
+              // Ignore timeline jitter from a background media session
+            } else if (
+              !skipInFlight &&
+              nowTimelineMs - lastMediaControlAt > 450 &&
+              lastMediaState &&
+              lastMediaState.hasSession
+            ) {
+              lastMediaState = {
+                ...lastMediaState,
+                optimistic: false,
+                position: Number(ev.position) || 0,
+                positionUpdatedAt: Number(ev.positionUpdatedAt) || nowTimelineMs,
+                ...(Number(ev.duration) > 0 ? { duration: Number(ev.duration) } : {}),
+              };
+              broadcastMediaState();
+            }
           } else if (ev.event === 'media-changed') {
-            if (Date.now() - lastMediaControlAt > 450) {
-              scheduleNextMediaPoll(40);
+            if (
+              !hasPendingUserMediaCommand() &&
+              (Date.now() - lastMediaControlAt > 450 ||
+                lastMediaControlAction === 'next' ||
+                lastMediaControlAction === 'prev')
+            ) {
+              scheduleNextMediaPoll(35);
             }
           } else if (ev.event === 'notification') {
-            if (((userSettings.suppressWindowsBanners && userSettings.windowsNotifications !== false) || modeBannerSuppressionOverride) && ev.appId) {
-              getWindowsBannerSuppressor()
-                .ensureAppSuppressed(ev.appId)
-                .then((r) => {
-                  if (r && !r.alreadySuppressed && !r.skipped) {
-                    broadcastWindowsBannerStatus();
-                  }
-                })
-                .catch(() => {});
-            }
-            const isEmail = /gmail|outlook|mail|posta/i.test(`${ev.app || ''} ${ev.appId || ''} ${ev.title || ''}`);
-            if (isEmail && localGoogleState.connected) {
-              localGoogleState.mailCounts.primary = (localGoogleState.mailCounts.primary || 0) + 1;
-              localGoogleState.mailCounts.unreadTotal = (localGoogleState.mailCounts.unreadTotal || 0) + 1;
-              localGoogleState.latestMails = [
-                {
-                  id: 'm_' + Date.now(),
-                  from: ev.title || 'Google Mail',
-                  subject: ev.body || 'Yeni e-posta alındı',
-                  time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-                },
-                ...(localGoogleState.latestMails || []),
-              ].slice(0, 10);
-              mainWindow.webContents.send('google-data-update', localGoogleState);
-            }
-            if (!isGameOptHudAllowed()) continue;
-            if (gameModeActive) showWindowForGameModeOverlay();
-            const toastMeta = lookupWindowsToastLaunchPayload({
-              id: ev.id,
-              appId: ev.appId || '',
-              title: ev.title || '',
-              body: ev.body || '',
-            });
-            if (ev.id && (toastMeta.launch || toastMeta.protocolUrl || toastMeta.localFilePath)) {
-              rememberNotificationPayload(ev.id, toastMeta);
-            } else if (ev.id && ev.appId) {
-              const retryId = String(ev.id);
-              const retryAppId = String(ev.appId);
-              const retryTitle = String(ev.title || '');
-              const retryBody = String(ev.body || '');
-              setTimeout(() => {
-                try {
-                  const lateMeta = lookupWindowsToastLaunchPayload({
-                    id: retryId,
-                    appId: retryAppId,
-                    title: retryTitle,
-                    body: retryBody,
-                  });
-                  if (lateMeta.launch || lateMeta.protocolUrl || lateMeta.localFilePath) {
-                    rememberNotificationPayload(retryId, lateMeta);
-                  }
-                } catch {}
-              }, 400);
-            }
-            mainWindow.webContents.send('windows-notification', {
-              id: ev.id,
-              app: isEmail ? 'Gmail' : ev.app || 'Windows',
-              appId: ev.appId || '',
-              logo: ev.logo || '',
-              sender: ev.sender || '',
-              profileImage: ev.profileImage || ev.avatar || '',
-              notificationKind: ev.notificationKind || '',
-              callKind: ev.callKind || '',
-              targetUrl: ev.targetUrl || toastMeta.protocolUrl || '',
-              toastLaunch: toastMeta.launch || '',
-              toastActivationType: toastMeta.activationType || '',
-              title: ev.title || ev.app || 'Notification',
-              body: ev.body || '',
-            });
+            dispatchIncomingSystemNotification(ev);
           }
         } catch {}
       }
     });
     proc.on('error', () => {
       if (systemWatcherProc === proc) systemWatcherProc = null;
+      if (!fellBackToPs && launch.mode === 'native') {
+        fellBackToPs = true;
+        startSystemWatcher({ preferPowerShell: true });
+        return;
+      }
       scheduleSystemWatcherRestart();
     });
     proc.on('exit', () => {
@@ -3821,6 +4215,7 @@ function startSystemWatcher() {
 
 app.on('will-quit', () => {
   isAppQuitting = true;
+  try { notificationDedupeGuard?.flush?.(); } catch {}
   if (systemWatcherRestartTimer) {
     clearTimeout(systemWatcherRestartTimer);
     systemWatcherRestartTimer = null;
@@ -3830,6 +4225,7 @@ app.on('will-quit', () => {
     gameModeHideTimer = null;
   }
   stopBackgroundPolling();
+  memoryHygiene.dispose();
   perfMonitor.stop();
   stopLocalAgentServers();
   if (dropShareServerInstance) {
@@ -4026,6 +4422,7 @@ app.whenReady().then(() => {
 
 ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
   startCursorHoverWatcher();
+  seedNotificationDedupeBaseline(5000);
   startSystemWatcher();
 
   // Start elevated GHelper bridge pipe listener only if G-Helper is installed on this PC
@@ -4083,13 +4480,14 @@ ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
     isSystemLockedOrSuspended = true;
     syncPeekWatcherState();
     stopBackgroundPolling();
-    trimWorkingSetAndGC({ trimWorkingSet: true });
+    memoryHygiene.notifyPowerPause();
   };
   const handlePowerResume = () => {
     if (!isSystemLockedOrSuspended) return;
     isSystemLockedOrSuspended = false;
     syncPeekWatcherState();
     if (!gameModeActive) startBackgroundPolling();
+    seedNotificationDedupeBaseline(15000);
     if (!systemWatcherProc || systemWatcherProc.killed || systemWatcherProc.exitCode !== null) {
       startSystemWatcher();
     } else if (systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
@@ -4789,7 +5187,7 @@ ipcMain.handle('open-app', async (_event, target = {}) => {
   }
 });
 
-let installedAppsCache = null;
+const installedAppsCache = createTtlCache({ ttlMs: CACHE_LIMITS.installedAppsTtlMs });
 
 function collectStartMenuLinks(dir, depth = 0, out = []) {
   if (!dir || depth > 3 || !fs.existsSync(dir)) return out;
@@ -4880,7 +5278,8 @@ function resolveUwpIconDataUrl(installLocation) {
 }
 
 async function scanInstalledApps(forceRefresh = false) {
-  if (installedAppsCache && !forceRefresh) return installedAppsCache;
+  const cachedApps = installedAppsCache.get();
+  if (cachedApps && !forceRefresh) return cachedApps;
 
   const startDirs = [
     process.env.APPDATA ? path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs') : '',
@@ -4955,7 +5354,7 @@ async function scanInstalledApps(forceRefresh = false) {
   const sorted = Array.from(byKey.values()).sort((a, b) =>
     a.name.localeCompare(b.name, 'tr', { sensitivity: 'base' })
   );
-  installedAppsCache = sorted;
+  installedAppsCache.set(sorted);
   return sorted;
 }
 
@@ -4972,15 +5371,18 @@ const notificationPayloadCache = new Map();
 function rememberNotificationPayload(id, meta) {
   const key = String(id || '').trim();
   if (!key || !meta) return;
-  notificationPayloadCache.delete(key);
-  notificationPayloadCache.set(key, meta);
-  while (notificationPayloadCache.size > 300) {
-    notificationPayloadCache.delete(notificationPayloadCache.keys().next().value);
-  }
+  setBoundedMapEntry(notificationPayloadCache, key, meta, CACHE_LIMITS.notificationPayloadCache);
 }
 
-function lookupWindowsToastLaunchPayload({ id, appId, title, body } = {}) {
-  const empty = { launch: '', activationType: '', protocolUrl: '', localFilePath: '', fallbackUrl: '' };
+function lookupWindowsToastLaunchPayload({ id, appId, title, body, exactIdOnly = false } = {}) {
+  const empty = {
+    launch: '',
+    activationType: '',
+    protocolUrl: '',
+    localFilePath: '',
+    fallbackUrl: '',
+    matchedByExactId: false,
+  };
   if (process.platform !== 'win32') return empty;
   let DatabaseSync;
   try {
@@ -5015,7 +5417,13 @@ function lookupWindowsToastLaunchPayload({ id, appId, title, body } = {}) {
     if (numericId !== null && Number.isSafeInteger(numericId)) {
       const row = db.prepare('SELECT Payload FROM Notification WHERE Id = ? LIMIT 1').get(numericId);
       const parsed = parseToastPayloadXml(decodePayload(row?.Payload));
-      if (parsed.launch || parsed.protocolUrl || parsed.localFilePath) return parsed;
+      if (parsed.launch || parsed.protocolUrl || parsed.localFilePath) {
+        return { ...parsed, matchedByExactId: true };
+      }
+    }
+
+    if (exactIdOnly) {
+      return empty;
     }
 
     const cleanAppId = String(appId || '').trim();
@@ -5031,7 +5439,7 @@ function lookupWindowsToastLaunchPayload({ id, appId, title, body } = {}) {
         const parsed = parseToastPayloadXml(xml);
         if (!parsed.launch && !parsed.protocolUrl && !parsed.localFilePath) continue;
         if (!hasCriteria || toastXmlMatchesNotification(xml, { title, body })) {
-          return parsed;
+          return { ...parsed, matchedByExactId: false };
         }
       }
     }
@@ -5057,7 +5465,7 @@ function resolveToastActivatorClsid(appId) {
   try {
     const matchedClsid = resolveShortcutToastClsid(appId, getStartMenuShortcuts());
     if (matchedClsid) {
-      resolvedToastClsidCache.set(lower, matchedClsid);
+      setBoundedMapEntry(resolvedToastClsidCache, lower, matchedClsid, CACHE_LIMITS.resolvedToastClsidCache);
       return matchedClsid;
     }
     return '';
@@ -5203,7 +5611,12 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
         );
         if (comRes?.ok) {
           if (comRes.clsid && cleanAppId) {
-            resolvedToastClsidCache.set(cleanAppId.toLowerCase(), String(comRes.clsid));
+            setBoundedMapEntry(
+              resolvedToastClsidCache,
+              cleanAppId.toLowerCase(),
+              String(comRes.clsid),
+              CACHE_LIMITS.resolvedToastClsidCache
+            );
           }
           // Already-open (minimized or background) apps often switch chats/tabs in-place without
           // winning Windows' foreground lock; ensure the activated app window is raised to front.
@@ -5522,11 +5935,39 @@ function cacheDropFileIcons(paths = []) {
     if (!p || dropIconCache.has(p) || !fs.existsSync(p)) continue;
     app.getFileIcon(p, { size: 'normal' })
       .then((img) => {
-        if (img && !img.isEmpty()) dropIconCache.set(p, img);
+        if (img && !img.isEmpty()) {
+          setBoundedMapEntry(dropIconCache, p, img, CACHE_LIMITS.dropIconCache);
+        }
       })
       .catch(() => {});
   }
 }
+
+const memoryHygiene = createMemoryHygieneController({
+  sessionProvider: () => session?.defaultSession || null,
+  getMainWindow: () => mainWindow,
+  onTrimMainCaches: (reason) => {
+    if (reason === 'settings-closed' || reason === 'power-pause' || reason === 'idle') {
+      if (reason !== 'idle' || !settingsWindow || settingsWindow.isDestroyed()) {
+        installedAppsCache.clear();
+      }
+      trimMapToSize(coverCacheMap, reason === 'power-pause' ? 8 : CACHE_LIMITS.coverCache);
+      trimMapToSize(dropIconCache, reason === 'power-pause' ? 8 : CACHE_LIMITS.dropIconCache);
+      trimMapToSize(resolvedToastClsidCache, CACHE_LIMITS.resolvedToastClsidCache);
+      trimMapToSize(notificationPayloadCache, CACHE_LIMITS.notificationPayloadCache);
+    }
+  },
+  gcFn: () => {
+    try {
+      if (global.gc) global.gc();
+    } catch {}
+  },
+  idleDelayMs: 30000,
+});
+
+ipcMain.handle('get-memory-diagnostics', () =>
+  collectMemoryDiagnostics({ app, processObj: process })
+);
 
 let dropShareServerInstance = null;
 function getDropShareServer() {
@@ -5727,11 +6168,89 @@ ipcMain.handle('simulate-agent-task', (_event, type) => {
   return { jobsToday: localAgentHistory.jobsToday };
 });
 
+ipcMain.handle('get-volume', () => {
+  if (systemWatcherProc && systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
+    try {
+      systemWatcherProc.stdin.write('query-audio\n');
+    } catch {}
+  }
+  return {
+    ok: lastSystemAudioState.initialized,
+    value: lastSystemAudioState.value,
+    muted: lastSystemAudioState.muted,
+  };
+});
+
 ipcMain.handle('adjust-volume', (_event, direction) => {
+  if (systemWatcherProc && systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
+    try {
+      if (direction === 'mute') {
+        systemWatcherProc.stdin.write('toggle-mute\n');
+        return true;
+      }
+      if ((direction === 'up' || direction === 'down') && lastSystemAudioState.initialized && typeof lastSystemAudioState.value === 'number') {
+        const delta = direction === 'up' ? 4 : -4;
+        const nextVol = Math.max(0, Math.min(100, Math.round(lastSystemAudioState.value + delta)));
+        lastSystemAudioState = { value: nextVol, muted: nextVol <= 0, initialized: true };
+        systemWatcherProc.stdin.write(`set-volume:${nextVol}\n`);
+        return true;
+      }
+    } catch {}
+  }
   const keyChar = direction === 'up' ? '[char]175' : direction === 'down' ? '[char]174' : '[char]173';
   execFile(
     'powershell.exe',
     ['-WindowStyle', 'Hidden', '-NoProfile', '-Command', `(New-Object -ComObject WScript.Shell).SendKeys(${keyChar})`],
+    { windowsHide: true },
+    () => {}
+  );
+  return true;
+});
+
+ipcMain.handle('set-volume', (_event, percent) => {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  lastSystemAudioState = { value: clamped, muted: clamped <= 0, initialized: true };
+  if (systemWatcherProc && systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
+    try {
+      systemWatcherProc.stdin.write(`set-volume:${clamped}\n`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+});
+
+ipcMain.handle('set-volume-mute', (_event, muted) => {
+  const targetMuted = Boolean(muted);
+  lastSystemAudioState = { ...lastSystemAudioState, muted: targetMuted };
+  if (systemWatcherProc && systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
+    try {
+      systemWatcherProc.stdin.write(`set-mute:${targetMuted ? 'true' : 'false'}\n`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+});
+
+ipcMain.handle('set-brightness', (_event, percent) => {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  if (systemWatcherProc && systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
+    try {
+      systemWatcherProc.stdin.write(`set-brightness:${clamped}\n`);
+      return true;
+    } catch {}
+  }
+  execFile(
+    'powershell.exe',
+    [
+      '-WindowStyle', 'Hidden',
+      '-NoProfile',
+      '-Command',
+      `(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1, ${clamped})`,
+    ],
     { windowsHide: true },
     () => {}
   );

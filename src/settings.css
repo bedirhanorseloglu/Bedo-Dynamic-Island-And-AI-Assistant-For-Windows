@@ -4559,6 +4559,8 @@
 .typo-lg-live-pill strong {
   font-size: 15px;
   font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
 }
 
 .typo-lg-grid {
@@ -4612,6 +4614,8 @@
   font-weight: 700;
   line-height: 1.15;
   margin-bottom: 2px;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
 }
 
 .typo-lg-name {

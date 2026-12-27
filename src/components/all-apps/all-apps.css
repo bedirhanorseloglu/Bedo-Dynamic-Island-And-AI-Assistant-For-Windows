@@ -1,0 +1,672 @@
+/* ==========================================================================
+   All Apps Launcher — Bedo Monochrome Apple Liquid Glass Design System
+   Translucent glass squircles, pure white iconography, 1:1 live RoboEyes,
+   monochrome calendar face, dead-center segmented pill, 0-FPS idle safe.
+   ========================================================================== */
+
+/* Topbar integration controls */
+.topbar-apps-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 9px 0 5px;
+  margin-left: -4px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.topbar-apps-back-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.topbar-apps-back-btn:active {
+  transform: scale(0.95);
+}
+
+.topbar-apps-manage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.topbar-apps-manage-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.topbar-apps-manage-btn:active {
+  transform: scale(0.93);
+}
+
+/* Main overlay container (fits cleanly inside 620×256 expanded shell) */
+.all-apps-overlay-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 2px;
+  overflow: hidden;
+  user-select: none;
+}
+
+.all-apps-stage-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.all-apps-stage {
+  width: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+
+/* 6×2 Apple Launchpad grid */
+.all-apps-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  row-gap: 11px;
+  column-gap: 8px;
+  justify-items: center;
+  align-items: start;
+}
+
+/* App cell */
+.all-apps-cell {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.all-apps-squircle-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+}
+
+/* Unified 46×46 Monochrome Translucent Liquid Glass Squircle */
+.all-apps-squircle {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(255, 255, 255, 0.032) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.115);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.17),
+    0 4px 12px rgba(0, 0, 0, 0.22);
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+/* 1:1 Live Bedo tile (keeps RoboEyes & seasonal headwear crisp without clipping) */
+.all-apps-squircle.is-bedo {
+  padding: 0;
+  overflow: visible;
+}
+
+.all-apps-bedo-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding-top: 5px;
+  transform: scale(0.92);
+  transform-origin: center center;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Monochrome Liquid Glass live Calendar squircle */
+.all-apps-squircle.is-calendar {
+  padding: 0;
+}
+
+.all-apps-cal-face {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.all-apps-cal-head {
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.11);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.all-apps-cal-day {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-number, var(--font-family-ui));
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 620;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.95);
+  padding-bottom: 1px;
+}
+
+/* Pinned shortcut icon inside matching Liquid Glass plinth */
+.all-apps-shortcut-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  overflow: hidden;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28));
+}
+
+.all-apps-shortcut-icon img {
+  display: block;
+  border-radius: 6px;
+}
+
+/* Hover / press / focus-visible physics (strictly monochrome glass) */
+.all-apps-cell:hover .all-apps-squircle {
+  transform: translateY(-2px) scale(1.055);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 18px rgba(0, 0, 0, 0.32);
+  color: #ffffff;
+}
+
+.all-apps-cell:active .all-apps-squircle {
+  transform: translateY(0) scale(0.93);
+  transition-duration: 0.08s;
+}
+
+.all-apps-cell:focus-visible .all-apps-squircle {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.26);
+}
+
+/* Active tab indicator (clean monochrome glass emphasis) */
+.all-apps-cell.is-current-tab .all-apps-squircle {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(255, 255, 255, 0.065) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+.all-apps-cell.is-current-tab .all-apps-label {
+  color: #ffffff;
+}
+
+/* Live status pip (static, 0-FPS idle safe — color reserved for live state) */
+.all-apps-live-pip {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #0b0d14;
+  z-index: 3;
+}
+
+.all-apps-live-pip.is-music {
+  background: #30d158;
+  box-shadow: 0 0 6px rgba(48, 209, 88, 0.75);
+}
+
+.all-apps-live-pip.is-focus {
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.75);
+}
+
+/* Single-line crisp label */
+.all-apps-label {
+  width: 100%;
+  max-width: 84px;
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 14px;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.84);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.16s ease;
+}
+
+.all-apps-cell:hover .all-apps-label {
+  color: #ffffff;
+}
+
+/* Symmetric footer strip: dead-center segmented pill + bare minimal page dots */
+.all-apps-footer {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 8px;
+  min-height: 26px;
+  flex-shrink: 0;
+}
+
+.all-apps-footer-spacer {
+  min-width: 0;
+}
+
+.all-apps-footer-right {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+
+.all-apps-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.all-apps-segmented-btn {
+  position: relative;
+  height: 22px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10.5px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.all-apps-segmented-btn:hover {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.all-apps-segmented-btn.is-active {
+  color: #ffffff;
+}
+
+.all-apps-segmented-thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.28);
+  z-index: 0;
+}
+
+.all-apps-segmented-text {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.all-apps-filter-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.all-apps-segmented-btn.is-active .all-apps-filter-count {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Bare minimal page dots (no second enclosing capsule) */
+.all-apps-page-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.all-apps-page-dot {
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  cursor: pointer;
+  transition:
+    width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.18s ease;
+}
+
+.all-apps-page-dot:hover {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.all-apps-page-dot.is-active {
+  width: 13px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+/* Empty state for Pinned filter */
+.all-apps-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 16px 20px;
+  text-align: center;
+}
+
+.all-apps-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.all-apps-empty-title {
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.all-apps-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.all-apps-empty-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.12) 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.all-apps-empty-btn:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   Light Theme Overrides (:root[data-theme="light"])
+   ========================================================================== */
+:root[data-theme="light"] .topbar-apps-back-btn {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .topbar-apps-back-btn:hover {
+  background: rgba(15, 23, 42, 0.07);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .topbar-apps-manage-btn {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .topbar-apps-manage-btn:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="light"] .all-apps-cell {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-squircle {
+  color: #0f172a;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(241, 245, 249, 0.64) 100%
+  );
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .all-apps-cal-head {
+  background: rgba(15, 23, 42, 0.075);
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  color: rgba(15, 23, 42, 0.72);
+}
+
+:root[data-theme="light"] .all-apps-cal-day {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-shortcut-icon {
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.14));
+}
+
+:root[data-theme="light"] .all-apps-cell:hover .all-apps-squircle {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(241, 245, 249, 0.84) 100%
+  );
+  border-color: rgba(15, 23, 42, 0.22);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 18px rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-cell.is-current-tab .all-apps-squircle {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(241, 245, 249, 0.82) 100%
+  );
+  border-color: rgba(15, 23, 42, 0.28);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-cell:focus-visible .all-apps-squircle {
+  box-shadow:
+    0 0 0 2px rgba(15, 23, 42, 0.65),
+    0 5px 12px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .all-apps-live-pip {
+  border-color: #f8fafc;
+}
+
+:root[data-theme="light"] .all-apps-label {
+  color: rgba(15, 23, 42, 0.84);
+}
+
+:root[data-theme="light"] .all-apps-cell:hover .all-apps-label,
+:root[data-theme="light"] .all-apps-cell.is-current-tab .all-apps-label {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-segmented {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="light"] .all-apps-segmented-btn {
+  color: rgba(15, 23, 42, 0.56);
+}
+
+:root[data-theme="light"] .all-apps-segmented-btn:hover,
+:root[data-theme="light"] .all-apps-segmented-btn.is-active {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-segmented-thumb {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .all-apps-filter-count {
+  color: rgba(15, 23, 42, 0.45);
+}
+
+:root[data-theme="light"] .all-apps-segmented-btn.is-active .all-apps-filter-count {
+  color: rgba(15, 23, 42, 0.72);
+}
+
+:root[data-theme="light"] .all-apps-page-dots {
+  background: transparent;
+  border: none;
+}
+
+:root[data-theme="light"] .all-apps-page-dot {
+  background: rgba(15, 23, 42, 0.24);
+}
+
+:root[data-theme="light"] .all-apps-page-dot:hover {
+  background: rgba(15, 23, 42, 0.48);
+}
+
+:root[data-theme="light"] .all-apps-page-dot.is-active {
+  background: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-empty-icon {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: rgba(15, 23, 42, 0.65);
+}
+
+:root[data-theme="light"] .all-apps-empty-title {
+  color: rgba(15, 23, 42, 0.72);
+}
+
+:root[data-theme="light"] .all-apps-empty-btn {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: inset 0 1px 0 #ffffff, 0 3px 8px rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .all-apps-empty-btn:hover {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.24);
+}

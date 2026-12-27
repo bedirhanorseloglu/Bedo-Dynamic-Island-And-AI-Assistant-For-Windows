@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { playRoboSound } from '../../sounds';
+import RoboEyes from '../../RoboEyes';
+import { resolveRoboAppearance } from '../../roboAppearance.mjs';
 import {
   DEFAULT_MIRROR_PREFS,
   MIRROR_STORAGE_KEY,
@@ -63,8 +65,9 @@ function errorKeyForCode(code) {
   }
 }
 
-export default function MirrorStudio({ onClose, soundEnabled = true }) {
+export default function MirrorStudio({ onClose, soundEnabled = true, roboAppearance }) {
   const { t } = useI18n();
+  const resolvedBedo = useMemo(() => resolveRoboAppearance(roboAppearance), [roboAppearance]);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -112,6 +115,10 @@ export default function MirrorStudio({ onClose, soundEnabled = true }) {
   // Initialize camera stream & enumerate video devices
   useEffect(() => {
     let active = true;
+    let markedLive = false;
+    let readyFallbackTimer = null;
+    let frameReadyCleanup = null;
+
     setCameraState('connecting');
     setErrorCode(null);
     setIsFrozen(false);
@@ -121,6 +128,20 @@ export default function MirrorStudio({ onClose, soundEnabled = true }) {
       setErrorCode('unavailable');
       return undefined;
     }
+
+    const markLive = () => {
+      if (!active || markedLive) return;
+      markedLive = true;
+      if (readyFallbackTimer) {
+        clearTimeout(readyFallbackTimer);
+        readyFallbackTimer = null;
+      }
+      if (frameReadyCleanup) {
+        frameReadyCleanup();
+        frameReadyCleanup = null;
+      }
+      setCameraState('live');
+    };
 
     const videoConstraints = activeDeviceId
       ? {
@@ -149,8 +170,22 @@ export default function MirrorStudio({ onClose, soundEnabled = true }) {
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {});
           }
+
+          if (videoEl.readyState >= 2) {
+            markLive();
+          } else {
+            const onReady = () => markLive();
+            videoEl.addEventListener('loadeddata', onReady, { once: true });
+            videoEl.addEventListener('playing', onReady, { once: true });
+            frameReadyCleanup = () => {
+              videoEl.removeEventListener('loadeddata', onReady);
+              videoEl.removeEventListener('playing', onReady);
+            };
+            readyFallbackTimer = setTimeout(markLive, 900);
+          }
+        } else {
+          markLive();
         }
-        setCameraState('live');
 
         // Enumerate devices after permission is granted so labels/IDs are populated
         navigator.mediaDevices
@@ -170,6 +205,14 @@ export default function MirrorStudio({ onClose, soundEnabled = true }) {
 
     return () => {
       active = false;
+      if (readyFallbackTimer) {
+        clearTimeout(readyFallbackTimer);
+        readyFallbackTimer = null;
+      }
+      if (frameReadyCleanup) {
+        frameReadyCleanup();
+        frameReadyCleanup = null;
+      }
       stopStream();
     };
   }, [activeDeviceId, retryNonce, stopStream]);
@@ -415,22 +458,48 @@ export default function MirrorStudio({ onClose, soundEnabled = true }) {
         )}
       </AnimatePresence>
 
-      {/* Connecting State: Apple Optical Aperture */}
+      {/* Connecting State: Bedo × Apple Liquid Glass Lens */}
       <AnimatePresence>
         {cameraState === 'connecting' && (
           <motion.div
-            className="mirror-studio-state"
+            className="mirror-studio-state is-connecting"
+            style={{
+              ...resolvedBedo.cssVars,
+              '--mirror-bedo-eye': resolvedBedo.eyeColorHex,
+              '--mirror-bedo-rgb': resolvedBedo.bodyRgb,
+            }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, scale: 1.03 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            role="status"
+            aria-live="polite"
           >
-            <div className="mirror-aperture-orb" aria-hidden="true">
-              <span className="mirror-aperture-ring is-outer" />
-              <span className="mirror-aperture-ring is-mid" />
-              <span className="mirror-aperture-core" />
+            <div className="mirror-glass-sheen" aria-hidden="true" />
+            <div className="mirror-connecting-stack">
+              <div className="mirror-bedo-orb-wrap" aria-hidden="true">
+                <span className="mirror-bedo-orb-bloom" />
+                <div className="mirror-bedo-glass-orb">
+                  <span className="mirror-bedo-orb-specular" />
+                  <span className="mirror-bedo-orb-rim" />
+                  <div className="mirror-bedo-orb-face">
+                    <RoboEyes
+                      mood="normal"
+                      active={true}
+                      trackCursor={false}
+                      blinkingEnabled={roboAppearance?.blinkingEnabled !== false}
+                      outfit={resolvedBedo.outfit}
+                      seasonalOutfits={resolvedBedo.seasonalOutfits}
+                      countryCode={roboAppearance?.countryCode || 'AUTO'}
+                      size="normal"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="mirror-bedo-status-pill">
+                <span className="mirror-bedo-status-text">{t('mirror.status.connecting')}</span>
+              </div>
             </div>
-            <span className="mirror-state-title">{t('mirror.status.connecting')}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -468,10 +537,10 @@ export default function MirrorStudio({ onClose, soundEnabled = true }) {
 
       {/* Top Floating Spatial HUD */}
       <div className="mirror-studio-top-hud">
-        {cameraState === 'live' ? (
-          <div className={`mirror-status-pill ${isFrozen ? 'is-frozen' : 'is-live'}`}>
+        {cameraState === 'live' && isFrozen ? (
+          <div className="mirror-status-pill is-frozen">
             <i className="mirror-status-dot" aria-hidden="true" />
-            <span>{isFrozen ? t('mirror.status.frozen') : t('mirror.status.live')}</span>
+            <span>{t('mirror.status.frozen')}</span>
           </div>
         ) : (
           <span />

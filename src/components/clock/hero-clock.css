@@ -1,0 +1,190 @@
+/* ==========================================================================
+   Modular HeroClock optical alignment, optimal vertical fill & slider styling
+   ========================================================================== */
+
+.hero-clock {
+  letter-spacing: 0;
+  gap: 0;
+  font-weight: var(--clock-weight, 600);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+  line-height: 1;
+}
+
+.hero-clock.is-proportional {
+  font-variant-numeric: lining-nums proportional-nums;
+  font-feature-settings: 'lnum' 1, 'pnum' 1, 'kern' 1;
+}
+
+.hero-clock:not(.focus-size) {
+  font-size: var(--clock-base-size, 160px);
+  line-height: 0.92;
+}
+
+/* Fill the full space between topbar and Home cards without dead top gap */
+.notch-morph-shell.state-expanded.mode-home .home-view:not(.is-clock-customizing) {
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 0;
+  padding-bottom: 1px;
+}
+
+.notch-morph-shell.state-expanded.mode-home .home-view:not(.is-clock-customizing) > .hero-clock:not(.focus-size) {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+}
+
+/* Live 0-100% preview while customizing fits cleanly above constant-height customizer sheet */
+.home-view.is-clock-customizing .hero-clock:not(.focus-size) {
+  font-size: calc(var(--clock-base-size, 160px) * 0.64);
+}
+
+/* Cardless minimal layout gets extra breathing scale */
+.home-minimal-layout .hero-clock:not(.focus-size) {
+  font-size: calc(var(--clock-base-size, 160px) * 1.12);
+}
+
+.hero-clock-digit {
+  display: block;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+  letter-spacing: 0;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+  line-height: 1;
+  padding: 0.06em 0.04em;
+  margin: -0.06em -0.04em;
+}
+
+.hero-clock-digit.hero-clock-group {
+  font-variant-numeric: lining-nums proportional-nums;
+  font-feature-settings: 'lnum' 1, 'pnum' 1, 'kern' 1;
+  letter-spacing: var(--clock-digit-gap, -0.035em);
+  padding: 0.06em 0.04em;
+  margin: -0.06em calc(-0.04em - var(--clock-digit-gap, -0.035em)) -0.06em -0.04em;
+}
+
+.hero-clock-digit:not(.hero-clock-group) {
+  padding: 0.06em 0.04em;
+  margin: -0.06em calc(-0.04em + (var(--clock-digit-gap, 0em) / 2));
+}
+
+.hero-clock-digit:not(.hero-clock-group):first-child {
+  margin-left: -0.04em;
+}
+
+.hero-clock-digit:not(.hero-clock-group):last-child {
+  margin-right: -0.04em;
+}
+
+.hero-clock-suffix {
+  margin: 0 0 0.02em 0.2em;
+}
+
+/* Font-adaptive borderless Liquid Glass colon separator */
+.hero-clock-colon {
+  flex-shrink: 0;
+  gap: var(--colon-dot-gap, 0.21em);
+  margin: 0 var(--clock-colon-gap, 0.055em);
+  transform: translateY(var(--clock-colon-offset-y, 0em));
+  opacity: 0.78;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.hero-clock-colon.is-muted {
+  opacity: 0.44;
+}
+
+.hero-clock-colon.is-dim {
+  opacity: 0.24;
+}
+
+.hero-clock .hero-clock-colon i {
+  width: var(--colon-dot-w, 0.105em);
+  height: var(--colon-dot-h, 0.105em);
+  border-radius: var(--colon-dot-radius, 50%);
+  border: none;
+  box-shadow: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--clock-glass-color, #ffffff) 96%, #ffffff 4%) 0%,
+    color-mix(in srgb, var(--clock-glass-color, #ffffff) 82%, rgba(255, 255, 255, 0.72)) 54%,
+    color-mix(in srgb, var(--clock-glass-color, #ffffff) 56%, rgba(180, 196, 224, 0.44)) 100%
+  );
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.36));
+}
+
+.hero-clock.focus-size {
+  font-size: calc(64px * var(--clock-scale-adjust, 1));
+  letter-spacing: 0;
+}
+
+.hero-clock.focus-size .hero-clock-colon {
+  gap: var(--colon-dot-gap, 0.21em);
+  margin: 0 calc(var(--clock-colon-gap, 0.055em) + 0.015em);
+}
+
+.hero-clock.focus-size .hero-clock-colon i {
+  width: var(--colon-dot-w, 0.105em);
+  height: var(--colon-dot-h, 0.105em);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.24));
+}
+
+/* Per-font colon micro-geometry matching each typeface's stroke character */
+.hero-clock[data-clock-font="sf-pro"] {
+  --colon-dot-w: 0.105em;
+  --colon-dot-h: 0.105em;
+  --colon-dot-radius: 50%;
+  --colon-dot-gap: 0.21em;
+}
+
+.hero-clock[data-clock-font="oswald"] {
+  --colon-dot-w: 0.086em;
+  --colon-dot-h: 0.126em;
+  --colon-dot-radius: 0.043em;
+  --colon-dot-gap: 0.20em;
+}
+
+.hero-clock[data-clock-font="space-grotesk"] {
+  --colon-dot-w: 0.102em;
+  --colon-dot-h: 0.102em;
+  --colon-dot-radius: 0.024em;
+  --colon-dot-gap: 0.21em;
+}
+
+.hero-clock[data-clock-font="jetbrains"] {
+  --colon-dot-w: 0.098em;
+  --colon-dot-h: 0.098em;
+  --colon-dot-radius: 0.022em;
+  --colon-dot-gap: 0.22em;
+}
+
+.hero-clock[data-clock-font="rubik"] {
+  --colon-dot-w: 0.112em;
+  --colon-dot-h: 0.112em;
+  --colon-dot-radius: 50%;
+  --colon-dot-gap: 0.21em;
+}
+
+.hero-clock[data-clock-font="lora"] {
+  --colon-dot-w: 0.096em;
+  --colon-dot-h: 0.104em;
+  --colon-dot-radius: 50%;
+  --colon-dot-gap: 0.21em;
+}
+
+/* Light Liquid Glass theme parity */
+:root[data-theme="light"] .hero-clock .hero-clock-colon i {
+  border: none;
+  box-shadow: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--clock-glass-color, #1e293b) 95%, #ffffff 5%) 0%,
+    color-mix(in srgb, var(--clock-glass-color, #1e293b) 84%, transparent) 54%,
+    color-mix(in srgb, var(--clock-glass-color, #1e293b) 56%, transparent) 100%
+  );
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.12));
+}

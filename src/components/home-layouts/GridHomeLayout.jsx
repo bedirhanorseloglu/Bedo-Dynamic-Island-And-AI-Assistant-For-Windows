@@ -79,7 +79,7 @@ export default function GridHomeLayout({
         <div className="bento-widget-inner">
           <span className="bento-kicker">{t('dock.music')}</span>
           <strong className="bento-title">
-            {currentMedia?.hasSession ? currentMedia.title : t('carousel.ready')}
+            {currentMedia?.hasSession ? currentMedia.title : t('music.nothingPlaying')}
           </strong>
           <span className="bento-sub">
             {currentMedia?.hasSession
@@ -110,9 +110,6 @@ export default function GridHomeLayout({
         <div className="bento-widget-inner">
           <span className="bento-kicker">{t('carousel.focus')}</span>
           <strong className="bento-big-num">{formatClockTimer(timerSeconds)}</strong>
-          <span className="bento-sub">
-            {timerRunning ? t('home.focusRunning') : t('home.focusReady')}
-          </span>
         </div>
         <div className="bento-focus-ring-wrap">
           <svg className="bento-focus-ring-svg" viewBox="0 0 38 38" aria-hidden="true">

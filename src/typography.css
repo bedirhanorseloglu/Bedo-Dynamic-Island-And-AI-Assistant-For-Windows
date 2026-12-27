@@ -5,8 +5,8 @@
   --font-family-support: var(--font-family-ui);
   --font-family-label: var(--font-family-ui);
   --font-family-code: 'JetBrains Mono', monospace;
-  --font-family-number: 'Oswald', sans-serif;
-  --clock-number-font: 'Oswald', sans-serif;
+  --font-family-number: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --clock-number-font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --type-size-display: clamp(3.25rem, 10vw, 8rem);
   --type-size-title: 2rem;
   --type-size-heading: 1.125rem;
@@ -25,4 +25,8 @@ html, body, #root { font-family: var(--font-family-ui); }
 .type-label { font-family: var(--font-family-label); font-size: var(--type-size-label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .type-micro { font-family: var(--font-family-label); font-size: var(--type-size-micro); }
 .type-code { font-family: var(--font-family-code); font-variant-numeric: tabular-nums; }
-.type-number { font-family: var(--font-family-number); font-variant-numeric: tabular-nums; }
+.type-number {
+  font-family: var(--font-family-number);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+}

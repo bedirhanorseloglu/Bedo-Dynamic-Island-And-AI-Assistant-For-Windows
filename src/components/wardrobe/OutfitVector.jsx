@@ -42,18 +42,6 @@ export function getOutfitStageGlow(outfit = 'None', fallbackHex = '#27272a') {
   }
 }
 
-export function doesOutfitHideAntenna(outfit = 'None') {
-  return (
-    outfit === 'Beanie' ||
-    outfit === 'Party hat' ||
-    outfit === 'Santa' ||
-    outfit === 'Witch' ||
-    outfit === 'Sprout' ||
-    outfit === 'StarCap' ||
-    outfit === 'FrBeret'
-  );
-}
-
 const TALL_OUTFITS = new Set([
   'Crown',
   'Party hat',
@@ -327,7 +315,7 @@ function BedoAccessoryLayer({ outfit = 'None', uid }) {
     case 'Sprout':
       return (
         <g>
-          {/* Organic botanical stem growing cleanly out of Bedo's antenna socket */}
+          {/* Organic botanical stem growing cleanly out of Bedo's crown */}
           <path d="M 60 36 C 60 26, 61 19, 60 13" stroke="#22c55e" strokeWidth="3.2" strokeLinecap="round" fill="none" />
           <path d="M 60 22 C 45 20, 36 11, 41 3 C 52 3, 60 11, 60 22 Z" fill={`url(#botanical_${uid})`} />
           <path d="M 45 8 C 50 13, 55 17, 59 20.5" stroke="rgba(255,255,255,0.38)" strokeWidth="1" fill="none" strokeLinecap="round" />
@@ -544,7 +532,6 @@ function SculptedBedoScene({
   const isNight = bodyColor === 'Night';
   const bodyTop = isNight ? '#3f3f46' : palette.hex;
   const bodyBottom = isNight ? '#111216' : '#18181b';
-  const hidesAntenna = doesOutfitHideAntenna(outfit);
 
   return (
     <svg viewBox="0 0 120 84" width="100%" height="100%" aria-hidden="true">
@@ -570,20 +557,6 @@ function SculptedBedoScene({
         )}
         <BedoAccessoryDefs uid={uid} />
       </defs>
-
-      {/* Signature Antenna */}
-      {!hidesAntenna && (
-        <g>
-          <path
-            d="M 60 35 L 60 22"
-            stroke={isNight ? '#52525b' : palette.hex}
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-          <circle cx="60" cy="20" r="4.4" fill={isNight ? '#71717a' : palette.hex} />
-          <circle cx="58.7" cy="18.7" r="1.4" fill="rgba(255,255,255,0.65)" />
-        </g>
-      )}
 
       {/* Exact 2:1 Pill Dome matching Dynamic Island .robo-body-dome */}
       <path
@@ -627,11 +600,11 @@ function SculptedBedoScene({
 }
 
 /**
- * Exact 1:1 sculpted SVG dome, recessed obsidian glass visor, specular streak,
- * and signature antenna rendered inside RoboEyes.jsx so the Dynamic Island
- * Bedo is visually identical to the Wardrobe Studio preview.
+ * Exact 1:1 sculpted SVG dome, recessed obsidian glass visor, and specular streak
+ * rendered inside RoboEyes.jsx so the Dynamic Island Bedo is visually identical
+ * to the Wardrobe Studio preview.
  */
-export function RoboIslandDome({ hidesAntenna = false }) {
+export function RoboIslandDome() {
   const uid = useId().replace(/:/g, '');
   return (
     <svg
@@ -651,20 +624,6 @@ export function RoboIslandDome({ hidesAntenna = false }) {
           <stop offset="100%" stopColor="rgba(255,255,255,0.02)" />
         </linearGradient>
       </defs>
-
-      {/* Signature Antenna */}
-      {!hidesAntenna && (
-        <g>
-          <path
-            d="M 60 35 L 60 22"
-            stroke="var(--robo-body-hex, #52525b)"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-          <circle cx="60" cy="20" r="4.4" fill="var(--robo-body-hex, #71717a)" />
-          <circle cx="58.7" cy="18.7" r="1.4" fill="rgba(255,255,255,0.65)" />
-        </g>
-      )}
 
       {/* Exact 2:1 Pill Dome matching SculptedBedoScene */}
       <path

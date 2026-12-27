@@ -11,7 +11,12 @@ import {
   X,
 } from 'lucide-react';
 import { playRoboSound } from '../sounds';
+import { resolveMediaPosition } from './media/lyricsTiming.mjs';
+import { useTrackTransition } from './music-tab/useTrackTransition.js';
+import SmoothCoverImage from './music-tab/SmoothCoverImage.jsx';
+import MusicLyricsStage from './music-tab/MusicLyricsStage.jsx';
 import './music-tab/appleMusic.css';
+import './music-tab/trackTransition.css';
 
 export function formatMMSS(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -30,9 +35,7 @@ export function useIsolatedMediaPosition(
   isScrubbing = false,
   intervalMs = 500
 ) {
-  const [pos, setPos] = useState(() =>
-    typeof liveMedia?.position === 'number' ? liveMedia.position : 0
-  );
+  const [pos, setPos] = useState(() => resolveMediaPosition(liveMedia, Date.now()));
   const lastTickRef = useRef(Date.now());
   const mediaRef = useRef(liveMedia);
   mediaRef.current = liveMedia;
@@ -42,10 +45,10 @@ export function useIsolatedMediaPosition(
 
   useEffect(() => {
     if (!isScrubbingRef.current && liveMedia && typeof liveMedia.position === 'number') {
-      setPos(liveMedia.position);
+      setPos(resolveMediaPosition(liveMedia, Date.now()));
       lastTickRef.current = Date.now();
     }
-  }, [liveMedia?.position, liveMedia?.title]);
+  }, [liveMedia?.position, liveMedia?.positionUpdatedAt, liveMedia?.title, liveMedia?.isPlaying]);
 
   useEffect(() => {
     if (!active || !liveMedia?.isPlaying || isScrubbing) return undefined;
@@ -236,124 +239,133 @@ export default function MusicTabView({
     return () => window.removeEventListener('pointerdown', handleOutsidePointerDown);
   }, [showPlayOnPopover, setShowPlayOnPopover]);
 
-  const subtitleText = currentMedia.artist || currentMedia.album || '';
   const hasActiveLyrics = Boolean(
-    currentMedia.hasSession && hasSyncedLyrics && activeLyricIndex >= 0
+    currentMedia.hasSession && hasSyncedLyrics && activeLyricIndex !== -1
   );
   const canToggleLyrics = Boolean(
     hasAvailableLyrics ??
       (currentMedia.hasSession &&
         Array.isArray(currentMedia.lyrics) &&
         currentMedia.lyrics.length > 0 &&
-        activeLyricIndex >= 0) ??
+        activeLyricIndex !== -1) ??
       hasActiveLyrics
   );
   const showLyricsMode = hasActiveLyrics && lyricsEnabled;
+  const stagePrimaryLine =
+    showLyricsMode && activeLyricIndex === -2 ? '♪ ♪ ♪' : primaryLine;
   const showServicePicker = Boolean(!currentMedia.hasSession && showMusicServicePicker);
+
+  const trackTransition = useTrackTransition(currentMedia, {
+    primaryLine: showLyricsMode ? stagePrimaryLine : '',
+    secondaryLine: showLyricsMode ? secondaryLine : '',
+    isLyricsMode: showLyricsMode,
+  });
+  const isTrackTransitioning = trackTransition.phase === 'transitioning';
+  const isTrackAnticipating = trackTransition.phase === 'anticipating';
+  const displayTrack =
+    currentMedia.hasSession && trackTransition.currentTrack?.key
+      ? trackTransition.currentTrack
+      : currentMedia;
+  const outgoingTrack = isTrackTransitioning ? trackTransition.outgoingTrack : null;
+  const prevTransitionLockRef = useRef({ id: 0, mode: showLyricsMode });
+  if (isTrackTransitioning) {
+    if (prevTransitionLockRef.current.id !== trackTransition.transitionId) {
+      prevTransitionLockRef.current = {
+        id: trackTransition.transitionId,
+        mode: showLyricsMode,
+      };
+    }
+  } else if (prevTransitionLockRef.current.id !== 0) {
+    prevTransitionLockRef.current = { id: 0, mode: showLyricsMode };
+  }
+
+  const effectiveShowLyricsMode =
+    isTrackAnticipating && trackTransition.currentTrack?.key
+      ? Boolean(trackTransition.currentTrack.isLyricsMode)
+      : isTrackTransitioning
+        ? Boolean(prevTransitionLockRef.current.mode && showLyricsMode)
+        : showLyricsMode;
+  const effectivePrimaryLine =
+    isTrackAnticipating && trackTransition.currentTrack?.key && effectiveShowLyricsMode
+      ? trackTransition.currentTrack.primaryLine || stagePrimaryLine
+      : stagePrimaryLine;
+  const effectiveSecondaryLine =
+    isTrackAnticipating && trackTransition.currentTrack?.key && effectiveShowLyricsMode
+      ? trackTransition.currentTrack.secondaryLine
+      : secondaryLine;
 
   return (
     <div
       className={`music-view theme-apple-music ${
         currentMedia.isPlaying ? 'is-playing' : 'is-paused'
       } ${currentMedia.hasSession ? 'has-session' : 'is-idle'} ${
-        showLyricsMode ? 'is-lyrics-mode' : ''
-      }`}
+        effectiveShowLyricsMode ? 'is-lyrics-mode' : ''
+      } ${
+        isTrackAnticipating ? 'is-track-anticipating' : ''
+      } ${
+        isTrackTransitioning ? 'is-track-transitioning' : ''
+      } dir-${trackTransition.direction}`}
     >
-      {/* Left: Album Art */}
+      {/* Left: Album Art (Single-Frame Masked Cross-Glide) */}
       <div className="music-art-column">
         <div
-          className={`music-cover-art ${currentMedia.thumbnail ? 'has-art' : ''}`}
+          className={`music-cover-art ${displayTrack.thumbnail ? 'has-art' : ''}`}
           onClick={currentMedia.hasSession ? onOpenMediaSource : undefined}
           title={currentMedia.hasSession ? t('home.openMediaSource') : undefined}
           style={currentMedia.hasSession ? { cursor: 'pointer' } : undefined}
         >
-          {currentMedia.thumbnail ? (
-            <img
-              src={currentMedia.thumbnail}
-              alt={t('music.albumArtAlt', { title: currentMedia.title })}
-            />
-          ) : (
-            <div className="music-cover-placeholder">
-              <Music size={34} strokeWidth={1.7} aria-hidden="true" />
+          {outgoingTrack && (
+            <div
+              key={`out-${trackTransition.transitionId}`}
+              className="music-cover-layer is-outgoing"
+              aria-hidden="true"
+            >
+              {outgoingTrack.thumbnail ? (
+                <img src={outgoingTrack.thumbnail} alt="" />
+              ) : (
+                <div className="music-cover-placeholder">
+                  <Music size={34} strokeWidth={1.7} aria-hidden="true" />
+                </div>
+              )}
             </div>
           )}
+
+          <div
+            key={`in-${trackTransition.transitionId}`}
+            className={`music-cover-layer is-current ${
+              isTrackTransitioning ? 'is-incoming' : ''
+            }`}
+          >
+            <SmoothCoverImage
+              src={displayTrack.thumbnail}
+              alt={t('music.albumArtAlt', { title: displayTrack.title })}
+              animateFirstLoad
+              placeholder={
+                <div className="music-cover-placeholder">
+                  <Music size={34} strokeWidth={1.7} aria-hidden="true" />
+                </div>
+              }
+            />
+          </div>
         </div>
       </div>
 
       {/* Right: Track Info / Lyrics + Scrubber + Transport & Device */}
       <div className="music-right-panel">
-        {showLyricsMode ? (
-          <>
-            <div
-              className="music-track-header-row"
-              onClick={onOpenMediaSource}
-              title={t('home.openMediaSource')}
-              style={{ cursor: 'pointer' }}
-            >
-              <div className="music-track-header" aria-live="polite">
-                <span className="music-track-title-inline">{currentMedia.title}</span>
-                {subtitleText && (
-                  <span className="music-track-artist">{subtitleText}</span>
-                )}
-              </div>
-              <span
-                className={`music-header-eq ${currentMedia.isPlaying ? 'is-playing' : ''}`}
-                aria-hidden="true"
-              >
-                <i /><i /><i /><i />
-              </span>
-            </div>
-
-            <div className="music-lyrics-box">
-              <p
-                key={`active-${activeLyricIndex}`}
-                className="lyric-line-active karaoke-active-line"
-              >
-                {primaryLine}
-              </p>
-              {secondaryLine && (
-                <p
-                  key={`next-${activeLyricIndex}`}
-                  className="lyric-line-next karaoke-next-line"
-                >
-                  {secondaryLine}
-                </p>
-              )}
-            </div>
-          </>
-        ) : (
-          <div
-            className="music-primary-row"
-            onClick={currentMedia.hasSession ? onOpenMediaSource : undefined}
-            title={currentMedia.hasSession ? t('home.openMediaSource') : undefined}
-            style={currentMedia.hasSession ? { cursor: 'pointer' } : undefined}
-          >
-            <div className="music-lyrics-box" aria-live="polite">
-              <p
-                key="active-static"
-                className="lyric-line-active"
-              >
-                {currentMedia.hasSession ? currentMedia.title || primaryLine : primaryLine}
-              </p>
-              {(currentMedia.hasSession ? subtitleText : secondaryLine) && (
-                <p
-                  key="next-static"
-                  className="lyric-line-next"
-                >
-                  {currentMedia.hasSession ? subtitleText : secondaryLine}
-                </p>
-              )}
-            </div>
-            {currentMedia.hasSession && (
-              <span
-                className={`music-header-eq ${currentMedia.isPlaying ? 'is-playing' : ''}`}
-                aria-hidden="true"
-              >
-                <i /><i /><i /><i />
-              </span>
-            )}
-          </div>
-        )}
+        <MusicLyricsStage
+          hasSession={Boolean(currentMedia.hasSession)}
+          isPlaying={Boolean(currentMedia.isPlaying)}
+          displayTrack={displayTrack}
+          outgoingTrack={outgoingTrack}
+          isTrackTransitioning={isTrackTransitioning}
+          transitionId={trackTransition.transitionId}
+          showLyricsMode={effectiveShowLyricsMode}
+          primaryLine={effectivePrimaryLine}
+          secondaryLine={effectiveSecondaryLine}
+          activeLyricIndex={activeLyricIndex}
+          onOpenMediaSource={onOpenMediaSource}
+          t={t}
+        />
 
         <MusicScrubber
           currentMedia={currentMedia}
@@ -416,13 +428,23 @@ export default function MusicTabView({
             <div className="music-transport-center">
               <button
                 type="button"
-                className="transport-icon-btn"
-                onClick={onPrev}
+                className="transport-icon-btn is-prev-btn"
+                onClick={(e) => {
+                  trackTransition.triggerSkip('prev');
+                  onPrev?.(e);
+                }}
                 disabled={!currentMedia.hasSession}
                 aria-label={t('music.prevTrack')}
                 title={t('music.prevTrack')}
               >
-                <SkipBack size={19} fill="currentColor" strokeWidth={1.6} />
+                <span
+                  key={trackTransition.prevKickId}
+                  className={`transport-kick-icon ${
+                    trackTransition.prevKickId > 0 ? 'is-kick-prev' : ''
+                  }`}
+                >
+                  <SkipBack size={19} fill="currentColor" strokeWidth={1.6} />
+                </span>
               </button>
               <button
                 type="button"
@@ -456,13 +478,23 @@ export default function MusicTabView({
               </button>
               <button
                 type="button"
-                className="transport-icon-btn"
-                onClick={onNext}
+                className="transport-icon-btn is-next-btn"
+                onClick={(e) => {
+                  trackTransition.triggerSkip('next');
+                  onNext?.(e);
+                }}
                 disabled={!currentMedia.hasSession}
                 aria-label={t('music.nextTrack')}
                 title={t('music.nextTrack')}
               >
-                <SkipForward size={19} fill="currentColor" strokeWidth={1.6} />
+                <span
+                  key={trackTransition.nextKickId}
+                  className={`transport-kick-icon ${
+                    trackTransition.nextKickId > 0 ? 'is-kick-next' : ''
+                  }`}
+                >
+                  <SkipForward size={19} fill="currentColor" strokeWidth={1.6} />
+                </span>
               </button>
             </div>
           )}

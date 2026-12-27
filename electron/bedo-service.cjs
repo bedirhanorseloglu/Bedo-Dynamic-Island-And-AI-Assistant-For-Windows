@@ -104,6 +104,7 @@ class BedoService extends EventEmitter {
     const args = ['-u', paths.bridgeScript];
     if (opts.dryRun) args.push('--dry-run');
     if (opts.startPaused) args.push('--start-paused');
+    if (opts.startMuted) args.push('--start-muted');
     if (opts.enableWake === false) args.push('--no-wake');
     if (opts.enableClap === true) args.push('--enable-clap');
 
@@ -111,7 +112,18 @@ class BedoService extends EventEmitter {
       ...process.env,
       PYTHONIOENCODING: 'utf-8',
       PYTHONUNBUFFERED: '1',
+      OMP_NUM_THREADS: process.env.OMP_NUM_THREADS || '1',
+      MKL_NUM_THREADS: process.env.MKL_NUM_THREADS || '1',
+      OPENBLAS_NUM_THREADS: process.env.OPENBLAS_NUM_THREADS || '1',
+      NUMEXPR_NUM_THREADS: process.env.NUMEXPR_NUM_THREADS || '1',
+      CT2_INTER_THREADS: process.env.CT2_INTER_THREADS || '1',
+      CT2_INTRA_THREADS: process.env.CT2_INTRA_THREADS || '1',
+      TOKENIZERS_PARALLELISM: process.env.TOKENIZERS_PARALLELISM || 'false',
     };
+    if (opts.startMuted) {
+      env.BEDO_START_MUTED = '1';
+      this._systemMicMuted = true;
+    }
     if (opts.apiKey) {
       env.BEDO_GEMINI_API_KEY = String(opts.apiKey).trim();
     }

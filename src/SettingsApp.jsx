@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import RealAppIcon from './RealAppIcon';
+import {
+  MAX_DOCK_SHORTCUTS,
+  clampDockShortcuts,
+} from './dock/dockShortcutsPolicy.mjs';
 import NotificationText from './NotificationText';
 import RoboMarkdown from './RoboMarkdown';
 import {
@@ -56,7 +60,19 @@ import {
 } from 'lucide-react';
 import './settings.css';
 import { playRoboSound, playNotifSound } from './sounds';
-import { applyTypographyTokens, CLOCK_FONT_OPTIONS, CLOCK_STORAGE_KEY, normalizeFontIndex, readTypographyPreferences, TEXT_FONT_OPTIONS, TYPOGRAPHY_STORAGE_KEY } from './typography';
+import {
+  applyTypographyTokens,
+  CLOCK_FONT_OPTIONS,
+  CLOCK_STORAGE_KEY,
+  DEFAULT_CLOCK_FONT_INDEX,
+  DEFAULT_TEXT_FONT_INDEX,
+  getClockFontOption,
+  getTextFontOption,
+  readTypographyPreferences,
+  resolveStoredFontIndex,
+  TEXT_FONT_OPTIONS,
+  TYPOGRAPHY_STORAGE_KEY,
+} from './typography';
 import { LanguageProvider, createTranslator, getLocale, languageLabel, normalizeLanguage } from './i18n';
 import { RELEASES } from './releases/releasesData.mjs';
 import { hasUnseenRelease, resolveActiveRelease } from './releases/releaseState.mjs';
@@ -314,8 +330,12 @@ export default function SettingsApp() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [textFontIndex, setTextFontIndex] = useState(() => readTypographyPreferences().textFontIndex);
   const [numberFontIndex, setNumberFontIndex] = useState(() => {
-    try { return normalizeFontIndex(JSON.parse(localStorage.getItem(CLOCK_STORAGE_KEY) || '{}').fontIndex, CLOCK_FONT_OPTIONS.length, 1); }
-    catch { return 1; }
+    try {
+      const stored = JSON.parse(localStorage.getItem(CLOCK_STORAGE_KEY) || '{}');
+      return resolveStoredFontIndex(stored, CLOCK_FONT_OPTIONS, DEFAULT_CLOCK_FONT_INDEX, 'fontId', 'fontIndex');
+    } catch {
+      return DEFAULT_CLOCK_FONT_INDEX;
+    }
   });
   const [now, setNow] = useState(new Date());
   const [fgCustomDraft, setFgCustomDraft] = useState('');
@@ -458,6 +478,7 @@ export default function SettingsApp() {
   const [winBannerError, setWinBannerError] = useState('');
   const [appVersion, setAppVersion] = useState('');
   const [whatsNewModalRelease, setWhatsNewModalRelease] = useState(null);
+  const autoOpenedWhatsNewRef = useRef(false);
   const [previewingVoice, setPreviewingVoice] = useState('');
   const [voicePreviewError, setVoicePreviewError] = useState('');
   const [activeTestEmotion, setActiveTestEmotion] = useState('');
@@ -490,8 +511,12 @@ export default function SettingsApp() {
     const syncTypography = (event) => {
       if (event.key === TYPOGRAPHY_STORAGE_KEY) setTextFontIndex(readTypographyPreferences().textFontIndex);
       if (event.key === CLOCK_STORAGE_KEY && event.newValue) {
-        try { setNumberFontIndex(normalizeFontIndex(JSON.parse(event.newValue).fontIndex, CLOCK_FONT_OPTIONS.length, 1)); }
-        catch { /* Ignore malformed storage updates. */ }
+        try {
+          const parsed = JSON.parse(event.newValue);
+          setNumberFontIndex(
+            resolveStoredFontIndex(parsed, CLOCK_FONT_OPTIONS, DEFAULT_CLOCK_FONT_INDEX, 'fontId', 'fontIndex')
+          );
+        } catch { /* Ignore malformed storage updates. */ }
       }
     };
     window.addEventListener('storage', syncTypography);
@@ -500,14 +525,20 @@ export default function SettingsApp() {
 
   const selectTextFont = (index) => {
     setTextFontIndex(index);
-    localStorage.setItem(TYPOGRAPHY_STORAGE_KEY, JSON.stringify({ textFontIndex: index }));
+    localStorage.setItem(
+      TYPOGRAPHY_STORAGE_KEY,
+      JSON.stringify({ textFontIndex: index, textFontId: getTextFontOption(index).id })
+    );
   };
 
   const selectNumberFont = (index) => {
     setNumberFontIndex(index);
     let current = {};
     try { current = JSON.parse(localStorage.getItem(CLOCK_STORAGE_KEY) || '{}'); } catch { /* Start from defaults. */ }
-    localStorage.setItem(CLOCK_STORAGE_KEY, JSON.stringify({ ...current, fontIndex: index }));
+    localStorage.setItem(
+      CLOCK_STORAGE_KEY,
+      JSON.stringify({ ...current, fontIndex: index, fontId: getClockFontOption(index).id })
+    );
   };
 
   // Load & sync settings + AI history + live media with Electron main process
@@ -532,6 +563,10 @@ export default function SettingsApp() {
           try { localStorage.setItem('twocode_lang', normalizeLanguage(normalized.language)); } catch {}
         }
       }
+    });
+
+    const unsubMemoryPurge = window.twocode.onMemoryPurgeCache?.(() => {
+      try { window.twocode?.clearRendererCache?.(); } catch {}
     });
 
     const unsubNavigate = window.twocode.onNavigateSettingsTab?.((tabId) => {
@@ -714,6 +749,7 @@ export default function SettingsApp() {
 
     return () => {
       if (unsubSettings) unsubSettings();
+      if (unsubMemoryPurge) unsubMemoryPurge();
       if (unsubNavigate) unsubNavigate();
       if (unsubWinBanner) unsubWinBanner();
       if (unsubAi) unsubAi();
@@ -859,6 +895,8 @@ export default function SettingsApp() {
   }, [now, t]);
 
   const handleAddApp = async () => {
+    const current = settings.apps || [];
+    if (current.length >= MAX_DOCK_SHORTCUTS) return;
     const name = newAppName.trim();
     const url = newAppUrl.trim();
     if (!name || !url) return;
@@ -896,8 +934,8 @@ export default function SettingsApp() {
       } catch {}
     }
 
-    const nextApps = [
-      ...(settings.apps || []),
+    const nextApps = clampDockShortcuts([
+      ...current,
       {
         id: 'app_' + Date.now(),
         name,
@@ -906,13 +944,15 @@ export default function SettingsApp() {
         type,
         iconUrl,
       },
-    ].slice(0, 4);
+    ]);
     updateSetting({ apps: nextApps });
     setNewAppName('');
     setNewAppUrl('');
   };
 
   const handleChooseProgram = async () => {
+    const current = settings.apps || [];
+    if (current.length >= MAX_DOCK_SHORTCUTS) return;
     const pickedPath = await window.twocode?.pickProgramFile?.();
     if (pickedPath) {
       const base = pickedPath.split(/[/\\]/).pop().replace(/\.(exe|lnk)$/i, '');
@@ -921,8 +961,8 @@ export default function SettingsApp() {
       // Immediately extract icon and add
       try {
         const nativeIco = await window.twocode?.getFileIcon?.(pickedPath);
-        const nextApps = [
-          ...(settings.apps || []),
+        const nextApps = clampDockShortcuts([
+          ...current,
           {
             id: 'app_' + Date.now(),
             name: base,
@@ -931,7 +971,7 @@ export default function SettingsApp() {
             type: 'native-app',
             iconUrl: nativeIco || '',
           },
-        ].slice(0, 4);
+        ]);
         updateSetting({ apps: nextApps });
         setNewAppName('');
         setNewAppUrl('');
@@ -954,10 +994,10 @@ export default function SettingsApp() {
 
   const handleAddPresetApp = (preset) => {
     const current = settings.apps || [];
-    if (current.length >= 4) return;
+    if (current.length >= MAX_DOCK_SHORTCUTS) return;
     if (current.some((a) => a.url === preset.url || a.name.toLowerCase() === preset.name.toLowerCase())) return;
     updateSetting({
-      apps: [
+      apps: clampDockShortcuts([
         ...current,
         {
           id: `app_${Date.now()}_${preset.type}`,
@@ -967,7 +1007,7 @@ export default function SettingsApp() {
           type: preset.type,
           iconUrl: preset.iconUrl || '',
         },
-      ].slice(0, 4),
+      ]),
     });
   };
 
@@ -1014,6 +1054,37 @@ export default function SettingsApp() {
   useEffect(() => {
     applyThemeToDocument(settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    if (
+      !settingsLoaded ||
+      !appVersion ||
+      showOnboarding ||
+      settings.onboardingCompleted === false ||
+      autoOpenedWhatsNewRef.current
+    ) {
+      return;
+    }
+    if (
+      hasUnseenRelease({
+        currentVersion: appVersion,
+        lastSeenReleaseVersion: settings.lastSeenReleaseVersion,
+        onboardingCompleted: settings.onboardingCompleted,
+      })
+    ) {
+      const rel = resolveActiveRelease(appVersion);
+      if (rel) {
+        autoOpenedWhatsNewRef.current = true;
+        setWhatsNewModalRelease(rel);
+      }
+    }
+  }, [
+    settingsLoaded,
+    appVersion,
+    showOnboarding,
+    settings.onboardingCompleted,
+    settings.lastSeenReleaseVersion,
+  ]);
 
   return (
     <LanguageProvider language={settings.language}>
@@ -3267,7 +3338,7 @@ export default function SettingsApp() {
             ============================================================ */}
         {activePage === 'apps' && (() => {
           const appsList = settings.apps || [];
-          const isFull = appsList.length >= 4;
+          const isFull = appsList.length >= MAX_DOCK_SHORTCUTS;
           const presetApps = [
             { name: 'YouTube', url: 'https://youtube.com', type: 'youtube' },
             { name: 'Spotify', url: 'https://open.spotify.com', type: 'spotify' },
@@ -3292,13 +3363,13 @@ export default function SettingsApp() {
                   </h2>
                   <p>
                     {langCode === 'tr'
-                      ? 'En fazla 4 web sitesi veya yerel program ekleyin. Adanın alt çubuğundan ve Tüm Uygulamalar menüsünden tek tıkla açılır.'
-                      : 'Add up to 4 websites or local programs. Launch them in one click from the Island dock and All Apps menu.'}
+                      ? `Dock'ta yer dolana kadar en fazla ${MAX_DOCK_SHORTCUTS} web sitesi veya yerel program ekleyin. Adanın alt çubuğundan ve Tüm Uygulamalar menüsünden tek tıkla açılır.`
+                      : `Add up to ${MAX_DOCK_SHORTCUTS} websites or local programs until the dock fills up. Launch them in one click from the Island dock and All Apps menu.`}
                   </p>
                 </div>
                 <div className="ai-lg-hero-action">
                   <span className={`ai-lg-status-pill ${appsList.length > 0 ? 'is-active' : ''}`}>
-                    {appsList.length} / 4 {langCode === 'tr' ? 'dolu' : 'used'}
+                    {appsList.length} / {MAX_DOCK_SHORTCUTS} {langCode === 'tr' ? 'dolu' : 'used'}
                   </span>
                   <button
                     type="button"
@@ -3420,7 +3491,9 @@ export default function SettingsApp() {
                 <div className="apps-lg-presets-wrap">
                   <span className="apps-lg-presets-label">
                     {isFull
-                      ? (langCode === 'tr' ? 'Maksimum 4 kısayol sınırına ulaşıldı.' : 'Maximum of 4 shortcuts reached.')
+                      ? (langCode === 'tr'
+                          ? `Dock tamamen dolu (${MAX_DOCK_SHORTCUTS} / ${MAX_DOCK_SHORTCUTS} kısayol).`
+                          : `Dock is full (${MAX_DOCK_SHORTCUTS} / ${MAX_DOCK_SHORTCUTS} shortcuts).`)
                       : (langCode === 'tr' ? 'Hızlı Ekle:' : 'Quick Add:')}
                   </span>
                   <div className="apps-lg-presets">
@@ -3523,7 +3596,7 @@ export default function SettingsApp() {
                                 type: item.type,
                                 iconUrl: item.iconDataUrl || '',
                               };
-                              updateSetting({ apps: [...appsList, nextApp] });
+                              updateSetting({ apps: clampDockShortcuts([...appsList, nextApp]) });
                             }}
                           >
                             <span className="apps-lg-installed-icon">
@@ -3990,9 +4063,9 @@ export default function SettingsApp() {
         })()}
 
         {activePage === 'typography' && (() => {
-          const activeTextFont = TEXT_FONT_OPTIONS[textFontIndex] || TEXT_FONT_OPTIONS[0];
-          const activeNumFont = CLOCK_FONT_OPTIONS[numberFontIndex] || CLOCK_FONT_OPTIONS[1] || CLOCK_FONT_OPTIONS[0];
-          const isDefault = textFontIndex === 0 && numberFontIndex === 1;
+          const activeTextFont = getTextFontOption(textFontIndex);
+          const activeNumFont = getClockFontOption(numberFontIndex);
+          const isDefault = textFontIndex === DEFAULT_TEXT_FONT_INDEX && numberFontIndex === DEFAULT_CLOCK_FONT_INDEX;
 
           return (
             <div className="settings-page-body typo-lg-page">
@@ -4023,8 +4096,8 @@ export default function SettingsApp() {
                     className="agents-lg-connect-btn"
                     disabled={isDefault}
                     onClick={() => {
-                      selectTextFont(0);
-                      selectNumberFont(1);
+                      selectTextFont(DEFAULT_TEXT_FONT_INDEX);
+                      selectNumberFont(DEFAULT_CLOCK_FONT_INDEX);
                     }}
                   >
                     <RefreshCw size={13} />
@@ -4096,7 +4169,12 @@ export default function SettingsApp() {
                             <Check size={10} strokeWidth={3} />
                           </span>
                         )}
-                        <span className="typo-lg-num-preview" style={{ fontFamily: font.family }}>12:34</span>
+                        <span
+                          className="typo-lg-num-preview"
+                          style={{ fontFamily: font.family, fontWeight: font.weight }}
+                        >
+                          12:34
+                        </span>
                         <strong className="typo-lg-name">{font.name}</strong>
                       </button>
                     );

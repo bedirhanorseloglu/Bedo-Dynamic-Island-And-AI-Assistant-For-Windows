@@ -112,7 +112,6 @@ export default {
   'dock.mail': 'MAIL',
   'dock.addAppTooltip': 'Add your own app',
   'dock.modesAria': 'Dynamic Island Modes',
-  'dock.volumeTitle': 'Volume Control (Click: Mute, Wheel: Volume Up/Down)',
 
   // App.jsx — Collapsed / Battery / HUD
   'island.miniProgressTitle': 'Right-click or click to return to normal view',
@@ -148,6 +147,10 @@ export default {
 
   // App.jsx — More menu & All apps
   'menu.allApps': 'All apps',
+  'menu.volumeAria': 'System volume',
+  'menu.volumeMuted': 'Muted',
+  'menu.volumeMuteTooltip': 'Mute',
+  'menu.volumeUnmuteTooltip': 'Unmute',
   'menu.customize': 'Customize',
   'menu.settings': 'Settings',
   'menu.updates': 'Updates',
@@ -162,6 +165,17 @@ export default {
   'allApps.calendar': 'Calendar',
   'allApps.mirror': 'Mirror',
   'allApps.settings': 'Settings',
+  'allApps.title': 'Apps',
+  'allApps.backAria': 'Close Apps',
+  'allApps.filterAll': 'All',
+  'allApps.filterBedo': 'Bedo',
+  'allApps.filterPinned': 'Pinned',
+  'allApps.manageApps': 'Manage apps',
+  'allApps.prevPage': 'Previous page',
+  'allApps.nextPage': 'Next page',
+  'allApps.pageIndicator': 'Page {page}',
+  'allApps.emptyPinnedTitle': 'No pinned apps yet',
+  'allApps.emptyPinnedAction': 'Add Apps',
 
   // App.jsx — Notification presentation & history
   'notif.title': 'Notifications',
@@ -184,6 +198,10 @@ export default {
   'notif.emptyHistory': 'No notifications yet',
   'notif.clearAll': 'Clear all',
   'notif.markAllRead': 'Mark all read',
+  'notif.dismissAria': 'Dismiss notification',
+  'notif.moreInStack': '+{count} more · View all',
+  'notif.stackCycleTitle': 'Cycle notifications',
+  'notif.clearStackAria': 'Dismiss all active notifications',
 
   // App.jsx — Control Center & Radio
   'cc.searchingNetwork': 'Searching for network…',
@@ -240,7 +258,7 @@ export default {
   'carousel.inSettings': 'in Settings',
   'carousel.music': 'Music',
   'carousel.ready': 'Ready',
-  'carousel.focusReady': 'Focus, ready',
+  'carousel.focusReady': 'Focus',
   'carousel.fontAndApps': 'Font and apps',
   'layout.clock': 'Clock',
   'layout.grid': 'Grid',
@@ -260,6 +278,24 @@ export default {
   'customizer.24h': '24-hour',
   'customizer.12h': '12-hour',
   'customizer.seconds': 'Seconds',
+  'customizer.tabNumeral': 'Number Font',
+  'customizer.tabTextFont': 'Text Font',
+  'customizer.tabColor': 'Color',
+  'customizer.tabFormat': 'Format',
+  'customizer.adaptiveShort': 'Auto',
+  'customizer.customShort': 'Custom',
+  'customizer.showSeconds': 'Show seconds',
+  'customizer.resetAll': 'Reset to defaults',
+  'customizer.panelAria': 'Clock customization menu',
+  'customizer.color.white': 'White',
+  'customizer.color.blush': 'Blush',
+  'customizer.color.coral': 'Coral',
+  'customizer.color.amber': 'Amber',
+  'customizer.color.gold': 'Gold',
+  'customizer.color.mint': 'Mint',
+  'customizer.color.sky': 'Sky',
+  'customizer.color.cobalt': 'Cobalt',
+  'customizer.color.lavender': 'Lavender',
 
   // App.jsx — Home Cards
   'home.openAiHistory': 'Open AI & Task history',
@@ -273,8 +309,9 @@ export default {
   'home.openMediaSource': 'Open playing tab / app',
   'home.playOrPause': 'Play or Pause',
   'home.openFocusTimer': 'Open Focus timer',
-  'home.focusRunning': 'Focus, running',
-  'home.focusReady': 'Focus, ready',
+  'home.focusLabel': 'Focus',
+  'home.focusRunning': 'Focus',
+  'home.focusReady': 'Focus',
   'home.startOrPauseFocus': 'Start or Pause Focus',
 
   // App.jsx — Code / Agents Tab
@@ -366,14 +403,6 @@ export default {
   'modes.summaryNormal': 'Default',
   'modes.summaryCount': '{count} rules active',
   'modes.summaryNone': 'No rules active',
-  'modes.statusActive': 'Active',
-  'modes.tileCount': '{count} rules',
-  'modes.tileOff': 'Off',
-  'modes.normalKicker': 'No restrictions',
-  'modes.baselineNotifs': 'Alerts',
-  'modes.baselineOpen': 'On',
-  'modes.baselineRestrictions': 'Restrictions',
-  'modes.baselineNone': 'None',
 
   // App.jsx — Clips Tab
   'clips.copiedImageAlt': 'Copied image',
@@ -593,7 +622,6 @@ export default {
   // [/Bedo Operator]
 
   // [Mirror Studio]
-  'mirror.status.live': 'LIVE',
   'mirror.status.frozen': 'FROZEN',
   'mirror.status.connecting': 'Starting camera',
   'mirror.error.permissionDenied': 'Camera permission required',

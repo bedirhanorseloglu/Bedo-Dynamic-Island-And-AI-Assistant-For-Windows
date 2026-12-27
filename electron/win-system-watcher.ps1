@@ -273,6 +273,23 @@ public class WinAudioHelper {
         return false;
     }
 
+    public static bool SetMuted(bool mute) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                if (!EnsureRenderEndpoint(attempt > 0)) return false;
+                int hr = renderEndpoint.SetMute(mute, Guid.Empty);
+                if (hr < 0) {
+                    InvalidateRenderEndpoint();
+                    continue;
+                }
+                return true;
+            } catch {
+                InvalidateRenderEndpoint();
+            }
+        }
+        return false;
+    }
+
     public static bool ToggleMute() {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
@@ -619,13 +636,90 @@ try {
     }
 } catch {}
 
+$script:asTaskGenericCache = @{}
 function Start-AsyncOp($WinRtOperation, $ResultType) {
-    return $asTaskGeneric.MakeGenericMethod($ResultType).Invoke($null, @($WinRtOperation))
+    if (-not $script:asTaskGenericCache.ContainsKey($ResultType)) {
+        $script:asTaskGenericCache[$ResultType] = $asTaskGeneric.MakeGenericMethod($ResultType)
+    }
+    return $script:asTaskGenericCache[$ResultType].Invoke($null, @($WinRtOperation))
 }
 
 $mediaManager = $null
 $lastMediaSig = ''
+$lastMediaSourceApp = ''
+$lastMediaTitle = ''
+$lastMediaArtist = ''
+$lastThumbSig = ''
 $lastMediaPoll = [DateTimeOffset]::MinValue
+$lastMediaPos = -1.0
+$lastMediaPosAt = [DateTimeOffset]::MinValue
+
+function Select-PreferredMediaSession($sessions, $manager, [string]$preferredSourceApp) {
+    $selected = $null
+    if ($sessions -and $sessions.Count -gt 0) {
+        # 1. Prefer last controlled sourceApp if actively Playing
+        if (-not [string]::IsNullOrWhiteSpace($preferredSourceApp)) {
+            foreach ($s in $sessions) {
+                try {
+                    if ([string]$s.SourceAppUserModelId -eq $preferredSourceApp) {
+                        $pb = $s.GetPlaybackInfo()
+                        if ($pb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
+                            $selected = $s
+                            break
+                        }
+                    }
+                } catch {}
+            }
+        }
+        # 2. Otherwise pick any actively Playing session
+        if ($null -eq $selected) {
+            foreach ($s in $sessions) {
+                try {
+                    $pb = $s.GetPlaybackInfo()
+                    if ($pb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
+                        $selected = $s
+                        break
+                    }
+                } catch {}
+            }
+        }
+        # 3. Stick to preferred sourceApp while Changing/Paused instead of hijacking to another app/tab
+        if ($null -eq $selected -and -not [string]::IsNullOrWhiteSpace($preferredSourceApp)) {
+            foreach ($s in $sessions) {
+                try {
+                    if ([string]$s.SourceAppUserModelId -eq $preferredSourceApp) {
+                        $pb = $s.GetPlaybackInfo()
+                        if (
+                            $pb.PlaybackStatus -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Closed -and
+                            $pb.PlaybackStatus -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Stopped
+                        ) {
+                            $selected = $s
+                            break
+                        }
+                    }
+                } catch {}
+            }
+        }
+    }
+    if ($null -eq $selected -and $null -ne $manager) {
+        $selected = $manager.GetCurrentSession()
+    }
+    return $selected
+}
+
+function Get-MediaTimelinePosition($timeline, [bool]$isPlaying, [DateTimeOffset]$nowUtc) {
+    $posSec = [math]::Round($timeline.Position.TotalSeconds, 3)
+    $endSec = [math]::Round($timeline.EndTime.TotalSeconds, 3)
+    if ($null -ne $timeline.LastUpdatedTime -and $timeline.LastUpdatedTime.Year -gt 2000 -and $isPlaying) {
+        $elapsed = ($nowUtc - $timeline.LastUpdatedTime).TotalSeconds
+        if ($elapsed -gt 0 -and $elapsed -lt 3600) {
+            $posSec = [math]::Round($posSec + $elapsed, 3)
+        }
+    }
+    if ($posSec -lt 0) { $posSec = 0 }
+    if ($endSec -gt 0 -and $posSec -gt $endSec) { $posSec = $endSec }
+    return @{ position = $posSec; duration = $endSec }
+}
 try {
     $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
     $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
@@ -635,7 +729,61 @@ try {
     }
 } catch {}
 
-function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSec, [string]$lastSourceApp) {
+function Get-DataUriFastSig([string]$dataUri) {
+    if ([string]::IsNullOrEmpty($dataUri) -or -not $dataUri.StartsWith('data:image/')) { return '' }
+    $len = $dataUri.Length
+    $commaIdx = $dataUri.IndexOf(',')
+    $payloadStart = if ($commaIdx -ge 0) { $commaIdx + 1 } else { 0 }
+    $payloadLen = $len - $payloadStart
+    if ($payloadLen -le 0) { return '' }
+    $headLen = [Math]::Min(32, $payloadLen)
+    $head = $dataUri.Substring($payloadStart, $headLen)
+    $midStart = $payloadStart + [Math]::Max(0, [int][Math]::Floor($payloadLen / 2) - 16)
+    $midLen = [Math]::Min(32, $len - $midStart)
+    $mid = $dataUri.Substring($midStart, $midLen)
+    $tailStart = [Math]::Max($payloadStart, $len - 32)
+    $tail = $dataUri.Substring($tailStart, $len - $tailStart)
+    return "${payloadLen}:${head}:${mid}:${tail}"
+}
+
+function Read-MediaThumbnailDataUri($props) {
+    $sourceStream = $null
+    $memoryStream = $null
+    $randomAccessStream = $null
+    try {
+        if ($null -eq $props -or $null -eq $props.Thumbnail -or $null -eq $asTaskGeneric -or $null -eq $asStreamMethod) {
+            return ''
+        }
+        $thumbTask = Start-AsyncOp ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime])
+        if (-not $thumbTask.Wait(350)) { return '' }
+        $randomAccessStream = $thumbTask.Result
+        if ($null -eq $randomAccessStream) { return '' }
+
+        $sourceStream = $asStreamMethod.Invoke($null, @($randomAccessStream))
+        $memoryStream = New-Object System.IO.MemoryStream
+        $sourceStream.CopyTo($memoryStream)
+        $bytes = $memoryStream.ToArray()
+        if ($bytes.Length -le 0 -or $bytes.Length -gt 2097152) { return '' }
+
+        $mime = if ($randomAccessStream.ContentType) { [string]$randomAccessStream.ContentType } else { 'image/jpeg' }
+        if ($bytes.Length -ge 8 -and $bytes[0] -eq 0x89 -and $bytes[1] -eq 0x50 -and $bytes[2] -eq 0x4E -and $bytes[3] -eq 0x47) {
+            $mime = 'image/png'
+        } elseif ($bytes.Length -ge 3 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xD8 -and $bytes[2] -eq 0xFF) {
+            $mime = 'image/jpeg'
+        } elseif ($bytes.Length -ge 12 -and $bytes[0] -eq 0x52 -and $bytes[1] -eq 0x49 -and $bytes[2] -eq 0x46 -and $bytes[3] -eq 0x46 -and $bytes[8] -eq 0x57 -and $bytes[9] -eq 0x45 -and $bytes[10] -eq 0x42 -and $bytes[11] -eq 0x50) {
+            $mime = 'image/webp'
+        }
+        return "data:$mime;base64,$([Convert]::ToBase64String($bytes))"
+    } catch {
+        return ''
+    } finally {
+        if ($null -ne $sourceStream) { try { $sourceStream.Dispose() } catch {} }
+        if ($null -ne $memoryStream) { try { $memoryStream.Dispose() } catch {} }
+        if ($null -ne $randomAccessStream) { try { $randomAccessStream.Dispose() } catch {} }
+    }
+}
+
+function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSec, [string]$lastSourceApp, [bool]$forceThumb = $false) {
     $act = if ($action) { $action.Trim().ToLowerInvariant() } else { '' }
     try {
         if ($null -eq $mediaManager -and $null -ne $asTaskGeneric) {
@@ -647,38 +795,9 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
             return
         }
 
-        $session = $null
         $sessions = $mediaManager.GetSessions()
-        if ($sessions -and $sessions.Count -gt 0) {
-            foreach ($s in $sessions) {
-                try {
-                    $pb = $s.GetPlaybackInfo()
-                    if ($pb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
-                        $session = $s
-                        break
-                    }
-                } catch {}
-            }
-            if ($null -eq $session -and -not [string]::IsNullOrWhiteSpace($lastSourceApp)) {
-                foreach ($s in $sessions) {
-                    try {
-                        if ([string]$s.SourceAppUserModelId -eq $lastSourceApp) {
-                            $pb = $s.GetPlaybackInfo()
-                            if (
-                                $pb.PlaybackStatus -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Closed -and
-                                $pb.PlaybackStatus -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Stopped
-                            ) {
-                                $session = $s
-                                break
-                            }
-                        }
-                    } catch {}
-                }
-            }
-        }
-        if ($null -eq $session) {
-            $session = $mediaManager.GetCurrentSession()
-        }
+        $preferredSource = if (-not [string]::IsNullOrWhiteSpace($lastSourceApp)) { $lastSourceApp } else { $script:lastMediaSourceApp }
+        $session = Select-PreferredMediaSession $sessions $mediaManager $preferredSource
         if ($null -eq $session) {
             Write-Output ((@{ event = 'media-state'; seq = $seq; action = $act; ok = $true; hasSession = $false }) | ConvertTo-Json -Compress)
             return
@@ -686,7 +805,30 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
 
         $prevStatus = $null
         try { $prevStatus = $session.GetPlaybackInfo().PlaybackStatus } catch {}
+        $beforeTitle = $script:lastMediaTitle
+        $beforeArtist = $script:lastMediaArtist
+        $beforePos = 0.0
+        if ($act -in @('next', 'prev')) {
+            try {
+                $bt = Start-AsyncOp ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                if ($bt.Wait(150) -and $null -ne $bt.Result) {
+                    $beforeTitle = [string]$bt.Result.Title
+                    $beforeArtist = [string]$bt.Result.Artist
+                }
+            } catch {}
+            try {
+                $btl = $session.GetTimelineProperties()
+                $bPlaying = ($prevStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing)
+                $bInfo = Get-MediaTimelinePosition $btl $bPlaying ([DateTimeOffset]::UtcNow)
+                $beforePos = $bInfo.position
+            } catch {}
+        }
 
+        $props = $null
+        $bestPlayingProps = $null
+        $loopThumb = ''
+        $suppressedSigs = New-Object System.Collections.Generic.List[string]
+        $prevWasPlaying = ($prevStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing)
         if ($act -eq 'playpause') {
             $okCmd = $false
             try {
@@ -702,37 +844,70 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
                     if ($session.GetPlaybackInfo().PlaybackStatus -ne $prevStatus) { break }
                 } catch { break }
             }
-        } elseif ($act -eq 'next') {
+        } elseif ($act -eq 'next' -or $act -eq 'prev') {
             $okCmd = $false
             try {
-                $t = Start-AsyncOp ($session.TrySkipNextAsync()) ([bool])
+                $op = if ($act -eq 'next') { $session.TrySkipNextAsync() } else { $session.TrySkipPreviousAsync() }
+                $t = Start-AsyncOp $op ([bool])
                 if ($t.Wait(600)) { $okCmd = [bool]$t.Result }
             } catch {}
             if (-not $okCmd) {
-                try { [WinMediaKeyHelper]::SendNext() } catch {}
+                try {
+                    if ($act -eq 'next') { [WinMediaKeyHelper]::SendNext() } else { [WinMediaKeyHelper]::SendPrev() }
+                } catch {}
             }
             Start-Sleep -Milliseconds 40
-            for ($i = 0; $i -lt 4; $i++) {
+            for ($i = 0; $i -lt 9; $i++) {
                 try {
-                    if ($session.GetPlaybackInfo().PlaybackStatus -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Changing) { break }
+                    $curSt = $session.GetPlaybackInfo().PlaybackStatus
+                    $curProps = $null
+                    $ptLoop = Start-AsyncOp ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                    if ($ptLoop.Wait(200)) { $curProps = $ptLoop.Result }
+                    if ($null -ne $curProps) { $props = $curProps }
+                    $curTitleLoop = if ($null -ne $curProps) { [string]$curProps.Title } else { '' }
+                    $curArtistLoop = if ($null -ne $curProps) { [string]$curProps.Artist } else { '' }
+                    $titleChangedLoop = (
+                        (-not [string]::IsNullOrWhiteSpace($curTitleLoop)) -and
+                        ($curTitleLoop -ne $beforeTitle -or $curArtistLoop -ne $beforeArtist)
+                    )
+                    $curTlLoop = $session.GetTimelineProperties()
+                    $curIsPlayingLoop = ($curSt -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing)
+                    $curIsPausedLoop = ($curSt -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Paused)
+                    $curPosLoop = (Get-MediaTimelinePosition $curTlLoop $curIsPlayingLoop ([DateTimeOffset]::UtcNow)).position
+                    $restartedLoop = ($act -eq 'prev' -and $beforePos -gt 3.5 -and $curPosLoop -lt 2.5 -and $i -ge 2)
+
+                    if ($prevWasPlaying -and $curIsPausedLoop -and $titleChangedLoop) {
+                        # Background paused browser tab hijacked SMTC mid-skip: record its cover signature
+                        # so main process blocks it if SMTC lags when the active tab resumes playing.
+                        $pausedThumb = Read-MediaThumbnailDataUri $curProps
+                        $pausedSig = Get-DataUriFastSig $pausedThumb
+                        if (-not [string]::IsNullOrEmpty($pausedSig) -and -not $suppressedSigs.Contains($pausedSig)) {
+                            $suppressedSigs.Add($pausedSig)
+                        }
+                    } elseif (
+                        ($curIsPlayingLoop -and $titleChangedLoop) -or
+                        (-not $prevWasPlaying -and $curSt -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Changing -and $titleChangedLoop)
+                    ) {
+                        $bestPlayingProps = $curProps
+                        $candidateThumb = Read-MediaThumbnailDataUri $curProps
+                        $candSig = Get-DataUriFastSig $candidateThumb
+                        $isStaleCand = (
+                            [string]::IsNullOrEmpty($candidateThumb) -or
+                            (-not [string]::IsNullOrEmpty($script:lastThumbSig) -and $candSig -eq $script:lastThumbSig) -or
+                            $suppressedSigs.Contains($candSig)
+                        )
+                        if (-not $isStaleCand) {
+                            $loopThumb = $candidateThumb
+                            break
+                        }
+                        if ($i -ge 7) {
+                            break
+                        }
+                    } elseif ($curSt -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Changing -and $restartedLoop) {
+                        break
+                    }
                 } catch { break }
-                Start-Sleep -Milliseconds 25
-            }
-        } elseif ($act -eq 'prev') {
-            $okCmd = $false
-            try {
-                $t = Start-AsyncOp ($session.TrySkipPreviousAsync()) ([bool])
-                if ($t.Wait(600)) { $okCmd = [bool]$t.Result }
-            } catch {}
-            if (-not $okCmd) {
-                try { [WinMediaKeyHelper]::SendPrev() } catch {}
-            }
-            Start-Sleep -Milliseconds 40
-            for ($i = 0; $i -lt 4; $i++) {
-                try {
-                    if ($session.GetPlaybackInfo().PlaybackStatus -ne [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Changing) { break }
-                } catch { break }
-                Start-Sleep -Milliseconds 25
+                Start-Sleep -Milliseconds 45
             }
         } elseif ($act -eq 'seek' -and $positionSec -ge 0) {
             $ticks = [long]($positionSec * 10000000)
@@ -749,37 +924,66 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
             $playbackInfo.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Stopped
         ) {
             $script:lastMediaSig = 'none'
+            $script:lastMediaSourceApp = ''
+            $script:lastMediaTitle = ''
+            $script:lastMediaArtist = ''
+            $script:lastThumbSig = ''
+            $script:lastMediaPos = -1.0
+            $script:lastMediaPosAt = [DateTimeOffset]::MinValue
             Write-Output ((@{ event = 'media-state'; seq = $seq; action = $act; ok = $true; hasSession = $false }) | ConvertTo-Json -Compress)
             return
         }
 
-        $props = $null
-        try {
-            $pt = Start-AsyncOp ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-            if ($pt.Wait(450)) { $props = $pt.Result }
-        } catch {}
+        if ($null -ne $bestPlayingProps) {
+            $props = $bestPlayingProps
+        } elseif ($null -eq $props) {
+            try {
+                $pt = Start-AsyncOp ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                if ($pt.Wait(450)) { $props = $pt.Result }
+            } catch {}
+        }
 
         $timeline = $session.GetTimelineProperties()
+        $nowUtc = [DateTimeOffset]::UtcNow
+        $playbackStatusStr = [string]$playbackInfo.PlaybackStatus
         $isPlaying = ($playbackInfo.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing)
         $titleStr = if ($null -ne $props) { [string]$props.Title } else { '' }
         $artistStr = if ($null -ne $props) { [string]$props.Artist } else { '' }
         $albumStr = if ($null -ne $props) { [string]$props.AlbumTitle } else { '' }
         $sourceAppStr = [string]$session.SourceAppUserModelId
 
-        $posSec = [math]::Round($timeline.Position.TotalSeconds, 1)
-        $endSec = [math]::Round($timeline.EndTime.TotalSeconds, 1)
-        if ($act -eq 'seek' -and $positionSec -ge 0 -and [math]::Abs($posSec - $positionSec) -gt 2.5) {
-            # Some browsers commit SMTC timeline position asynchronously (~100ms); report target immediately
-            $posSec = if ($endSec -gt 0) { [math]::Min($endSec, [math]::Round($positionSec, 1)) } else { [math]::Round($positionSec, 1) }
-        } elseif ($timeline.LastUpdatedTime -and $isPlaying) {
-            $elapsed = ([DateTimeOffset]::UtcNow - $timeline.LastUpdatedTime).TotalSeconds
-            if ($elapsed -gt 0 -and $elapsed -lt 3600) {
-                $posSec = if ($endSec -gt 0) { [math]::Min($endSec, [math]::Round($posSec + $elapsed, 1)) } else { [math]::Round($posSec + $elapsed, 1) }
+        $didTrackChange = ($titleStr -ne $script:lastMediaTitle -or $artistStr -ne $script:lastMediaArtist)
+        $script:lastMediaTitle = $titleStr
+        $script:lastMediaArtist = $artistStr
+
+        $thumbDataUri = $loopThumb
+        if ([string]::IsNullOrEmpty($thumbDataUri) -and ($forceThumb -or $act -in @('next', 'prev') -or $didTrackChange -or [string]::IsNullOrEmpty($script:lastThumbSig))) {
+            $candidate = Read-MediaThumbnailDataUri $props
+            $candSig = Get-DataUriFastSig $candidate
+            if (-not [string]::IsNullOrEmpty($candidate) -and -not $suppressedSigs.Contains($candSig)) {
+                $thumbDataUri = $candidate
+            }
+        }
+        if ($isPlaying -and -not [string]::IsNullOrEmpty($thumbDataUri)) {
+            $emittedSig = Get-DataUriFastSig $thumbDataUri
+            if (-not [string]::IsNullOrEmpty($emittedSig) -and $emittedSig -ne $script:lastThumbSig) {
+                $script:lastThumbSig = $emittedSig
             }
         }
 
-        $script:lastMediaSig = "$sourceAppStr|$($playbackInfo.PlaybackStatus)|$($timeline.EndTime.TotalSeconds)"
+        $tlPos = Get-MediaTimelinePosition $timeline $isPlaying $nowUtc
+        $posSec = $tlPos.position
+        $endSec = $tlPos.duration
+        if ($act -eq 'seek' -and $positionSec -ge 0 -and [math]::Abs($posSec - $positionSec) -gt 2.5) {
+            # Some browsers commit SMTC timeline position asynchronously (~100ms); report target immediately
+            $posSec = if ($endSec -gt 0) { [math]::Min($endSec, [math]::Round($positionSec, 3)) } else { [math]::Round($positionSec, 3) }
+        }
+
+        $script:lastMediaSig = "$sourceAppStr|$playbackStatusStr|$($timeline.EndTime.TotalSeconds)"
+        $script:lastMediaSourceApp = $sourceAppStr
         $script:lastMediaPoll = [DateTimeOffset]::Now
+        $script:lastMediaPos = $posSec
+        $script:lastMediaPosAt = $nowUtc
 
         Write-Output ((@{
             event = 'media-state'
@@ -791,10 +995,14 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
             artist = $artistStr
             album = $albumStr
             isPlaying = [bool]$isPlaying
+            playbackStatus = $playbackStatusStr
             position = $posSec
             duration = $endSec
+            positionUpdatedAt = $nowUtc.ToUnixTimeMilliseconds()
             sourceApp = $sourceAppStr
-            skipThumbnail = $true
+            thumbnail = $thumbDataUri
+            skipThumbnail = [string]::IsNullOrEmpty($thumbDataUri)
+            suppressedThumbSigs = @($suppressedSigs)
         }) | ConvertTo-Json -Compress)
     } catch {
         Write-Output ((@{ event = 'media-state'; seq = $seq; action = $act; ok = $false; hasSession = $false }) | ConvertTo-Json -Compress)
@@ -852,6 +1060,7 @@ function Get-NotificationAppLogoDataUri($AppInfo) {
 }
 
 $script:appProcessLogoCache = @{}
+$script:appProcessLogoOrder = New-Object System.Collections.Generic.Queue[string]
 function Get-NotificationProcessLogoDataUri($AppName, $AppId) {
     try {
         $cacheKey = "$AppId|$AppName".ToLowerInvariant().Trim()
@@ -920,7 +1129,12 @@ function Get-NotificationProcessLogoDataUri($AppName, $AppId) {
                 if ($null -ne $ico) { try { $ico.Dispose() } catch {} }
             }
         }
+        if ($script:appProcessLogoCache.Count -ge 64 -and $script:appProcessLogoOrder.Count -gt 0) {
+            $evictKey = $script:appProcessLogoOrder.Dequeue()
+            $script:appProcessLogoCache.Remove($evictKey)
+        }
         $script:appProcessLogoCache[$cacheKey] = $dataUri
+        $script:appProcessLogoOrder.Enqueue($cacheKey)
         return $dataUri
     } catch {
         return ''
@@ -966,6 +1180,25 @@ public static class WinBrightnessHelper {
             }
         } catch {}
         return -1;
+    }
+
+    public static bool SetBrightness(int percent) {
+        int clamped = Math.Max(0, Math.Min(100, percent));
+        try {
+            using (var searcher = new ManagementObjectSearcher("root\\wmi", "SELECT * FROM WmiMonitorBrightnessMethods")) {
+                using (var results = searcher.Get()) {
+                    bool anySet = false;
+                    foreach (ManagementObject obj in results) {
+                        using (obj) {
+                            obj.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)clamped });
+                            anySet = true;
+                        }
+                    }
+                    return anySet;
+                }
+            }
+        } catch {}
+        return false;
     }
 
     public static bool StartEventWatcher() {
@@ -1061,8 +1294,32 @@ while ($true) {
                     if ($trimmedCmd -match '^set-volume:(\d+)$') {
                         $targetVol = [int]$Matches[1]
                         if ([WinAudioHelper]::SetVolume($targetVol)) {
-                            $lastVol = [Math]::Max(0, [Math]::Min(100, $targetVol))
-                            $lastMuted = ($lastVol -le 0)
+                            $m = $false
+                            $v = [WinAudioHelper]::GetVolume([ref]$m)
+                            $lastVol = if ($v -ge 0) { $v } else { [Math]::Max(0, [Math]::Min(100, $targetVol)) }
+                            $lastMuted = if ($v -ge 0) { $m } else { ($lastVol -le 0) }
+                        }
+                    } elseif ($trimmedCmd -match '^set-brightness:(\d+)$') {
+                        $targetBri = [Math]::Max(0, [Math]::Min(100, [int]$Matches[1]))
+                        if ([WinBrightnessHelper]::SetBrightness($targetBri)) {
+                            $lastBrightness = $targetBri
+                            [void][WinBrightnessHelper]::ConsumeBrightnessEvent()
+                        }
+                    } elseif ($trimmedCmd -match '^set-mute:(true|false)$') {
+                        $targetMute = ($Matches[1] -eq 'true')
+                        if ([WinAudioHelper]::SetMuted($targetMute)) {
+                            $m = $false
+                            $v = [WinAudioHelper]::GetVolume([ref]$m)
+                            if ($v -ge 0) { $lastVol = $v; $lastMuted = $m }
+                            else { $lastMuted = $targetMute }
+                        }
+                    } elseif ($trimmedCmd -eq 'query-audio') {
+                        $m = $false
+                        $v = [WinAudioHelper]::GetVolume([ref]$m)
+                        if ($v -ge 0) {
+                            $lastVol = $v
+                            $lastMuted = $m
+                            Write-Output ((@{ event = 'init-audio'; volume = $v; muted = [bool]$m }) | ConvertTo-Json -Compress)
                         }
                     } elseif ($trimmedCmd -eq 'toggle-mute') {
                         if ([WinAudioHelper]::ToggleMute()) {
@@ -1085,7 +1342,12 @@ while ($true) {
                             [void][double]::TryParse($Matches[3], [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$cmdPos)
                         }
                         $cmdSource = $Matches[4]
-                        Invoke-FastMediaCommand $cmdSeq $cmdAction $cmdPos $cmdSource
+                        Invoke-FastMediaCommand $cmdSeq $cmdAction $cmdPos $cmdSource $false
+                    } elseif ($trimmedCmd -match '^media-status:(\d+):(0|1):(.*)$') {
+                        $stSeq = [int]$Matches[1]
+                        $stForce = ($Matches[2] -eq '1')
+                        $stSource = $Matches[3]
+                        Invoke-FastMediaCommand $stSeq 'status' -1.0 $stSource $stForce
                     } elseif ($trimmedCmd -match '^overlay-hwnd:(-?\d+)$') {
                         $OverlayHwnd = [long]$Matches[1]
                         [void][WinWindowHelper]::EnforceFramelessOverlay($OverlayHwnd, $true)
@@ -1156,21 +1418,10 @@ while ($true) {
                 $curSess = $null
                 $allSessions = $mediaManager.GetSessions()
                 $hasActiveMediaSessions = [bool]($allSessions -and $allSessions.Count -gt 0)
-                if ($hasActiveMediaSessions) {
-                    foreach ($s in $allSessions) {
-                        try {
-                            $spb = $s.GetPlaybackInfo()
-                            if ($spb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
-                                $curSess = $s
-                                break
-                            }
-                        } catch {}
-                    }
-                }
-                if ($null -eq $curSess) {
-                    $curSess = $mediaManager.GetCurrentSession()
-                }
+                $curSess = Select-PreferredMediaSession $allSessions $mediaManager $lastMediaSourceApp
                 $sig = 'none'
+                $tl = $null
+                $st = ''
                 if ($null -ne $curSess) {
                     $hasActiveMediaSessions = $true
                     $pb = $curSess.GetPlaybackInfo()
@@ -1180,10 +1431,54 @@ while ($true) {
                         $sig = "$($curSess.SourceAppUserModelId)|$st|$($tl.EndTime.TotalSeconds)"
                     }
                 }
-                if ($lastMediaSig -ne '' -and $sig -ne $lastMediaSig) {
-                    Write-Output ((@{ event = 'media-changed' }) | ConvertTo-Json -Compress)
+                if ($sig -ne $lastMediaSig) {
+                    if ($lastMediaSig -ne '') {
+                        Write-Output ((@{ event = 'media-changed' }) | ConvertTo-Json -Compress)
+                    }
+                    $lastMediaSig = $sig
+                    if ($sig -eq 'none' -or $null -eq $tl) {
+                        $lastMediaSourceApp = ''
+                        $lastMediaTitle = ''
+                        $lastMediaArtist = ''
+                        $lastThumbSig = ''
+                        $lastMediaPos = -1.0
+                        $lastMediaPosAt = [DateTimeOffset]::MinValue
+                    } else {
+                        $lastMediaSourceApp = [string]$curSess.SourceAppUserModelId
+                        $nowUtc = [DateTimeOffset]::UtcNow
+                        $tlPos = Get-MediaTimelinePosition $tl ($st -eq 'Playing') $nowUtc
+                        $lastMediaPos = $tlPos.position
+                        $lastMediaPosAt = $nowUtc
+                    }
+                } elseif ($sig -ne 'none' -and $null -ne $tl) {
+                    $nowUtc = [DateTimeOffset]::UtcNow
+                    $isNowPlaying = ($st -eq 'Playing')
+                    $tlPos = Get-MediaTimelinePosition $tl $isNowPlaying $nowUtc
+                    $curPos = $tlPos.position
+                    $endSec = $tlPos.duration
+                    if ($lastMediaPos -ge 0 -and $lastMediaPosAt -ne [DateTimeOffset]::MinValue) {
+                        $expectedPos = if ($isNowPlaying) { $lastMediaPos + ($nowUtc - $lastMediaPosAt).TotalSeconds } else { $lastMediaPos }
+                        if ($curPos -lt 2.5 -and $expectedPos -gt 4.0) {
+                            Write-Output ((@{ event = 'media-changed' }) | ConvertTo-Json -Compress)
+                            $lastMediaPos = $curPos
+                            $lastMediaPosAt = $nowUtc
+                        } elseif ([math]::Abs($curPos - $expectedPos) -ge 0.35) {
+                            Write-Output ((@{
+                                event = 'media-timeline'
+                                position = $curPos
+                                duration = $endSec
+                                positionUpdatedAt = $nowUtc.ToUnixTimeMilliseconds()
+                                sourceApp = [string]$curSess.SourceAppUserModelId
+                                isPlaying = [bool]$isNowPlaying
+                            }) | ConvertTo-Json -Compress)
+                            $lastMediaPos = $curPos
+                            $lastMediaPosAt = $nowUtc
+                        }
+                    } else {
+                        $lastMediaPos = $curPos
+                        $lastMediaPosAt = $nowUtc
+                    }
                 }
-                $lastMediaSig = $sig
             } catch {}
         }
 
@@ -1240,24 +1535,58 @@ while ($true) {
                 }
             } elseif ($notificationTask.IsCompleted) {
                 try { $notifs = $notificationTask.Result } catch {}
+                try { $notificationTask.Dispose() } catch {}
                 $notificationTask = $null
             }
             if ($null -ne $notifs) {
-                if ($seenNotifIds.Count -gt 500) {
-                    $activeIds = @{}
-                    foreach ($item in $notifs) { $activeIds[[string]$item.Id] = $true }
-                    $seenNotifIds = $activeIds
+                $nowMs = $now.ToUnixTimeMilliseconds()
+                if ($seenNotifIds.Count -gt 1500) {
+                    $nextSeen = @{}
+                    foreach ($item in $notifs) {
+                        $nextSeen[[string]$item.Id] = $nowMs
+                    }
+                    $keptOld = New-Object System.Collections.Generic.List[object]
+                    foreach ($k in $seenNotifIds.Keys) {
+                        if ($nextSeen.ContainsKey($k)) { continue }
+                        $ts = [long]$seenNotifIds[$k]
+                        if (($nowMs - $ts) -lt 86400000) {
+                            $keptOld.Add([pscustomobject]@{ Id = [string]$k; Ts = $ts })
+                        }
+                    }
+                    if ($keptOld.Count -gt 1000) {
+                        $keptOld = @($keptOld | Sort-Object -Property Ts -Descending | Select-Object -First 1000)
+                    }
+                    foreach ($entry in $keptOld) {
+                        $nextSeen[$entry.Id] = $entry.Ts
+                    }
+                    $seenNotifIds = $nextSeen
                 }
                 foreach ($n in $notifs) {
                     $nid = [string]$n.Id
                     if (-not $seenNotifIds.ContainsKey($nid)) {
-                        $seenNotifIds[$nid] = $true
+                        $seenNotifIds[$nid] = $nowMs
 
-                        # The first successful snapshot is a baseline. Existing toasts
-                        # must not replay as fresh alerts when TwoCode starts.
+                        # The first snapshot and startup window are baselines; stale
+                        # Action Center toasts must never replay as fresh alerts.
+                        $hasCreationTime = $false
+                        $createdAtMs = [long]0
+                        $ageSec = 0.0
                         $isNewSinceWatcherStart = $false
-                        try { $isNewSinceWatcherStart = $n.CreationTime -ge $watcherStartedAt } catch {}
-                        if ($notificationsInitialized -or $isNewSinceWatcherStart) {
+                        try {
+                            $ct = $n.CreationTime
+                            $createdAtMs = $ct.ToUnixTimeMilliseconds()
+                            $ageSec = ($now - $ct).TotalSeconds
+                            $isNewSinceWatcherStart = $ct -ge $watcherStartedAt.AddSeconds(-2)
+                            $hasCreationTime = $true
+                        } catch {}
+                        $isFresh = (-not $hasCreationTime) -or ($ageSec -le 90)
+                        $withinStartupWindow = ($now - $watcherStartedAt).TotalSeconds -lt 15
+                        $allowEmit = if ((-not $notificationsInitialized) -or ($withinStartupWindow -and $hasCreationTime)) {
+                            $isNewSinceWatcherStart -and $isFresh
+                        } else {
+                            $isFresh
+                        }
+                        if ($allowEmit) {
                             $appName = 'Windows'
                             $appId = ''
                             try { $appName = [string]$n.AppInfo.DisplayInfo.DisplayName } catch {}
@@ -1311,6 +1640,7 @@ while ($true) {
                                     logo = $appLogo
                                     title = if ($titleTxt) { $titleTxt } else { $appName }
                                     body = $bodyTxt
+                                    createdAt = $createdAtMs
                                 }
                                 Write-Output ($nEv | ConvertTo-Json -Compress)
                             }

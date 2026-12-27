@@ -11,7 +11,7 @@ function scheduleAudioClose() {
       audioCtx = null;
       ref.close().catch(() => {});
     }
-  }, 8000);
+  }, 3500);
 }
 
 function getAudioContext() {

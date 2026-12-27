@@ -1,14 +1,13 @@
 {
   "name": "bedo",
   "productName": "Bedo",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "author": "Bedirhan Örseloğlu",
   "description": "Bedo - The Dynamic Island & AI Assistant for Windows",
   "main": "electron/main.cjs",
   "scripts": {
     "dev:vite": "vite",
     "dev:electron": "electron .",
-    "dev": "node start-dev.cjs",
     "build": "vite build",
     "start": "electron .",
     "postinstall": "node scripts/brand-dev-electron.cjs",
@@ -30,7 +29,9 @@
     "asarUnpack": [
       "electron/*.ps1",
       "electron/*.psm1",
-      "electron/*.exe"
+      "electron/*.exe",
+      "electron/*.ico",
+      "electron/*.png"
     ],
     "files": [
       "dist/**/*",

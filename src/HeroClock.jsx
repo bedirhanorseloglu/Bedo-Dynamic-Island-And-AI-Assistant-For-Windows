@@ -1,14 +1,26 @@
 import React from 'react';
-import { CLOCK_FONT_FAMILIES } from './typography';
+import { CLOCK_FONT_FAMILIES, getClockFontOption } from './typography';
+import {
+  computeHeroClockFontSizePx,
+  DEFAULT_CLOCK_SIZE_PERCENT,
+  legacyScaleToPercent,
+  normalizeClockSizePercent,
+} from './components/clock/clockScale.mjs';
+import {
+  buildClockRenderTokens,
+  shouldUseProportionalClockGroups,
+} from './components/clock/heroClockLayout.mjs';
 import { useI18n } from './i18n';
-export { CLOCK_FONT_FAMILIES } from './typography';
+import './components/clock/hero-clock.css';
+export { CLOCK_FONT_FAMILIES };
 
 export default function HeroClock({
   timeStr = '04:24',
   suffix = '',
   fontIndex = 1,
   color = '#ffffff',
-  scale = 1,
+  sizePercent,
+  scale,
   onClick,
   size = 'hero',
   dimPrefixCount = 0,
@@ -17,14 +29,35 @@ export default function HeroClock({
 }) {
   const { t } = useI18n();
   const chars = timeStr.split('');
-  const fontFamily = CLOCK_FONT_FAMILIES[fontIndex] || CLOCK_FONT_FAMILIES[1];
-  const isDottedMono = fontIndex === 3;
+  const font = getClockFontOption(fontIndex);
+  const isDottedMono = Boolean(font.isMono);
+  const scaleAdjust = font.scaleAdjust || 1;
+  const resolvedPercent =
+    sizePercent !== undefined
+      ? normalizeClockSizePercent(sizePercent, DEFAULT_CLOCK_SIZE_PERCENT)
+      : scale !== undefined
+        ? legacyScaleToPercent(scale, DEFAULT_CLOCK_SIZE_PERCENT)
+        : DEFAULT_CLOCK_SIZE_PERCENT;
+  const heroFontSizePx = computeHeroClockFontSizePx({
+    sizePercent: resolvedPercent,
+    fontScaleAdjust: scaleAdjust,
+    charCount: chars.length,
+    hasSuffix: Boolean(suffix),
+  });
+  const useProportionalGroups = shouldUseProportionalClockGroups({
+    size,
+    animateDigits,
+    dimPrefixCount,
+    timeStr,
+  });
+  const tokens = buildClockRenderTokens(timeStr, { useProportionalGroups });
 
   return (
     <div
       className={`hero-clock ${size === 'focus' ? 'focus-size' : ''} ${
         isDottedMono ? 'dotted-mono' : ''
-      }`}
+      } ${useProportionalGroups ? 'is-proportional' : ''}`.trim()}
+      data-clock-font={font.id}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -37,18 +70,23 @@ export default function HeroClock({
       aria-label={onClick ? t('clock.ariaLabel', { time: timeStr, suffix: suffix ? ` ${suffix}` : '' }) : undefined}
       title={onClick ? t('clock.title') : undefined}
       style={{
-        fontFamily,
+        fontFamily: font.family,
         color,
         '--clock-glass-color': color,
-        fontSize: size === 'focus' ? undefined : `clamp(${Math.round(104 * scale)}px, ${(18.2 * scale).toFixed(2)}vw, ${Math.round(166 * scale)}px)`,
+        '--clock-weight': font.weight || 600,
+        '--clock-digit-gap': font.digitGap || '-0.035em',
+        '--clock-colon-gap': font.colonGap || '0.055em',
+        '--clock-colon-offset-y': font.colonOffsetY || '0em',
+        '--clock-scale-adjust': scaleAdjust,
+        '--clock-base-size': `${heroFontSizePx}px`,
       }}
     >
-      {chars.map((ch, idx) => {
-        const isDim = idx < dimPrefixCount;
-        if (ch === ':') {
+      {tokens.map((token) => {
+        if (token.type === 'colon') {
+          const isDim = token.index < dimPrefixCount;
           return (
             <span
-              key={idx}
+              key={`colon-${token.index}`}
               className={`hero-clock-colon ${colonMuted ? 'is-muted' : ''} ${isDim ? 'is-dim' : ''}`.trim()}
             >
               <i />
@@ -56,12 +94,23 @@ export default function HeroClock({
             </span>
           );
         }
+        if (token.type === 'group') {
+          return (
+            <span
+              key={`group-${token.startIndex}`}
+              className="hero-clock-digit hero-clock-group"
+            >
+              {token.value}
+            </span>
+          );
+        }
+        const isDim = token.index < dimPrefixCount;
         return (
           <span
-            key={animateDigits ? `${idx}-${ch}` : idx}
-            className={`hero-clock-digit ${ch === '0' && isDottedMono ? 'is-zero' : ''} ${isDim ? 'is-dim' : ''} ${animateDigits ? 'is-tick-in' : ''}`.trim()}
+            key={animateDigits ? `${token.index}-${token.value}` : token.index}
+            className={`hero-clock-digit ${token.value === '0' && isDottedMono ? 'is-zero' : ''} ${isDim ? 'is-dim' : ''} ${animateDigits ? 'is-tick-in' : ''}`.trim()}
           >
-            {ch}
+            {token.value}
           </span>
         );
       })}

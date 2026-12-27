@@ -1,20 +1,127 @@
 export const CLOCK_FONT_OPTIONS = [
-  { id: 'playfair', name: 'Playfair Display', family: "'Playfair Display', Georgia, serif", google: 'Playfair+Display:wght@700' },
-  { id: 'oswald', name: 'Oswald', family: "'Oswald', sans-serif", google: 'Oswald:wght@600;700' },
-  { id: 'cormorant', name: 'Cormorant Garamond', family: "'Cormorant Garamond', Georgia, serif", google: 'Cormorant+Garamond:wght@600;700' },
-  { id: 'jetbrains', name: 'JetBrains Mono', family: "'JetBrains Mono', monospace", google: 'JetBrains+Mono:wght@400;500;600;700;800' },
-  { id: 'caveat', name: 'Caveat', family: "'Caveat', cursive", google: 'Caveat:wght@700' },
-  { id: 'sf-apple', name: 'SF Pro (Apple)', family: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif", google: null },
+  {
+    id: 'sf-pro',
+    name: 'SF Pro',
+    family: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif",
+    google: 'Inter:wght@400;500;600;700',
+    weight: 700,
+    capRatio: 0.728,
+    scaleAdjust: 0.98,
+    digitGap: '-0.04em',
+    colonGap: '0.055em',
+    colonOffsetY: '0em',
+    pillFontSize: '17px',
+  },
+  {
+    id: 'oswald',
+    name: 'Oswald',
+    family: "'Oswald', sans-serif",
+    google: 'Oswald:wght@500;600;700',
+    weight: 600,
+    capRatio: 0.81,
+    scaleAdjust: 0.88,
+    digitGap: '-0.015em',
+    colonGap: '0.05em',
+    colonOffsetY: '0em',
+    pillFontSize: '19px',
+  },
+  {
+    id: 'space-grotesk',
+    name: 'Space Grotesk',
+    family: "'Space Grotesk', sans-serif",
+    google: 'Space+Grotesk:wght@500;600;700',
+    weight: 700,
+    capRatio: 0.7,
+    scaleAdjust: 1.02,
+    digitGap: '-0.045em',
+    colonGap: '0.055em',
+    colonOffsetY: '0em',
+    pillFontSize: '17px',
+  },
+  {
+    id: 'jetbrains',
+    name: 'JetBrains Mono',
+    family: "'JetBrains Mono', monospace",
+    google: 'JetBrains+Mono:wght@400;500;600;700',
+    isMono: true,
+    weight: 700,
+    capRatio: 0.73,
+    scaleAdjust: 0.97,
+    digitGap: '-0.045em',
+    colonGap: '0.04em',
+    colonOffsetY: '0em',
+    pillFontSize: '16px',
+  },
+  {
+    id: 'rubik',
+    name: 'Rubik',
+    family: "'Rubik', sans-serif",
+    google: 'Rubik:wght@400;500;600;700',
+    weight: 600,
+    capRatio: 0.7,
+    scaleAdjust: 1.02,
+    digitGap: '-0.035em',
+    colonGap: '0.055em',
+    colonOffsetY: '0em',
+    pillFontSize: '17px',
+  },
+  {
+    id: 'lora',
+    name: 'Lora',
+    family: "'Lora', Georgia, serif",
+    google: 'Lora:wght@600;700',
+    weight: 700,
+    capRatio: 0.7,
+    scaleAdjust: 1.02,
+    digitGap: '-0.025em',
+    colonGap: '0.06em',
+    colonOffsetY: '0em',
+    pillFontSize: '18px',
+  },
 ];
 
 export const TEXT_FONT_OPTIONS = [
-  { id: 'inter', name: 'Inter', family: "'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif", google: 'Inter:wght@400;500;600;700;800' },
-  ...CLOCK_FONT_OPTIONS,
+  {
+    id: 'inter',
+    name: 'Inter',
+    family: "'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
+    google: 'Inter:wght@400;500;600;700',
+  },
+  {
+    id: 'sf-pro',
+    name: 'SF Pro',
+    family: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', system-ui, sans-serif",
+    google: null,
+  },
+  {
+    id: 'plus-jakarta',
+    name: 'Plus Jakarta Sans',
+    family: "'Plus Jakarta Sans', 'Inter', 'Segoe UI', sans-serif",
+    google: 'Plus+Jakarta+Sans:wght@400;500;600;700',
+  },
+  {
+    id: 'dm-sans',
+    name: 'DM Sans',
+    family: "'DM Sans', 'Inter', 'Segoe UI', sans-serif",
+    google: 'DM+Sans:wght@400;500;600;700',
+  },
+  {
+    id: 'rubik',
+    name: 'Rubik',
+    family: "'Rubik', 'Inter', 'Segoe UI', sans-serif",
+    google: 'Rubik:wght@400;500;600;700',
+  },
+  {
+    id: 'jetbrains',
+    name: 'JetBrains Mono',
+    family: "'JetBrains Mono', monospace",
+    google: 'JetBrains+Mono:wght@400;500;600;700',
+  },
 ];
 
 export const CLOCK_FONT_FAMILIES = CLOCK_FONT_OPTIONS.map((option) => option.family);
 export const DEFAULT_TEXT_FONT_INDEX = 0; // Inter
-export const DEFAULT_CLOCK_FONT_INDEX = 1; // Oswald
+export const DEFAULT_CLOCK_FONT_INDEX = 0; // SF Pro
 export const TYPOGRAPHY_STORAGE_KEY = 'twocode-typography-preferences';
 export const CLOCK_STORAGE_KEY = 'twocode-clock-preferences';
 export const CODE_FONT_FAMILY = "'JetBrains Mono', monospace";
@@ -24,10 +131,48 @@ export function normalizeFontIndex(value, count, fallback = 0) {
   return Number.isInteger(index) && index >= 0 && index < count ? index : fallback;
 }
 
+export function getClockFontOption(fontIndex) {
+  return CLOCK_FONT_OPTIONS[normalizeFontIndex(fontIndex, CLOCK_FONT_OPTIONS.length, DEFAULT_CLOCK_FONT_INDEX)];
+}
+
+export function getTextFontOption(fontIndex) {
+  return TEXT_FONT_OPTIONS[normalizeFontIndex(fontIndex, TEXT_FONT_OPTIONS.length, DEFAULT_TEXT_FONT_INDEX)];
+}
+
+export function resolveStoredFontIndex(stored, options, fallback, idKey, indexKey) {
+  if (stored && typeof stored === 'object' && idKey && typeof stored[idKey] === 'string') {
+    const byId = options.findIndex((option) => option.id === stored[idKey]);
+    if (byId >= 0) return byId;
+  }
+  const rawIndex = stored && typeof stored === 'object' && indexKey ? stored[indexKey] : undefined;
+  return normalizeFontIndex(rawIndex, options.length, fallback);
+}
+
+export function getGoogleFontFamilies() {
+  const byBaseFamily = new Map();
+  for (const option of [...TEXT_FONT_OPTIONS, ...CLOCK_FONT_OPTIONS]) {
+    if (!option.google) continue;
+    const baseName = option.google.split(':')[0];
+    const existing = byBaseFamily.get(baseName);
+    if (!existing || option.google.length > existing.length) {
+      byBaseFamily.set(baseName, option.google);
+    }
+  }
+  return [...byBaseFamily.values()];
+}
+
 export function readTypographyPreferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(TYPOGRAPHY_STORAGE_KEY) || '{}');
-    return { textFontIndex: normalizeFontIndex(stored.textFontIndex, TEXT_FONT_OPTIONS.length, DEFAULT_TEXT_FONT_INDEX) };
+    return {
+      textFontIndex: resolveStoredFontIndex(
+        stored,
+        TEXT_FONT_OPTIONS,
+        DEFAULT_TEXT_FONT_INDEX,
+        'textFontId',
+        'textFontIndex'
+      ),
+    };
   } catch {
     return { textFontIndex: DEFAULT_TEXT_FONT_INDEX };
   }
@@ -38,8 +183,8 @@ export function applyTypographyTokens({
   numberFontIndex = DEFAULT_CLOCK_FONT_INDEX,
 } = {}) {
   if (typeof document === 'undefined') return;
-  const text = TEXT_FONT_OPTIONS[normalizeFontIndex(textFontIndex, TEXT_FONT_OPTIONS.length, DEFAULT_TEXT_FONT_INDEX)];
-  const number = CLOCK_FONT_OPTIONS[normalizeFontIndex(numberFontIndex, CLOCK_FONT_OPTIONS.length, DEFAULT_CLOCK_FONT_INDEX)];
+  const text = getTextFontOption(textFontIndex);
+  const number = getClockFontOption(numberFontIndex);
   const root = document.documentElement;
   root.style.setProperty('--font-family-ui', text.family);
   root.style.setProperty('--font-family-display', text.family);
@@ -55,7 +200,7 @@ export function applyTypographyTokens({
 
 export function loadTypographyFonts() {
   if (typeof document === 'undefined') return;
-  const families = [...new Set([...TEXT_FONT_OPTIONS, ...CLOCK_FONT_OPTIONS].map(({ google }) => google).filter(Boolean))];
+  const families = getGoogleFontFamilies();
   if (!document.querySelector('link[data-twocode-font-preconnect]')) {
     const preconnect = document.createElement('link');
     preconnect.rel = 'preconnect';
@@ -81,10 +226,13 @@ export function initializeTypography() {
   loadTypographyFonts();
   let clockFontIndex = DEFAULT_CLOCK_FONT_INDEX;
   try {
-    clockFontIndex = normalizeFontIndex(
-      JSON.parse(localStorage.getItem(CLOCK_STORAGE_KEY) || '{}').fontIndex,
-      CLOCK_FONT_OPTIONS.length,
-      DEFAULT_CLOCK_FONT_INDEX
+    const storedClock = JSON.parse(localStorage.getItem(CLOCK_STORAGE_KEY) || '{}');
+    clockFontIndex = resolveStoredFontIndex(
+      storedClock,
+      CLOCK_FONT_OPTIONS,
+      DEFAULT_CLOCK_FONT_INDEX,
+      'fontId',
+      'fontIndex'
     );
   } catch { /* Keep the default numeric font. */ }
   applyTypographyTokens({ ...readTypographyPreferences(), numberFontIndex: clockFontIndex });

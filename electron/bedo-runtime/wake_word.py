@@ -11,6 +11,7 @@ from __future__ import annotations
 import audioop
 from collections import deque
 import gc
+import importlib.util
 import json
 import re
 import threading
@@ -21,50 +22,88 @@ from pathlib import Path
 from typing import Callable
 
 _DEBUG_LOG_PATH = Path(__file__).resolve().parent / "wake-debug.log"
+_MAX_DEBUG_LOG_BYTES = 131072
+IDLE_UNLOAD_SEC = 60.0
 
 
 def _wake_log(msg: str) -> None:
     try:
         ts = time.strftime("%H:%M:%S")
+        try:
+            if _DEBUG_LOG_PATH.exists() and _DEBUG_LOG_PATH.stat().st_size > _MAX_DEBUG_LOG_BYTES:
+                data = _DEBUG_LOG_PATH.read_bytes()[-32768:]
+                _DEBUG_LOG_PATH.write_bytes(data)
+        except Exception:
+            pass
         with open(_DEBUG_LOG_PATH, "a", encoding="utf-8") as f:
             f.write(f"[{ts}] {msg}\n")
     except Exception:
         pass
 
-try:
-    import pyaudio  # type: ignore[reportMissingModuleSource]
-except Exception:
-    pyaudio = None
 
-try:
-    import numpy as np
-except Exception:
-    np = None
-
-try:
-    import webrtcvad  # type: ignore[reportMissingImports]
-except Exception:
-    webrtcvad = None
-
-try:
-    from faster_whisper import WhisperModel  # type: ignore[reportMissingImports]
-except Exception:
-    WhisperModel = None
-
-import importlib.util
-
-try:
-    from audio_clean import RealTimeSpeechDenoiser
-except Exception:
-    RealTimeSpeechDenoiser = None
-
-# Vosk ve WakeGestureListener başlangıçta boşuna RAM (~35 MB libvosk.dll) tüketmemesi için
-# yalnızca ihtiyaç duyulduğunda (Whisper yoksa veya çift alkış açıksa) lazy-import edilir.
+# Heavy native audio/ML packages are strictly lazy-imported on first active listen
+# so starting paused/muted consumes minimal RAM and zero CTranslate2 commit arenas.
+PYAUDIO_AVAILABLE = importlib.util.find_spec("pyaudio") is not None
+NUMPY_AVAILABLE = importlib.util.find_spec("numpy") is not None
+WEBRTCVAD_AVAILABLE = importlib.util.find_spec("webrtcvad") is not None
+FASTER_WHISPER_AVAILABLE = importlib.util.find_spec("faster_whisper") is not None
 VOSK_AVAILABLE = importlib.util.find_spec("vosk") is not None
+
+pyaudio = None
+np = None
+webrtcvad = None
+WhisperModel = None
+RealTimeSpeechDenoiser = None
+_DENOISER_IMPORTED = False
 KaldiRecognizer = None
 Model = None
 SetLogLevel = None
 WakeGestureListener = None
+
+
+def _ensure_pyaudio_imported() -> bool:
+    global pyaudio
+    if pyaudio is not None:
+        return True
+    if not PYAUDIO_AVAILABLE:
+        return False
+    try:
+        import pyaudio as _pa  # type: ignore[reportMissingModuleSource]
+        pyaudio = _pa
+        return True
+    except Exception:
+        return False
+
+
+def _ensure_whisper_deps_imported() -> bool:
+    global np, webrtcvad, WhisperModel
+    if WhisperModel is not None and webrtcvad is not None and np is not None:
+        return True
+    if not (FASTER_WHISPER_AVAILABLE and WEBRTCVAD_AVAILABLE and NUMPY_AVAILABLE):
+        return False
+    try:
+        import numpy as _np
+        import webrtcvad as _vad  # type: ignore[reportMissingImports]
+        from faster_whisper import WhisperModel as _WM  # type: ignore[reportMissingImports]
+        np = _np
+        webrtcvad = _vad
+        WhisperModel = _WM
+        return True
+    except Exception:
+        return False
+
+
+def _ensure_denoiser_imported():
+    global RealTimeSpeechDenoiser, _DENOISER_IMPORTED
+    if _DENOISER_IMPORTED:
+        return RealTimeSpeechDenoiser
+    _DENOISER_IMPORTED = True
+    try:
+        from audio_clean import RealTimeSpeechDenoiser as _RSD
+        RealTimeSpeechDenoiser = _RSD
+    except Exception:
+        RealTimeSpeechDenoiser = None
+    return RealTimeSpeechDenoiser
 
 
 def _ensure_vosk_imported() -> bool:
@@ -260,7 +299,7 @@ class WakeWordListener:
         return self._model
 
     def _load_whisper_model(self):
-        if WhisperModel is None or webrtcvad is None or np is None:
+        if not _ensure_whisper_deps_imported() or WhisperModel is None or webrtcvad is None or np is None:
             return None
         if self._whisper_model is None:
             self._whisper_model = WhisperModel(
@@ -304,11 +343,14 @@ class WakeWordListener:
                 valid_texts.append(t)
         return " ".join(valid_texts).strip()
 
-    def start(self) -> None:
+    def start(self, *, start_paused: bool = False) -> None:
         if self._running:
             return
         self._running = True
-        self._paused.clear()
+        if start_paused:
+            self._paused.set()
+        else:
+            self._paused.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True, name="WakeWordBedo")
         self._thread.start()
 
@@ -347,22 +389,16 @@ class WakeWordListener:
         return True
 
     def _loop(self) -> None:
-        if pyaudio is None:
+        if not _ensure_pyaudio_imported() or pyaudio is None:
             _wake_log("pyaudio is None, exiting _loop")
             return
 
         whisper_model = None
-        try:
-            whisper_model = self._load_whisper_model()
-        except Exception as exc:
-            _wake_log(f"Whisper load failed: {exc}")
-            whisper_model = None
-
         vosk_model = None
-        if whisper_model is None:
-            vosk_model = self._load_model()
-
-        _wake_log(f"_loop started: whisper={whisper_model is not None}, vosk={vosk_model is not None}")
+        denoiser = None
+        pa = None
+        paused_since: float | None = None
+        startup_grace_until = 0.0
 
         frame_bytes = 960  # 30ms @ 16kHz int16 mono
         min_speech_bytes = int(0.24 * SAMPLE_RATE * 2)
@@ -372,22 +408,82 @@ class WakeWordListener:
         overlap_bytes = int(0.38 * SAMPLE_RATE * 2)
         hangover_frames = 3  # 90ms sessizlik sonrası anında işle
         min_voiced_frames = 5  # En az 150ms gerçek insan konuşması (klavye tıkırtılarını ele)
-        startup_grace_until = time.monotonic() + 2.0
-        denoiser = RealTimeSpeechDenoiser(sample_rate=SAMPLE_RATE) if (whisper_model is not None and RealTimeSpeechDenoiser is not None) else None
-        pa = pyaudio.PyAudio()
+
+        def _unload_resources(reason: str) -> None:
+            nonlocal whisper_model, vosk_model, denoiser, pa
+            had_any = (
+                whisper_model is not None
+                or self._whisper_model is not None
+                or vosk_model is not None
+                or self._model is not None
+                or denoiser is not None
+                or pa is not None
+            )
+            whisper_model = None
+            self._whisper_model = None
+            vosk_model = None
+            self._model = None
+            denoiser = None
+            if pa is not None:
+                try:
+                    pa.terminate()
+                except Exception:
+                    pass
+                pa = None
+            if had_any:
+                gc.collect()
+                _wake_log(f"Unloaded wake-word models ({reason})")
+
+        def _ensure_ready() -> bool:
+            nonlocal whisper_model, vosk_model, denoiser, pa, startup_grace_until
+            if whisper_model is None and vosk_model is None:
+                try:
+                    whisper_model = self._load_whisper_model()
+                except Exception as exc:
+                    _wake_log(f"Whisper load failed: {exc}")
+                    whisper_model = None
+                if whisper_model is None:
+                    try:
+                        vosk_model = self._load_model()
+                    except Exception as exc:
+                        _wake_log(f"Vosk load failed: {exc}")
+                        vosk_model = None
+                if whisper_model is None and vosk_model is None:
+                    return False
+                _wake_log(f"_loop models ready: whisper={whisper_model is not None}, vosk={vosk_model is not None}")
+                startup_grace_until = time.monotonic() + 2.0
+            if whisper_model is not None and denoiser is None:
+                denoiser_cls = _ensure_denoiser_imported()
+                if denoiser_cls is not None:
+                    try:
+                        denoiser = denoiser_cls(sample_rate=SAMPLE_RATE)
+                    except Exception:
+                        denoiser = None
+            if pa is None:
+                pa = pyaudio.PyAudio()
+            return True
 
         try:
           while self._running:
             if self._paused.is_set():
-                time.sleep(0.15)
+                if paused_since is None:
+                    paused_since = time.monotonic()
+                elif (time.monotonic() - paused_since) >= IDLE_UNLOAD_SEC:
+                    _unload_resources("idle_timeout")
+                time.sleep(0.25)
+                continue
+
+            paused_since = None
+            if not _ensure_ready():
+                time.sleep(0.5)
                 continue
 
             stream = None
             rec = None
             vad = None
-            if whisper_model is not None:
+            if whisper_model is not None and webrtcvad is not None:
                 vad = webrtcvad.Vad(2)
-            else:
+            elif vosk_model is not None:
                 try:
                     rec = KaldiRecognizer(vosk_model, SAMPLE_RATE, json.dumps(_VOSK_GRAMMAR_PHRASES))
                 except Exception:
@@ -531,10 +627,7 @@ class WakeWordListener:
                 self._stream_closed.set()
                 _wake_log("Mic stream closed for wake-word")
         finally:
-            try:
-                pa.terminate()
-            except Exception:
-                pass
+            _unload_resources("stop")
             _wake_log("_loop exited")
 
 
@@ -570,16 +663,20 @@ class WakeManager:
             if self._clap and self.enable_clap:
                 self._clap.start()
 
-    def start(self) -> dict[str, bool]:
+    def start(self, *, start_muted: bool = False, start_paused: bool = False) -> dict[str, bool]:
+        if start_muted:
+            self._muted = True
+        if start_paused:
+            self._paused = True
         status = {"voice": False, "clap": False}
-        has_whisper = WhisperModel is not None and webrtcvad is not None and np is not None
-        if self.enable_voice and (has_whisper or VOSK_AVAILABLE or _ensure_vosk_imported()):
+        has_whisper = FASTER_WHISPER_AVAILABLE and WEBRTCVAD_AVAILABLE and NUMPY_AVAILABLE
+        if self.enable_voice and PYAUDIO_AVAILABLE and (has_whisper or VOSK_AVAILABLE):
             model_dir = self.models_dir if has_whisper else ensure_vosk_model(self.models_dir)
             self._voice = WakeWordListener(
                 model_path=model_dir,
                 on_wake=lambda txt: self._on_wake("wake_word", txt),
             )
-            self._voice.start()
+            self._voice.start(start_paused=self._paused or self._muted)
             status["voice"] = True
 
         clap_cls = _ensure_clap_imported() if self.enable_clap else None

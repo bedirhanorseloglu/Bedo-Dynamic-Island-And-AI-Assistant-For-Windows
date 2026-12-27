@@ -206,3 +206,33 @@ test('Contextual Peek mode captures mouse inside bounds without expanding or yie
   assert.equal(outside.shouldExpand, false);
   assert.equal(outside.shouldYield, false);
 });
+
+test('Stacked notif-toast captures pointer across fanned dynamic height and ignores below height + 6', () => {
+  const stackedShape = { bodyWidth: 396, height: 205, earRadius: 0, droplet: 0 };
+  for (const relY of [30, 120, 205]) {
+    const inside = evaluateIslandPointerState({
+      relX: CENTER_X,
+      relY,
+      canvasWidth: CANVAS_WIDTH,
+      shape: stackedShape,
+      modeKey: 'notif-toast',
+      openMode: 'On hover',
+      isHoveringNotch: false,
+    });
+    assert.equal(inside.shouldIgnoreMouse, false, `expected capture at relY=${relY}`);
+    assert.equal(inside.shouldYield, false, `expected no yield at relY=${relY}`);
+  }
+
+  const below = evaluateIslandPointerState({
+    relX: CENTER_X,
+    relY: 212,
+    canvasWidth: CANVAS_WIDTH,
+    shape: stackedShape,
+    modeKey: 'notif-toast',
+    openMode: 'On hover',
+    isHoveringNotch: false,
+  });
+  assert.equal(below.shouldIgnoreMouse, true);
+  assert.equal(below.shouldExpand, false);
+  assert.equal(below.shouldYield, false);
+});

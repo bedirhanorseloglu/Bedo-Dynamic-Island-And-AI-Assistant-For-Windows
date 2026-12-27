@@ -59,15 +59,33 @@ try {
     $sessions = $manager.GetSessions()
 
     if ($sessions -and $sessions.Count -gt 0) {
-        foreach ($s in $sessions) {
-            try {
-                $pb = $s.GetPlaybackInfo()
-                if ($pb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
-                    $session = $s
-                    break
-                }
-            } catch {}
+        # 1. Prefer last controlled sourceApp if it is actively Playing
+        if (-not [string]::IsNullOrWhiteSpace($LastSourceApp)) {
+            foreach ($s in $sessions) {
+                try {
+                    if ([string]$s.SourceAppUserModelId -eq $LastSourceApp) {
+                        $pb = $s.GetPlaybackInfo()
+                        if ($pb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
+                            $session = $s
+                            break
+                        }
+                    }
+                } catch {}
+            }
         }
+        # 2. Otherwise pick any actively Playing session
+        if ($null -eq $session) {
+            foreach ($s in $sessions) {
+                try {
+                    $pb = $s.GetPlaybackInfo()
+                    if ($pb.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
+                        $session = $s
+                        break
+                    }
+                } catch {}
+            }
+        }
+        # 3. Stick to last controlled sourceApp while Changing/Paused instead of hijacking to another tab/app
         if ($null -eq $session -and -not [string]::IsNullOrWhiteSpace($LastSourceApp)) {
             foreach ($s in $sessions) {
                 try {
@@ -137,6 +155,7 @@ try {
         exit 0
     }
     $timeline = $session.GetTimelineProperties()
+    $nowUtc = [DateTimeOffset]::UtcNow
 
     $isPlaying = ($playbackInfo.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing)
     $titleStr = [string]$props.Title
@@ -145,18 +164,16 @@ try {
         exit 0
     }
 
-    $posSec = [math]::Round($timeline.Position.TotalSeconds, 1)
-    $endSec = [math]::Round($timeline.EndTime.TotalSeconds, 1)
-    if ($timeline.LastUpdatedTime -and $isPlaying) {
-        $elapsed = ([DateTimeOffset]::UtcNow - $timeline.LastUpdatedTime).TotalSeconds
+    $posSec = [math]::Round($timeline.Position.TotalSeconds, 3)
+    $endSec = [math]::Round($timeline.EndTime.TotalSeconds, 3)
+    if ($null -ne $timeline.LastUpdatedTime -and $timeline.LastUpdatedTime.Year -gt 2000 -and $isPlaying) {
+        $elapsed = ($nowUtc - $timeline.LastUpdatedTime).TotalSeconds
         if ($elapsed -gt 0 -and $elapsed -lt 3600) {
-            if ($endSec -gt 0) {
-                $posSec = [math]::Min($endSec, [math]::Round($posSec + $elapsed, 1))
-            } else {
-                $posSec = [math]::Round($posSec + $elapsed, 1)
-            }
+            $posSec = [math]::Round($posSec + $elapsed, 3)
         }
     }
+    if ($posSec -lt 0) { $posSec = 0 }
+    if ($endSec -gt 0 -and $posSec -gt $endSec) { $posSec = $endSec }
 
     $sourceAppStr = [string]$session.SourceAppUserModelId
     $sameTrackCached = (
@@ -198,8 +215,10 @@ try {
         artist = [string]$props.Artist
         album = [string]$props.AlbumTitle
         isPlaying = [bool]$isPlaying
+        playbackStatus = [string]$playbackInfo.PlaybackStatus
         position = $posSec
         duration = $endSec
+        positionUpdatedAt = $nowUtc.ToUnixTimeMilliseconds()
         sourceApp = [string]$session.SourceAppUserModelId
         thumbnail = $thumbBase64
     }

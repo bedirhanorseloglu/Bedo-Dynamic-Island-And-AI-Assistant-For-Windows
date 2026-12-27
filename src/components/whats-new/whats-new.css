@@ -648,3 +648,244 @@
   border-radius: 999px;
   justify-content: center;
 }
+
+/* v1.0.14 Scene presets: Operator, Contextual Peek, Music/Layouts, Wardrobe/Modes */
+.wn-display-frame.is-operator {
+  justify-content: space-between;
+  padding: 12px 14px 10px;
+}
+
+.wn-sim-island.is-operator-strip {
+  width: 162px;
+  height: 28px;
+  border-radius: 999px;
+  padding: 0 10px;
+  justify-content: space-between;
+}
+
+.wn-operator-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wn-operator-step {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.wn-operator-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.wn-operator-canvas {
+  position: relative;
+  width: 100%;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wn-operator-target {
+  position: relative;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wn-operator-cursor {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
+}
+
+.wn-bar-primary.is-short {
+  width: 34px;
+}
+
+.wn-bar-primary.is-med {
+  width: 78px;
+}
+
+.wn-bar-secondary.is-short {
+  width: 44px;
+}
+
+.wn-sim-island.is-peek-pill {
+  padding: 0 8px 0 10px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wn-peek-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+}
+
+.wn-peek-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  background: #0a84ff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.wn-peek-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.wn-peek-chip {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #09090b;
+  background: #ffffff;
+  padding: 3px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.wn-display-frame.is-music-layouts {
+  justify-content: center;
+  padding-top: 0;
+  background: radial-gradient(circle at 38% 58%, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.015) 68%);
+}
+
+.wn-display-frame.is-music-layouts.is-layout-mode {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wn-sim-island.is-music-deck {
+  width: 212px;
+  height: 62px;
+  border-radius: 18px;
+  padding: 0 12px;
+  gap: 10px;
+}
+
+.wn-music-cover {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wn-sim-eyes.is-mini {
+  transform: scale(0.56);
+}
+
+.wn-music-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wn-hud-track.is-thin {
+  height: 3.5px;
+  flex: none;
+  width: 100%;
+}
+
+.wn-bento-preview {
+  width: 196px;
+  height: 76px;
+  display: flex;
+  gap: 8px;
+}
+
+.wn-bento-tile {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wn-bento-tile.is-tall {
+  flex: 1.1;
+  height: 100%;
+}
+
+.wn-bento-col {
+  flex: 0.9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wn-bento-tile.is-dial {
+  flex: 1.25;
+}
+
+.wn-bento-tile.is-mini-row {
+  flex: 0.75;
+}
+
+.wn-bento-clock {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.wn-dial-ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #ffffff;
+  border-right-color: #ffffff;
+}
+
+.wn-modes-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wn-mode-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.wn-mode-pill.is-active {
+  color: #09090b;
+  background: #ffffff;
+  border-color: #ffffff;
+}

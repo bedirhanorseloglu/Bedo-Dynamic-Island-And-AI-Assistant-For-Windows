@@ -1,6 +1,12 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import './styles.css';
 import RealAppIcon from './RealAppIcon';
+import {
+  EXPANDED_IDLE_HIBERNATE_MS,
+  shouldHibernateExpandedLayer,
+  shouldMountCollapsedLayer,
+} from './performance/memoryHygiene.mjs';
 import './components/island-yield/island-yield.css';
 import { resolveRightClickIntent } from './components/island-context-menu/contextMenuPolicy.mjs';
 import {
@@ -19,9 +25,14 @@ import {
   shouldSyncCollapsedIslandMode,
 } from './focus/focusCompletionPolicy.mjs';
 import { resolveRulerMinutesFromRatio } from './focus/focusRuler.mjs';
-import FocusTabView from './components/focus/FocusTabView.jsx';
-import NotificationHistoryPanel from './components/notification-history/NotificationHistoryPanel.jsx';
+import ControlCenterVolumeSlider from './components/volume/ControlCenterVolumeSlider.jsx';
+import ControlCenterMenuPopover from './components/control-menu/ControlCenterMenuPopover.jsx';
+const AllAppsOverlay = lazy(() => import('./components/all-apps/AllAppsOverlay.jsx'));
+import { clampVolumePercent, resolveMuteToggle } from './volume/volumeControl.mjs';
+const FocusTabView = lazy(() => import('./components/focus/FocusTabView.jsx'));
+const NotificationHistoryPanel = lazy(() => import('./components/notification-history/NotificationHistoryPanel.jsx'));
 import ModesTabView, { getModeIconComponent } from './components/modes/ModesTabView.jsx';
+import { ModesDockIcon } from './components/modes/ModeIcons.jsx';
 import {
   getActiveModeRuleCount,
   getModeDefinition,
@@ -43,10 +54,16 @@ import {
   saveHomeLayoutIndex,
 } from './home-layouts/homeLayoutState.mjs';
 import MusicAmbientDock from './components/music-tab/MusicAmbientDock.jsx';
+import DockShortcutsPill from './components/dock/DockShortcutsPill.jsx';
 import {
   applyOptimisticMediaAction,
   reconcileIncomingMediaState,
 } from './components/media/mediaControlState.mjs';
+import {
+  resolveMediaPosition,
+  computeLyricIndex,
+  computeNextLyricDelayMs,
+} from './components/media/lyricsTiming.mjs';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
 import {
   computeOptimalIslandScale,
@@ -62,7 +79,6 @@ import {
   Terminal,
   Music,
   Timer,
-  Moon,
   Inbox,
   Copy,
   FileText,
@@ -94,14 +110,10 @@ import {
   Gamepad2,
   Shield,
   Bell,
-  LayoutGrid,
-  Pencil,
   Settings,
   RotateCw,
-  ChevronUp,
   ChevronLeft,
   ChevronRight,
-  Power,
   Video,
   Sun,
   Trash2,
@@ -129,14 +141,41 @@ import {
   File as FileIcon,
 } from 'lucide-react';
 import RoboEyes from './RoboEyes';
-import MirrorOverlay from './components/MirrorOverlay';
-import PerfMonitorTab from './components/PerfMonitorTab';
-import DropShareTab from './components/DropShareTab';
+const MirrorOverlay = lazy(() => import('./components/MirrorOverlay'));
+const PerfMonitorTab = lazy(() => import('./components/PerfMonitorTab'));
+const DropShareTab = lazy(() => import('./components/DropShareTab'));
 import NotifToastContent from './components/NotifToastContent';
+import NotifDepthStack from './components/notifications/NotifDepthStack.jsx';
+import ExpandedNotifCurtain from './components/notifications/ExpandedNotifCurtain.jsx';
+import {
+  pushNotificationToStack,
+  dismissNotificationFromStack,
+  cycleNotificationStack,
+  patchNotificationStackLogo,
+  computeNotifStackLayout,
+  advanceNotificationStackOnTimeout,
+  shouldSuppressExpandedNotifCurtain,
+} from './notifications/notificationStackState.mjs';
+import {
+  computeNotifToastWidth,
+  resolveNotificationBodyFont,
+} from './notifications/notifToastSizing.mjs';
+import {
+  isWheelAdjustableHudType,
+  resolveHudWheelStep,
+} from './hud/hudWheelControl.mjs';
 import FocusCompleteBadge from './components/focus/FocusCompleteBadge';
-import BedoStage from './components/BedoStage';
+import FocusCompactBar from './components/focus/FocusCompactBar';
+import { useFocusMediaPeek } from './components/focus/useFocusMediaPeek';
+import {
+  FOCUS_PILL_WIDTH_SOLO,
+  resolveDualBarWidth,
+  shouldSuppressMediaPeek,
+  toShellBodyWidth,
+} from './focus/focusCompactBar.mjs';
+const BedoStage = lazy(() => import('./components/BedoStage'));
 import BedoIslandOverlay from './components/BedoIslandOverlay';
-import BedoTourOverlay from './components/BedoTourOverlay';
+const BedoTourOverlay = lazy(() => import('./components/BedoTourOverlay'));
 import BedoLogoMark from './components/BedoLogoMark';
 import { evaluatePeek } from './peek/index.mjs';
 import PeekCard, { computePeekDimensions } from './components/peek/PeekCard.jsx';
@@ -166,9 +205,25 @@ import {
   HomeLiveAndContextStrip,
 } from './components/LiveActivityBar';
 import HeroClock, { CLOCK_FONT_FAMILIES } from './HeroClock';
-import { applyTypographyTokens, readTypographyPreferences, TYPOGRAPHY_STORAGE_KEY } from './typography';
+const ClockCustomizerPanel = lazy(() => import('./components/clock/ClockCustomizerPanel.jsx'));
+import { CLOCK_DEFAULT_PREFERENCES } from './components/clock/clockCustomizerState.mjs';
+import {
+  DEFAULT_CLOCK_SIZE_PERCENT,
+  percentToLegacyScale,
+  resolveStoredClockSizePercent,
+} from './components/clock/clockScale.mjs';
+import {
+  applyTypographyTokens,
+  CLOCK_FONT_OPTIONS,
+  DEFAULT_CLOCK_FONT_INDEX,
+  getClockFontOption,
+  getTextFontOption,
+  readTypographyPreferences,
+  resolveStoredFontIndex,
+  TYPOGRAPHY_STORAGE_KEY,
+} from './typography';
 import NotificationText from './NotificationText';
-import AgendaCalendar from './AgendaCalendar';
+const AgendaCalendar = lazy(() => import('./AgendaCalendar'));
 import {
   formatCalendarNotificationText,
   isCalendarNotification,
@@ -182,22 +237,32 @@ import { useIslandFrameBudget } from './components/performance/useIslandFrameBud
 // Extract vibrant dominant RGB color from live album/video thumbnail
 // When nothing is playing (no thumbnail), defaults to the crimson/burgundy placeholder glow
 // matching the original TwoCode app (media_1794022256939_a2c228a1.jpg)
-function useDominantColor(imageSrc) {
+function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
   const [accent, setAccent] = useState({
     rgb: '110, 142, 185',
     hex: '#6e8eb9',
     hasColor: true,
     isLiveCover: false,
   });
+  const extractedTrackKeyRef = useRef('');
 
   useEffect(() => {
     if (!imageSrc) {
+      if (hasSession) {
+        return;
+      }
+      extractedTrackKeyRef.current = '';
       setAccent({
         rgb: '110, 142, 185',
         hex: '#6e8eb9',
         hasColor: true,
         isLiveCover: false,
       });
+      return;
+    }
+    // Skip re-extraction when the SAME track upgrades from low-res SMTC to HD URL
+    // so the shell's bottom ambient glow and inset border do not strobe twice.
+    if (trackKey && extractedTrackKeyRef.current === trackKey) {
       return;
     }
     let cancelled = false;
@@ -259,6 +324,9 @@ function useDominantColor(imageSrc) {
           }
 
           const toHex = (n) => n.toString(16).padStart(2, '0');
+          if (trackKey) {
+            extractedTrackKeyRef.current = trackKey;
+          }
           setAccent({
             rgb: `${r}, ${g}, ${b}`,
             hex: `#${toHex(r)}${toHex(g)}${toHex(b)}`,
@@ -272,7 +340,7 @@ function useDominantColor(imageSrc) {
     return () => {
       cancelled = true;
     };
-  }, [imageSrc]);
+  }, [imageSrc, hasSession, trackKey]);
 
   return accent;
 }
@@ -933,18 +1001,6 @@ function RoboDockIcon({ size = 15 }) {
   );
 }
 
-const CLOCK_COLORS = [
-  '#ffffff',
-  '#f4bfd4',
-  '#f0687e',
-  '#f2a359',
-  '#f7dc6f',
-  '#76e094',
-  '#6dd5fa',
-  '#8ab4f8',
-  '#c2a5f9',
-];
-
 const GHELPER_PERF_MODES = {
   0: { name: 'Dengeli', color: '#38a6ff', icon: Car },
   1: { name: 'Turbo', color: '#ff453a', icon: Rocket },
@@ -1106,10 +1162,6 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [islandMode]);
   const [expandedWarm, setExpandedWarm] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setExpandedWarm(true), 120);
-    return () => clearTimeout(t);
-  }, []);
   const shouldRenderExpanded = islandMode === 'expanded' || expandedWarm;
   const [gameModeActive, setGameModeActive] = useState(false);
   // Right-click thin progress bar toggle
@@ -1117,49 +1169,19 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   // Overlay inside expanded island: null | 'all-apps' | 'customize-carousel' | 'mirror'
   const [islandOverlay, setIslandOverlay] = useState(null);
+  const dockRef = useRef(null);
   const dockTabsRef = useRef(null);
   const [dockBubble, setDockBubble] = useState({ left: 0, width: 0, visible: false });
-
-  useLayoutEffect(() => {
-    const nav = dockTabsRef.current;
-    if (!nav || !shouldRenderExpanded) {
-      setDockBubble((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-      return;
-    }
-    const updateBubble = () => {
-      const activeBtn = nav.querySelector('.dock-tab-btn.is-active');
-      if (!activeBtn) {
-        setDockBubble((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-        return;
-      }
-      const nextLeft = activeBtn.offsetLeft;
-      const nextWidth = activeBtn.offsetWidth;
-      setDockBubble((prev) =>
-        prev.left === nextLeft && prev.width === nextWidth && prev.visible
-          ? prev
-          : { left: nextLeft, width: nextWidth, visible: true }
-      );
-    };
-    updateBubble();
-    const rafId = requestAnimationFrame(updateBubble);
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(updateBubble);
-      ro.observe(nav);
-      const activeBtn = nav.querySelector('.dock-tab-btn.is-active');
-      if (activeBtn) ro.observe(activeBtn);
-      return () => {
-        cancelAnimationFrame(rafId);
-        ro.disconnect();
-      };
-    }
-    return () => cancelAnimationFrame(rafId);
-  }, [activeTab, islandOverlay, shouldRenderExpanded]);
   const [homeLayoutIndex, setHomeLayoutIndex] = useState(() => readSavedHomeLayoutIndex());
   useEffect(() => {
     saveHomeLayoutIndex(homeLayoutIndex);
   }, [homeLayoutIndex]);
   const [showMenu, setShowMenu] = useState(false);
+  const showMenuRef = useRef(false);
+  showMenuRef.current = showMenu;
   const [notificationHistoryOpen, setNotificationHistoryOpen] = useState(false);
+  const notificationHistoryOpenRef = useRef(false);
+  notificationHistoryOpenRef.current = notificationHistoryOpen;
   const notificationHistoryPanelRef = useRef(null);
   const notificationHistoryTriggerRef = useRef(null);
   const [notifPreview, setNotifPreview] = useState({
@@ -1245,6 +1267,8 @@ export default function App() {
   });
   const [quitConfirming, setQuitConfirming] = useState(false);
   const [showControlCenter, setShowControlCenter] = useState(false);
+  const showControlCenterRef = useRef(false);
+  showControlCenterRef.current = showControlCenter;
   const [networkInfo, setNetworkInfo] = useState({ wifi: 'Ağ aranıyor…', bluetooth: 'On', wifiConnected: false, wifiState: null, bluetoothState: null });
   const [radioBusy, setRadioBusy] = useState('');
   const [radioError, setRadioError] = useState('');
@@ -1266,20 +1290,23 @@ export default function App() {
   const batteryChargingRef = useRef(batteryCharging);
   batteryChargingRef.current = batteryCharging;
   const [isCustomizingClock, setIsCustomizingClock] = useState(false);
-  const [clockFontIndex, setClockFontIndex] = useState(() => {
-    const value = Number(readClockPreferences().fontIndex);
-    return Number.isInteger(value) && value >= 0 && value < CLOCK_FONT_FAMILIES.length ? value : 1;
-  });
+  const [clockFontIndex, setClockFontIndex] = useState(() =>
+    resolveStoredFontIndex(
+      readClockPreferences(),
+      CLOCK_FONT_OPTIONS,
+      DEFAULT_CLOCK_FONT_INDEX,
+      'fontId',
+      'fontIndex'
+    )
+  );
   const [clockColor, setClockColor] = useState(() => readClockPreferences().color || '#ffffff');
   const [userPickedClockColor, setUserPickedClockColor] = useState(() => readClockPreferences().customColor === true);
-  const [clockScale, setClockScale] = useState(() => {
-    const value = Number(readClockPreferences().scale);
-    return Number.isFinite(value) ? Math.min(1, Math.max(0.78, value)) : 1;
-  });
+  const [clockSizePercent, setClockSizePercent] = useState(() =>
+    resolveStoredClockSizePercent(readClockPreferences())
+  );
   const [clock24Hour, setClock24Hour] = useState(() => readClockPreferences().clock24Hour !== false);
   const [clockShowSeconds, setClockShowSeconds] = useState(() => readClockPreferences().showSeconds === true);
   const [textFontIndex, setTextFontIndex] = useState(() => readTypographyPreferences().textFontIndex);
-  const [showClockAdvanced, setShowClockAdvanced] = useState(false);
 
   // Modern Sleek Global Tooltip State
   const [tooltipState, setTooltipState] = useState({
@@ -1377,17 +1404,27 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('twocode-clock-preferences', JSON.stringify({
       fontIndex: clockFontIndex,
+      fontId: getClockFontOption(clockFontIndex).id,
       color: clockColor,
       customColor: userPickedClockColor,
-      scale: clockScale,
+      sizePercent: clockSizePercent,
+      scale: percentToLegacyScale(clockSizePercent),
       clock24Hour,
       showSeconds: clockShowSeconds,
     }));
-  }, [clockFontIndex, clockColor, userPickedClockColor, clockScale, clock24Hour, clockShowSeconds]);
+  }, [clockFontIndex, clockColor, userPickedClockColor, clockSizePercent, clock24Hour, clockShowSeconds]);
 
   useEffect(() => {
     applyTypographyTokens({ textFontIndex, numberFontIndex: clockFontIndex });
   }, [textFontIndex, clockFontIndex]);
+
+  const handleSelectTextFont = (index) => {
+    setTextFontIndex(index);
+    localStorage.setItem(
+      TYPOGRAPHY_STORAGE_KEY,
+      JSON.stringify({ textFontIndex: index, textFontId: getTextFontOption(index).id })
+    );
+  };
 
   useEffect(() => {
     const syncTypography = (event) => {
@@ -1396,8 +1433,16 @@ export default function App() {
       }
       if (event.key === 'twocode-clock-preferences' && event.newValue) {
         try {
-          const value = Number(JSON.parse(event.newValue).fontIndex);
-          if (Number.isInteger(value) && value >= 0 && value < CLOCK_FONT_FAMILIES.length) setClockFontIndex(value);
+          const parsed = JSON.parse(event.newValue);
+          setClockFontIndex(
+            resolveStoredFontIndex(
+              parsed,
+              CLOCK_FONT_OPTIONS,
+              DEFAULT_CLOCK_FONT_INDEX,
+              'fontId',
+              'fontIndex'
+            )
+          );
         } catch { /* Ignore malformed storage updates. */ }
       }
     };
@@ -1414,10 +1459,14 @@ export default function App() {
     isPlaying: false,
     position: 0,
     duration: 0,
+    positionUpdatedAt: 0,
     thumbnail: '',
     lyrics: [],
   });
   const pendingMediaActionRef = useRef(null);
+  const liveMediaRef = useRef(liveMedia);
+  liveMediaRef.current = liveMedia;
+  const [lastTrackSkipDir, setLastTrackSkipDir] = useState('next');
 
   // Focus / Timer state
   const [focusMinutes, setFocusMinutes] = useState(25);
@@ -1429,7 +1478,8 @@ export default function App() {
   const [isDraggingRuler, setIsDraggingRuler] = useState(false);
   const [showPlayOnPopover, setShowPlayOnPopover] = useState(false);
   const [showMusicServicePicker, setShowMusicServicePicker] = useState(false);
-  const [hoverAddApp, setHoverAddApp] = useState(false);
+  const showMusicServicePickerRef = useRef(false);
+  showMusicServicePickerRef.current = showMusicServicePicker;
 
   // AI Agent (Claude / Codex / Gemini / Antigravity) state — NO mock prompts
   const [selectedAiProvider, setSelectedAiProvider] = useState('Bedo');
@@ -2389,11 +2439,6 @@ export default function App() {
 
   // User's custom apps synced from TwoCode Settings — EMPTY by default (no mock GHelper/YouTube)
   const [shortcuts, setShortcuts] = useState([]);
-  const [allAppsPage, setAllAppsPage] = useState(0);
-  const [allAppsDir, setAllAppsDir] = useState(1);
-  const [draggingShortcutId, setDraggingShortcutId] = useState(null);
-  const shortcutDragRef = useRef({ id: null, startX: 0, startY: 0, moved: false });
-  const suppressShortcutClickRef = useRef(false);
   const [islandSettings, setIslandSettings] = useState(() => ({
     language: 'English',
     theme: readStoredTheme(),
@@ -2432,6 +2477,41 @@ export default function App() {
   useLayoutEffect(() => {
     applyThemeToDocument(islandSettings.theme);
   }, [islandSettings.theme]);
+
+  useLayoutEffect(() => {
+    const nav = dockTabsRef.current;
+    if (!nav || !shouldRenderExpanded) {
+      setDockBubble((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const updateBubble = () => {
+      const activeBtn = nav.querySelector('.dock-tab-btn.is-active');
+      if (!activeBtn) {
+        setDockBubble((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+        return;
+      }
+      const nextLeft = activeBtn.offsetLeft;
+      const nextWidth = activeBtn.offsetWidth;
+      setDockBubble((prev) =>
+        prev.left === nextLeft && prev.width === nextWidth && prev.visible
+          ? prev
+          : { left: nextLeft, width: nextWidth, visible: true }
+      );
+    };
+    updateBubble();
+    const rafId = requestAnimationFrame(updateBubble);
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateBubble);
+      ro.observe(nav);
+      const activeBtn = nav.querySelector('.dock-tab-btn.is-active');
+      if (activeBtn) ro.observe(activeBtn);
+      return () => {
+        cancelAnimationFrame(rafId);
+        ro.disconnect();
+      };
+    }
+    return () => cancelAnimationFrame(rafId);
+  }, [activeTab, islandOverlay, shouldRenderExpanded, shortcuts.length, islandSettings.showAppsInDock]);
 
   const [screenWidth, setScreenWidth] = useState(() =>
     typeof window !== 'undefined' ? (window.screen?.availWidth || window.innerWidth || 1920) : 1920
@@ -2475,17 +2555,37 @@ export default function App() {
   const t = useMemo(() => createTranslator(langCode), [langCode]);
   const locale = getLocale(langCode);
 
-  // Volume state for the `•••` popup slider and bottom dock button
+  // Volume state for the `•••` Control Center slider
   const [volumePercent, setVolumePercent] = useState(68);
   const [isMuted, setIsMuted] = useState(false);
-  const [isDraggingVolume, setIsDraggingVolume] = useState(false);
-  const volumeBarRef = useRef(null);
+  const lastNonZeroVolumeRef = useRef(68);
+  const isVolumeDraggingRef = useRef(false);
+
+  useEffect(() => {
+    if (volumePercent > 0) {
+      lastNonZeroVolumeRef.current = clampVolumePercent(volumePercent);
+    }
+  }, [volumePercent]);
 
   // App-Aware Context
   const [appContext, setAppContext] = useState({ app: '', category: 'desktop' });
   const [focusGuardPrompt, setFocusGuardPrompt] = useState(null);
   const [showIslandWelcome, setShowIslandWelcome] = useState(false);
   const [tourActive, setTourActive] = useState(false);
+  useEffect(() => {
+    if (islandMode === 'expanded') {
+      setExpandedWarm(true);
+      return undefined;
+    }
+    if (shouldHibernateExpandedLayer({ islandMode, hasActiveOverlay: Boolean(islandOverlay), hasActiveTimer: timerRunning, notificationHistoryOpen, tourActive, showIslandWelcome })) {
+      const hibernateTimer = setTimeout(() => {
+        setExpandedWarm(false);
+        try { window.twocode?.clearRendererCache?.(); } catch {}
+      }, EXPANDED_IDLE_HIBERNATE_MS);
+      return () => clearTimeout(hibernateTimer);
+    }
+    return undefined;
+  }, [islandMode, islandOverlay, timerRunning, notificationHistoryOpen, tourActive, showIslandWelcome]);
   const [tourStep, setTourStep] = useState(0);
   const [updateBanner, setUpdateBanner] = useState(null);
   const [updateState, setUpdateState] = useState({ state: 'idle', version: '', percent: 0 });
@@ -2583,6 +2683,92 @@ export default function App() {
     ghelper: null,
   });
   const [isSystemHudVisible, setIsSystemHudVisible] = useState(false);
+  const hudOverlayRef = useRef(hudOverlay);
+  hudOverlayRef.current = hudOverlay;
+  const [isHudHovered, setIsHudHovered] = useState(false);
+  const isHudHoveredRef = useRef(false);
+  isHudHoveredRef.current = isHudHovered;
+  const hudWheelAccumRef = useRef(0);
+  const hudLocalAdjustRef = useRef({ type: '', until: 0 });
+
+  useEffect(() => {
+    if (islandMode !== 'hud' && !isSystemHudVisible) {
+      setIsHudHovered(false);
+      hudWheelAccumRef.current = 0;
+    }
+  }, [islandMode, isSystemHudVisible]);
+
+  const handleHudHoverChange = useCallback((hovering) => {
+    if (hovering) {
+      if (!isWheelAdjustableHudType(hudOverlayRef.current?.type)) return;
+      setIsHudHovered(true);
+      if (hudTimerRef.current) {
+        clearTimeout(hudTimerRef.current);
+        hudTimerRef.current = null;
+      }
+      if (hudVisibleTimerRef.current) {
+        clearTimeout(hudVisibleTimerRef.current);
+        hudVisibleTimerRef.current = null;
+      }
+      return;
+    }
+
+    setIsHudHovered(false);
+    hudWheelAccumRef.current = 0;
+    if (hudVisibleTimerRef.current) clearTimeout(hudVisibleTimerRef.current);
+    hudVisibleTimerRef.current = setTimeout(() => setIsSystemHudVisible(false), 1350);
+    if (islandModeRef.current === 'hud') {
+      if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
+      hudTimerRef.current = setTimeout(() => {
+        setIslandMode((c) => (c === 'hud' ? resolvedCollapsedModeRef.current : c));
+      }, 1350);
+    }
+  }, []);
+
+  const handleHudWheel = useCallback((event) => {
+    const current = hudOverlayRef.current;
+    if (!isWheelAdjustableHudType(current?.type)) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const res = resolveHudWheelStep({
+      type: current.type,
+      currentValue: current.value,
+      muted: current.muted,
+      deltaY: event.deltaY,
+      deltaX: event.deltaX,
+      shiftKey: event.shiftKey,
+      accumulator: hudWheelAccumRef.current,
+    });
+    hudWheelAccumRef.current = res.nextAccumulator;
+    if (!res.changed) return;
+
+    hudLocalAdjustRef.current = { type: current.type, until: Date.now() + 260 };
+    setHudOverlay((prev) => ({
+      ...prev,
+      value: res.nextValue,
+      muted: res.nextMuted,
+      seq: Date.now(),
+    }));
+    if (current.type === 'volume') {
+      setVolumePercent(res.nextValue);
+      setIsMuted(res.nextMuted);
+      window.twocode?.setVolume?.(res.nextValue);
+    } else if (current.type === 'brightness') {
+      window.twocode?.setBrightness?.(res.nextValue);
+    }
+
+    if (!isHudHoveredRef.current) {
+      if (hudVisibleTimerRef.current) clearTimeout(hudVisibleTimerRef.current);
+      hudVisibleTimerRef.current = setTimeout(() => setIsSystemHudVisible(false), 1800);
+      if (islandModeRef.current === 'hud') {
+        if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
+        hudTimerRef.current = setTimeout(() => {
+          setIslandMode((c) => (c === 'hud' ? resolvedCollapsedModeRef.current : c));
+        }, 1800);
+      }
+    }
+  }, []);
   const [toastBanner, setToastBanner] = useState({
     app: 'Windows',
     appId: '',
@@ -2590,19 +2776,321 @@ export default function App() {
     title: '',
     body: '',
   });
-  const [expandedNotifDroplet, setExpandedNotifDroplet] = useState(null);
-  const expandedNotifDropletTimerRef = useRef(null);
+  const [toastNotifStack, setToastNotifStack] = useState([]);
+  const toastNotifStackRef = useRef([]);
+  toastNotifStackRef.current = toastNotifStack;
+  const [isNotifStackHovered, setIsNotifStackHovered] = useState(false);
+  const isNotifStackHoveredRef = useRef(false);
+  isNotifStackHoveredRef.current = isNotifStackHovered;
+  const notifHoverLeaveTimerRef = useRef(null);
+  const [toastStayMs, setToastStayMs] = useState(5000);
+
+  const [expandedNotifStack, setExpandedNotifStack] = useState([]);
+  const expandedNotifStackRef = useRef([]);
+  expandedNotifStackRef.current = expandedNotifStack;
+  const isExpandedCurtainVisible =
+    islandMode === 'expanded' &&
+    expandedNotifStack.length > 0 &&
+    !shouldSuppressExpandedNotifCurtain({
+      notificationHistoryOpen,
+      showMenu,
+      showControlCenter,
+      showMusicServicePicker,
+    });
+  const [isExpandedCurtainHovered, setIsExpandedCurtainHovered] = useState(false);
+  const isExpandedCurtainHoveredRef = useRef(false);
+  isExpandedCurtainHoveredRef.current = isExpandedCurtainHovered;
+  const expandedNotifTimerRef = useRef(null);
+  const expandedNotifRemainingMsRef = useRef(0);
+  const expandedNotifStartedAtRef = useRef(0);
+  const [expandedNotifStayMs, setExpandedNotifStayMs] = useState(5000);
+
+  const [bellAbsorbPulse, setBellAbsorbPulse] = useState(false);
+  const bellAbsorbTimerRef = useRef(null);
+  const [bedoEmitPulse, setBedoEmitPulse] = useState(false);
+  const bedoEmitTimerRef = useRef(null);
+  const scheduleToastDismissRef = useRef(null);
+  const scheduleExpandedCurtainDismissRef = useRef(null);
+
+  const triggerBedoEmitPulse = useCallback(() => {
+    if (bedoEmitTimerRef.current) clearTimeout(bedoEmitTimerRef.current);
+    setBedoEmitPulse(false);
+    requestAnimationFrame(() => {
+      setBedoEmitPulse(true);
+      bedoEmitTimerRef.current = setTimeout(() => {
+        bedoEmitTimerRef.current = null;
+        setBedoEmitPulse(false);
+      }, 460);
+    });
+  }, []);
+
+  const triggerBellAbsorbPulse = useCallback(() => {
+    if (bellAbsorbTimerRef.current) clearTimeout(bellAbsorbTimerRef.current);
+    setBellAbsorbPulse(false);
+    requestAnimationFrame(() => {
+      setBellAbsorbPulse(true);
+      bellAbsorbTimerRef.current = setTimeout(() => {
+        bellAbsorbTimerRef.current = null;
+        setBellAbsorbPulse(false);
+      }, 660);
+    });
+  }, []);
+
+  const scheduleToastDismiss = useCallback((ms) => {
+    if (notifTimerRef.current) {
+      clearTimeout(notifTimerRef.current);
+      notifTimerRef.current = null;
+    }
+    const safeMs = Math.max(900, Number(ms) || 5000);
+    notifRemainingMsRef.current = safeMs;
+    notifTimerStartedAtRef.current = Date.now();
+    const prevMode = notifPrevModeRef.current;
+    notifTimerRef.current = setTimeout(() => {
+      const baseStayMs = Math.max(
+        3000,
+        (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000
+      );
+      const { nextItems, nextStayMs, shouldClose } = advanceNotificationStackOnTimeout(
+        toastNotifStackRef.current,
+        baseStayMs
+      );
+      if (shouldClose) {
+        isShowingNotifToastRef.current = false;
+        notifRemainingMsRef.current = 0;
+        notifTimerRef.current = null;
+        toastNotifStackRef.current = [];
+        setIsNotifStackHovered(false);
+        setToastNotifStack([]);
+        setIslandMode(
+          resolvePostToastMode({
+            prevMode,
+            resolvedCollapsedMode: resolvedCollapsedModeRef.current,
+          })
+        );
+        return;
+      }
+
+      toastNotifStackRef.current = nextItems;
+      setToastNotifStack(nextItems);
+      setToastBanner(nextItems[0]);
+      setToastStayMs(nextStayMs);
+      if (isNotifStackHoveredRef.current) {
+        notifTimerRef.current = null;
+        notifRemainingMsRef.current = nextStayMs;
+      } else {
+        scheduleToastDismissRef.current?.(nextStayMs);
+      }
+    }, safeMs);
+  }, []);
+  scheduleToastDismissRef.current = scheduleToastDismiss;
+
+  const scheduleExpandedCurtainDismiss = useCallback((ms) => {
+    if (expandedNotifTimerRef.current) {
+      clearTimeout(expandedNotifTimerRef.current);
+      expandedNotifTimerRef.current = null;
+    }
+    const safeMs = Math.max(900, Number(ms) || 5000);
+    expandedNotifRemainingMsRef.current = safeMs;
+    expandedNotifStartedAtRef.current = Date.now();
+    expandedNotifTimerRef.current = setTimeout(() => {
+      const baseStayMs = Math.max(
+        3000,
+        (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000
+      );
+      const { nextItems, nextStayMs, shouldClose } = advanceNotificationStackOnTimeout(
+        expandedNotifStackRef.current,
+        baseStayMs
+      );
+      if (shouldClose) {
+        expandedNotifTimerRef.current = null;
+        expandedNotifRemainingMsRef.current = 0;
+        expandedNotifStackRef.current = [];
+        setIsExpandedCurtainHovered(false);
+        setExpandedNotifStack([]);
+        triggerBellAbsorbPulse();
+        return;
+      }
+
+      expandedNotifStackRef.current = nextItems;
+      setExpandedNotifStack(nextItems);
+      setExpandedNotifStayMs(nextStayMs);
+      if (isExpandedCurtainHoveredRef.current) {
+        expandedNotifTimerRef.current = null;
+        expandedNotifRemainingMsRef.current = nextStayMs;
+      } else {
+        scheduleExpandedCurtainDismissRef.current?.(nextStayMs);
+      }
+    }, safeMs);
+  }, [triggerBellAbsorbPulse]);
+  scheduleExpandedCurtainDismissRef.current = scheduleExpandedCurtainDismiss;
+
+  const handleToastStackHoverChange = useCallback((hovering) => {
+    if (hovering) {
+      if (notifHoverLeaveTimerRef.current) {
+        clearTimeout(notifHoverLeaveTimerRef.current);
+        notifHoverLeaveTimerRef.current = null;
+      }
+      if (!isNotifStackHoveredRef.current) {
+        setIsNotifStackHovered(true);
+      }
+      if (isShowingNotifToastRef.current && notifTimerRef.current) {
+        clearTimeout(notifTimerRef.current);
+        notifTimerRef.current = null;
+        notifRemainingMsRef.current = Math.max(
+          0,
+          notifRemainingMsRef.current - (Date.now() - notifTimerStartedAtRef.current)
+        );
+      }
+      return;
+    }
+
+    if (notifHoverLeaveTimerRef.current) clearTimeout(notifHoverLeaveTimerRef.current);
+    notifHoverLeaveTimerRef.current = setTimeout(() => {
+      notifHoverLeaveTimerRef.current = null;
+      setIsNotifStackHovered(false);
+      if (isShowingNotifToastRef.current && !notifTimerRef.current) {
+        scheduleToastDismiss(Math.max(1100, notifRemainingMsRef.current));
+      }
+    }, 85);
+  }, [scheduleToastDismiss]);
+
+  const handleExpandedCurtainHoverChange = useCallback((hovering) => {
+    if (hovering) {
+      setIsExpandedCurtainHovered(true);
+      if (expandedNotifTimerRef.current) {
+        clearTimeout(expandedNotifTimerRef.current);
+        expandedNotifTimerRef.current = null;
+        expandedNotifRemainingMsRef.current = Math.max(
+          0,
+          expandedNotifRemainingMsRef.current - (Date.now() - expandedNotifStartedAtRef.current)
+        );
+      }
+      return;
+    }
+
+    setIsExpandedCurtainHovered(false);
+    if (!expandedNotifTimerRef.current && expandedNotifRemainingMsRef.current > 0) {
+      scheduleExpandedCurtainDismiss(Math.max(1100, expandedNotifRemainingMsRef.current));
+    }
+  }, [scheduleExpandedCurtainDismiss]);
+
+  const handleDismissToastNotification = useCallback((notifId) => {
+    const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
+    setToastNotifStack((prev) => {
+      const next = dismissNotificationFromStack(prev, notifId);
+      if (next.length === 0) {
+        if (notifHoverLeaveTimerRef.current) {
+          clearTimeout(notifHoverLeaveTimerRef.current);
+          notifHoverLeaveTimerRef.current = null;
+        }
+        if (notifTimerRef.current) {
+          clearTimeout(notifTimerRef.current);
+          notifTimerRef.current = null;
+        }
+        notifRemainingMsRef.current = 0;
+        isShowingNotifToastRef.current = false;
+        setIsNotifStackHovered(false);
+        setIslandMode(
+          resolvePostToastMode({
+            prevMode: notifPrevModeRef.current,
+            resolvedCollapsedMode: resolvedCollapsedModeRef.current,
+          })
+        );
+      } else {
+        setToastBanner(next[0]);
+        setToastStayMs(stayMs);
+        if (isNotifStackHoveredRef.current) {
+          notifRemainingMsRef.current = stayMs;
+        } else {
+          scheduleToastDismiss(stayMs);
+        }
+      }
+      return next;
+    });
+  }, [scheduleToastDismiss]);
+
+  const handleDismissExpandedNotification = useCallback((notifId) => {
+    const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
+    setExpandedNotifStack((prev) => {
+      const next = dismissNotificationFromStack(prev, notifId);
+      if (next.length === 0) {
+        if (expandedNotifTimerRef.current) {
+          clearTimeout(expandedNotifTimerRef.current);
+          expandedNotifTimerRef.current = null;
+        }
+        expandedNotifRemainingMsRef.current = 0;
+        setIsExpandedCurtainHovered(false);
+        triggerBellAbsorbPulse();
+      } else {
+        setExpandedNotifStayMs(stayMs);
+        if (isExpandedCurtainHoveredRef.current) {
+          expandedNotifRemainingMsRef.current = stayMs;
+        } else {
+          scheduleExpandedCurtainDismiss(stayMs);
+        }
+      }
+      return next;
+    });
+  }, [scheduleExpandedCurtainDismiss, triggerBellAbsorbPulse]);
+
+  const handleCycleToastStack = useCallback((direction = 1) => {
+    const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
+    setToastNotifStack((prev) => {
+      const next = cycleNotificationStack(prev, direction);
+      if (next !== prev && next[0]) {
+        setToastBanner(next[0]);
+        setToastStayMs(stayMs);
+        if (isNotifStackHoveredRef.current) {
+          notifRemainingMsRef.current = stayMs;
+        } else {
+          scheduleToastDismiss(stayMs);
+        }
+      }
+      return next;
+    });
+  }, [scheduleToastDismiss]);
+
+  const handleCycleExpandedStack = useCallback((direction = 1) => {
+    const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
+    setExpandedNotifStack((prev) => {
+      const next = cycleNotificationStack(prev, direction);
+      if (next !== prev && next[0]) {
+        setExpandedNotifStayMs(stayMs);
+        if (isExpandedCurtainHoveredRef.current) {
+          expandedNotifRemainingMsRef.current = stayMs;
+        } else {
+          scheduleExpandedCurtainDismiss(stayMs);
+        }
+      }
+      return next;
+    });
+  }, [scheduleExpandedCurtainDismiss]);
+
   useEffect(() => {
     if (islandMode !== 'expanded') {
-      if (expandedNotifDropletTimerRef.current) {
-        clearTimeout(expandedNotifDropletTimerRef.current);
-        expandedNotifDropletTimerRef.current = null;
+      if (expandedNotifTimerRef.current) {
+        clearTimeout(expandedNotifTimerRef.current);
+        expandedNotifTimerRef.current = null;
       }
-      setExpandedNotifDroplet(null);
+      expandedNotifRemainingMsRef.current = 0;
+      setIsExpandedCurtainHovered(false);
+      setExpandedNotifStack([]);
+    }
+    if (islandMode !== 'notif-toast') {
+      if (notifHoverLeaveTimerRef.current) {
+        clearTimeout(notifHoverLeaveTimerRef.current);
+        notifHoverLeaveTimerRef.current = null;
+      }
+      setIsNotifStackHovered(false);
+      setToastNotifStack([]);
     }
   }, [islandMode]);
+
   useEffect(() => () => {
-    if (expandedNotifDropletTimerRef.current) clearTimeout(expandedNotifDropletTimerRef.current);
+    if (expandedNotifTimerRef.current) clearTimeout(expandedNotifTimerRef.current);
+    if (notifHoverLeaveTimerRef.current) clearTimeout(notifHoverLeaveTimerRef.current);
+    if (bellAbsorbTimerRef.current) clearTimeout(bellAbsorbTimerRef.current);
+    if (bedoEmitTimerRef.current) clearTimeout(bedoEmitTimerRef.current);
   }, []);
   useEffect(() => {
     try { localStorage.setItem('twocode-notification-history', JSON.stringify(notificationHistory.slice(0, 100))); } catch { }
@@ -2622,8 +3110,21 @@ export default function App() {
       clearTimeout(notifTimerRef.current);
       notifTimerRef.current = null;
     }
+    if (notifHoverLeaveTimerRef.current) {
+      clearTimeout(notifHoverLeaveTimerRef.current);
+      notifHoverLeaveTimerRef.current = null;
+    }
+    if (expandedNotifTimerRef.current) {
+      clearTimeout(expandedNotifTimerRef.current);
+      expandedNotifTimerRef.current = null;
+    }
     notifRemainingMsRef.current = 0;
+    expandedNotifRemainingMsRef.current = 0;
     isShowingNotifToastRef.current = false;
+    setIsNotifStackHovered(false);
+    setIsExpandedCurtainHovered(false);
+    setToastNotifStack([]);
+    setExpandedNotifStack([]);
     setNotificationHistoryOpen(false);
     setIslandMode((mode) => (mode === 'notif-toast' || mode === 'expanded') ? resolvedCollapsedModeRef.current : mode);
     if (item?.notificationKind === 'release-whats-new') {
@@ -2653,63 +3154,66 @@ export default function App() {
       });
     }
   };
-  const notifLogoAccent = useDominantColor(toastBanner.logo);
+  const activeToastBanner = toastNotifStack[0] || toastBanner;
+  const notifLogoAccent = useDominantColor(activeToastBanner.logo);
   useEffect(() => {
-    if (!toastBanner.id || !notifLogoAccent.isLiveCover) return;
+    if (!activeToastBanner.id || !notifLogoAccent.isLiveCover) return;
     const logoAccent = { rgb: notifLogoAccent.rgb, hex: notifLogoAccent.hex, isLiveCover: true };
     setNotificationHistory((items) => items.map((item) => (
-      item.id === toastBanner.id && !item.logoAccent?.isLiveCover
+      item.id === activeToastBanner.id && !item.logoAccent?.isLiveCover
         ? { ...item, logoAccent }
         : item
     )));
-  }, [toastBanner.id, notifLogoAccent.rgb, notifLogoAccent.hex, notifLogoAccent.isLiveCover]);
+  }, [activeToastBanner.id, notifLogoAccent.rgb, notifLogoAccent.hex, notifLogoAccent.isLiveCover]);
   const notifBrand = useMemo(
-    () => resolveNotifBrand(toastBanner, notifLogoAccent),
-    [toastBanner, notifLogoAccent]
-  );
-  const expandedNotifDropletBrand = useMemo(
-    () => resolveNotifBrand(expandedNotifDroplet || {}, null),
-    [expandedNotifDroplet]
+    () => resolveNotifBrand(activeToastBanner, notifLogoAccent),
+    [activeToastBanner, notifLogoAccent]
   );
   const notifPresentation = useMemo(
-    () => resolveNotificationPresentation(toastBanner, langCode),
-    [toastBanner, langCode]
+    () => resolveNotificationPresentation(activeToastBanner, langCode),
+    [activeToastBanner, langCode]
   );
 
   const dynamicNotifToastWidth = useMemo(() => {
-    const title = String(notifPresentation.title || '').trim();
-    const rawSub = String(notifPresentation.subtitle || '').trim();
-    const subtitle =
-      rawSub && rawSub !== title && rawSub !== notifPresentation.app ? rawSub : '';
-
-    let titleWidth = title.length * 8.4;
-    let subWidth = subtitle.length * 6.8;
+    let fontFamily;
+    let measureText = null;
 
     if (typeof document !== 'undefined') {
       try {
+        fontFamily = resolveNotificationBodyFont(getComputedStyle(document.documentElement));
         const canvas = (window.__twocodeMeasureCanvas ||= document.createElement('canvas'));
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          const uiFont =
-            getComputedStyle(document.documentElement).getPropertyValue('--font-family-ui').trim() ||
-            "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-          ctx.font = `600 14.5px ${uiFont}`;
-          titleWidth = ctx.measureText(title).width;
-          if (subtitle) {
-            ctx.font = `450 12.5px ${uiFont}`;
-            subWidth = ctx.measureText(subtitle).width;
-          }
+          measureText = (segment, fontSpec) => {
+            ctx.font = fontSpec;
+            return ctx.measureText(segment).width;
+          };
         }
       } catch {
-        // Fallback to character-based estimate above.
+        // Fallback to pure width estimation inside computeNotifToastWidth.
       }
     }
 
-    const contentWidth = Math.max(titleWidth, subWidth);
-    const trailingExtra =
-      isFocusCompletionNotification(toastBanner) && toastBanner.durationLabel ? 64 : 0;
-    return Math.round(Math.min(460, Math.max(210, contentWidth + 118 + trailingExtra)));
-  }, [notifPresentation.title, notifPresentation.subtitle, notifPresentation.app, toastBanner]);
+    return computeNotifToastWidth({
+      title: notifPresentation.title,
+      subtitle: notifPresentation.subtitle,
+      app: notifPresentation.app,
+      stackCount: toastNotifStack.length,
+      hasTrailingPill: Boolean(
+        isFocusCompletionNotification(activeToastBanner) && activeToastBanner.durationLabel
+      ),
+      hasDismiss: true,
+      fontFamily,
+      measureText,
+    });
+  }, [
+    notifPresentation.title,
+    notifPresentation.subtitle,
+    notifPresentation.app,
+    activeToastBanner,
+    toastNotifStack.length,
+    textFontIndex,
+  ]);
 
   const dynamicNotifToastHeight = useMemo(() => {
     const title = String(notifPresentation.title || '').trim();
@@ -2717,6 +3221,24 @@ export default function App() {
     const hasSub = Boolean(rawSub && rawSub !== title && rawSub !== notifPresentation.app);
     return hasSub ? 60 : 50;
   }, [notifPresentation.title, notifPresentation.subtitle, notifPresentation.app]);
+
+  const notifStackLayout = useMemo(
+    () =>
+      computeNotifStackLayout({
+        count: toastNotifStack.length,
+        primaryWidth: dynamicNotifToastWidth,
+        primaryHeight: dynamicNotifToastHeight,
+        isExpandedStack: isNotifStackHovered && toastNotifStack.length > 1,
+        islandStyle: islandSettings.islandStyle,
+      }),
+    [
+      toastNotifStack.length,
+      dynamicNotifToastWidth,
+      dynamicNotifToastHeight,
+      isNotifStackHovered,
+      islandSettings.islandStyle,
+    ]
+  );
 
   const dynamicHudSize = useMemo(() => {
     if (hudOverlay.type === 'phone-upload' && hudOverlay.file) {
@@ -2769,7 +3291,11 @@ export default function App() {
     };
   }, [liveMedia, t]);
 
-  const musicAccent = useDominantColor(currentMedia.thumbnail);
+  const musicAccent = useDominantColor(
+    currentMedia.thumbnail,
+    currentMedia.hasSession,
+    currentMedia.hasSession ? `${currentMedia.title || ''}__${currentMedia.artist || ''}` : ''
+  );
   currentMediaRef.current = currentMedia;
 
   useIslandFrameBudget({
@@ -2821,66 +3347,83 @@ export default function App() {
 
   // Compute active lyric index without re-rendering App on every sub-second tick:
   // App only updates when the active lyric line index actually changes.
-  const computeLyricIndex = useCallback((list, pos) => {
-    if (!list || list.length === 0) return -1;
-    if (list[0]?.time && pos < (list[0].time - 0.5)) return -2; // intro
-    let idx = 0;
-    for (let i = 0; i < list.length; i++) {
-      if (pos >= list[i].time) idx = i;
-      else break;
-    }
-    return idx;
-  }, []);
-
   const [activeLyricIndex, setActiveLyricIndex] = useState(() =>
-    computeLyricIndex(liveMedia?.lyrics, liveMedia?.position || 0)
+    computeLyricIndex(liveMedia?.lyrics, resolveMediaPosition(liveMedia, Date.now()))
   );
   const activeLyricIndexRef = useRef(activeLyricIndex);
   activeLyricIndexRef.current = activeLyricIndex;
-  const lyricSyncRef = useRef({ pos: liveMedia?.position || 0, at: Date.now() });
 
-  useEffect(() => {
-    const pos = liveMedia?.position || 0;
-    lyricSyncRef.current = { pos, at: Date.now() };
+  useLayoutEffect(() => {
+    if (liveMedia?.isPendingSkip) return;
+    const pos = resolveMediaPosition(liveMedia, Date.now());
     const nextIdx = computeLyricIndex(liveMedia?.lyrics, pos);
     if (nextIdx !== activeLyricIndexRef.current) {
       setActiveLyricIndex(nextIdx);
     }
-  }, [liveMedia?.position, liveMedia?.title, liveMedia?.lyrics, computeLyricIndex]);
+  }, [
+    liveMedia?.isPendingSkip,
+    liveMedia?.position,
+    liveMedia?.positionUpdatedAt,
+    liveMedia?.isPlaying,
+    liveMedia?.title,
+    liveMedia?.lyrics,
+  ]);
 
   useEffect(() => {
     const list = currentMedia.lyrics || [];
     const lyricsSurfaceVisible =
       islandMode === 'music-bar' || (islandMode === 'expanded' && activeTab === 'music');
-    if (islandSettings.lyricsEnabled === false || list.length === 0 || !currentMedia.isPlaying || !lyricsSurfaceVisible) {
+    if (
+      liveMedia?.isPendingSkip ||
+      islandSettings.lyricsEnabled === false ||
+      list.length === 0 ||
+      !currentMedia.isPlaying ||
+      !lyricsSurfaceVisible
+    ) {
       return undefined;
     }
 
-    let targetTime = null;
-    if (activeLyricIndex === -2) {
-      targetTime = Math.max(0, (list[0]?.time ?? 0) - 0.5);
-    } else if (activeLyricIndex >= 0 && activeLyricIndex + 1 < list.length) {
-      targetTime = list[activeLyricIndex + 1].time;
-    }
+    let cancelled = false;
+    let timer = null;
 
-    if (targetTime === null || !Number.isFinite(targetTime)) {
-      return undefined;
-    }
-
-    const elapsed = Math.max(0, (Date.now() - lyricSyncRef.current.at) / 1000);
-    const estPos = lyricSyncRef.current.pos + elapsed;
-    const delayMs = Math.max(16, Math.round((targetTime - estPos) * 1000));
-
-    const timer = setTimeout(() => {
-      const nowElapsed = Math.max(0, (Date.now() - lyricSyncRef.current.at) / 1000);
-      const nowPos = lyricSyncRef.current.pos + nowElapsed;
-      const nextIdx = computeLyricIndex(list, nowPos);
-      if (nextIdx !== activeLyricIndexRef.current) {
-        setActiveLyricIndex(nextIdx);
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const latest = liveMediaRef.current;
+      const activeList = latest?.lyrics || list;
+      const posNow = resolveMediaPosition(latest, Date.now());
+      const currentIdx = computeLyricIndex(activeList, posNow);
+      if (currentIdx !== activeLyricIndexRef.current) {
+        activeLyricIndexRef.current = currentIdx;
+        setActiveLyricIndex(currentIdx);
       }
-    }, delayMs);
 
-    return () => clearTimeout(timer);
+      const delayMs = computeNextLyricDelayMs(activeList, currentIdx, posNow);
+      if (delayMs === null) return;
+
+      // Add a tiny +10ms safety cushion so OS timer jitter rarely wakes up
+      // before the target timestamp; if it still wakes early, re-schedule.
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        const nowLatest = liveMediaRef.current;
+        const nowList = nowLatest?.lyrics || list;
+        const nowPos = resolveMediaPosition(nowLatest, Date.now());
+        const nextIdx = computeLyricIndex(nowList, nowPos);
+        if (nextIdx !== activeLyricIndexRef.current) {
+          activeLyricIndexRef.current = nextIdx;
+          setActiveLyricIndex(nextIdx);
+        } else {
+          // Early wakeup — immediately reschedule so the timer never stalls.
+          scheduleNext();
+        }
+      }, delayMs + 10);
+    };
+
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [
     currentMedia.lyrics,
     currentMedia.isPlaying,
@@ -2888,22 +3431,27 @@ export default function App() {
     islandMode,
     activeTab,
     activeLyricIndex,
+    liveMedia?.isPendingSkip,
     liveMedia?.position,
-    computeLyricIndex,
+    liveMedia?.positionUpdatedAt,
   ]);
 
   // Synced lyrics & karaoke line progress calculation with accurate intro & break handling
   const { hasSyncedLyrics, primaryLine, secondaryLine } = useMemo(() => {
     const list = currentMedia.lyrics || [];
     if (islandSettings.lyricsEnabled !== false && list.length > 0) {
-      if (activeLyricIndex === -2) {
+      const effectiveIdx =
+        activeLyricIndex >= list.length
+          ? computeLyricIndex(list, resolveMediaPosition(liveMedia, Date.now()))
+          : activeLyricIndex;
+      if (effectiveIdx === -2) {
         return {
           hasSyncedLyrics: true,
           primaryLine: currentMedia.title,
           secondaryLine: list[0]?.text || '',
         };
       }
-      const idx = Math.max(0, activeLyricIndex);
+      const idx = Math.max(0, Math.min(list.length - 1, effectiveIdx));
       const currItem = list[idx];
       const rawText = (currItem?.text || '').trim();
       const nextRawText = (list[idx + 1]?.text || '').trim();
@@ -2919,7 +3467,7 @@ export default function App() {
       primaryLine: currentMedia.title || t('music.nothingPlaying'),
       secondaryLine: currentMedia.artist || '',
     };
-  }, [currentMedia.lyrics, currentMedia.title, currentMedia.artist, islandSettings.lyricsEnabled, activeLyricIndex]);
+  }, [currentMedia.lyrics, currentMedia.title, currentMedia.artist, islandSettings.lyricsEnabled, activeLyricIndex, liveMedia]);
 
   // Dynamic width for the compact music/karaoke notch taking into account cover art + lyric + soundwave
   const dynamicMusicBarWidth = useMemo(() => {
@@ -2958,18 +3506,29 @@ export default function App() {
   const hasRightRestingSlot = Boolean(islandSettings.rightOfRobo && islandSettings.rightOfRobo !== 'Nothing');
   const hasRestingSlots = hasLeftRestingSlot || hasRightRestingSlot;
 
+  // Unified Dual-Zone: Focus + Music stay visible side by side; track title peeks briefly on change.
+  const focusMediaPeeking = useFocusMediaPeek({
+    enabled: resolvedCollapsedMode === 'focus-bar-media',
+    suppressed: shouldSuppressMediaPeek(timerSeconds),
+    trackKey: `${currentMedia.title || ''}|${currentMedia.artist || ''}`,
+  });
+  const focusDualWidth = resolveDualBarWidth({
+    peeking: focusMediaPeeking,
+    title: currentMedia.title,
+  });
+
   const collapsedBaseWidth = useMemo(() => {
     if (resolvedCollapsedMode === 'music-bar') return dynamicMusicBarWidth + 18;
     if (resolvedCollapsedMode === 'mini-progress') return 268;
-    if (resolvedCollapsedMode === 'focus-bar') return 126;
-    if (resolvedCollapsedMode === 'focus-bar-media') return 120;
+    if (resolvedCollapsedMode === 'focus-bar') return FOCUS_PILL_WIDTH_SOLO;
+    if (resolvedCollapsedMode === 'focus-bar-media') return focusDualWidth;
     return computeOptimalIdleWidth({
       screenWidth,
       roboEyesVisible: islandSettings.roboEyesVisible !== false,
       hasLeftRestingSlot,
       hasRightRestingSlot,
     });
-  }, [resolvedCollapsedMode, dynamicMusicBarWidth, screenWidth, hasLeftRestingSlot, hasRightRestingSlot, islandSettings.roboEyesVisible]);
+  }, [resolvedCollapsedMode, dynamicMusicBarWidth, focusDualWidth, screenWidth, hasLeftRestingSlot, hasRightRestingSlot, islandSettings.roboEyesVisible]);
 
   const hasBedoFeed = Boolean(
     !tourActive &&
@@ -3190,7 +3749,7 @@ export default function App() {
     if (islandMode === 'music-bar') {
       window.twocode?.setIslandMode('music-bar', dynamicMusicBarWidth);
     } else if (islandMode === 'notif-toast') {
-      window.twocode?.setIslandMode('notif-toast', dynamicNotifToastWidth);
+      window.twocode?.setIslandMode('notif-toast', dynamicNotifToastWidth, notifStackLayout.totalHitHeight);
     } else if (islandMode === 'hud') {
       window.twocode?.setIslandMode('hud', dynamicHudSize.width);
     } else if (islandMode === 'battery') {
@@ -3203,6 +3762,8 @@ export default function App() {
     } else if (islandMode === 'operator-live') {
       window.twocode?.setIslandMode('operator-live', dynamicOperatorWidth);
     // [/Bedo Operator]
+    } else if (islandMode === 'focus-bar-media') {
+      window.twocode?.setIslandMode('focus-bar-media', toShellBodyWidth(focusDualWidth));
     } else if (islandMode === 'idle' && hasRestingSlots) {
       window.twocode?.setIslandMode('idle-live');
     } else if (islandMode === 'expanded') {
@@ -3210,12 +3771,12 @@ export default function App() {
         'expanded',
         undefined,
         hasBedoFeed ? 354 : undefined,
-        Boolean(expandedNotifDroplet)
+        false
       );
     } else {
       window.twocode?.setIslandMode(islandMode);
     }
-  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, hasRestingSlots, hasBedoFeed, expandedNotifDroplet]);
+  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, notifStackLayout.totalHitHeight, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, focusDualWidth, hasRestingSlots, hasBedoFeed]);
 
   // Keep collapsed notch updated if media starts/pauses/stops while collapsed
   useEffect(() => {
@@ -3722,7 +4283,8 @@ export default function App() {
       resolveCachedAppLogo(notification.app, notification.appId, notification.title).then((dataUri) => {
         if (!dataUri) return;
         setToastBanner((curr) => (curr && curr.id === notifId && !curr.logo ? { ...curr, logo: dataUri } : curr));
-        setExpandedNotifDroplet((curr) => (curr && curr.id === notifId && !curr.logo ? { ...curr, logo: dataUri } : curr));
+        setToastNotifStack((items) => patchNotificationStackLogo(items, notifId, dataUri));
+        setExpandedNotifStack((items) => patchNotificationStackLogo(items, notifId, dataUri));
         setNotificationHistory((items) =>
           items.map((item) => (item.id === notifId && !item.logo ? { ...item, logo: dataUri } : item))
         );
@@ -3745,14 +4307,29 @@ export default function App() {
     }
     // [/Bedo Operator]
     if (islandModeRef.current === 'expanded') {
-      setExpandedNotifDroplet(notification);
-      if (expandedNotifDropletTimerRef.current) clearTimeout(expandedNotifDropletTimerRef.current);
-      expandedNotifDropletTimerRef.current = setTimeout(() => {
-        expandedNotifDropletTimerRef.current = null;
-        setExpandedNotifDroplet(null);
-      }, stayMs);
+      if (
+        shouldSuppressExpandedNotifCurtain({
+          notificationHistoryOpen: notificationHistoryOpenRef.current,
+          showMenu: showMenuRef.current,
+          showControlCenter: showControlCenterRef.current,
+          showMusicServicePicker: showMusicServicePickerRef.current,
+        })
+      ) {
+        triggerBellAbsorbPulse();
+        return;
+      }
+      setExpandedNotifStayMs(stayMs);
+      setExpandedNotifStack((prev) => pushNotificationToStack(prev, notification));
+      triggerBedoEmitPulse();
+      if (isExpandedCurtainHoveredRef.current) {
+        expandedNotifRemainingMsRef.current = stayMs;
+      } else {
+        scheduleExpandedCurtainDismiss(stayMs);
+      }
       return;
     }
+    setToastStayMs(stayMs);
+    setToastNotifStack((prev) => pushNotificationToStack(prev, notification));
     isShowingNotifToastRef.current = true;
     peekRequestIdRef.current += 1;
     clearPeekTimers();
@@ -3765,24 +4342,19 @@ export default function App() {
         curr === 'notif-toast' || curr === 'hud' || curr === 'battery'
           ? (notifPrevModeRef.current || resolvedCollapsedModeRef.current)
           : curr;
-      if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
       notifPrevModeRef.current = prevMode;
-      notifRemainingMsRef.current = stayMs;
-      notifTimerStartedAtRef.current = Date.now();
-      notifTimerRef.current = setTimeout(() => {
-        isShowingNotifToastRef.current = false;
-        notifRemainingMsRef.current = 0;
-        notifTimerRef.current = null;
-        setIslandMode(
-          resolvePostToastMode({
-            prevMode,
-            resolvedCollapsedMode: resolvedCollapsedModeRef.current,
-          })
-        );
-      }, stayMs);
+      if (isNotifStackHoveredRef.current) {
+        if (notifTimerRef.current) {
+          clearTimeout(notifTimerRef.current);
+          notifTimerRef.current = null;
+        }
+        notifRemainingMsRef.current = stayMs;
+      } else {
+        scheduleToastDismiss(stayMs);
+      }
       return 'notif-toast';
     });
-  }, [triggerRoboReaction]);
+  }, [triggerRoboReaction, triggerBellAbsorbPulse, triggerBedoEmitPulse, scheduleToastDismiss, scheduleExpandedCurtainDismiss]);
   showIslandNotificationRef.current = showIslandNotification;
 
   // Connect to Electron IPC bridges
@@ -3852,6 +4424,10 @@ export default function App() {
     window.twocode.getAppVersion?.().then((ver) => {
       if (ver) setAppVersion(String(ver));
     }).catch(() => {});
+
+    const unsubMemoryPurge = window.twocode.onMemoryPurgeCache?.(() => {
+      try { window.twocode?.clearRendererCache?.(); } catch {}
+    });
 
     const unsubSettings = window.twocode.onSettingsUpdated?.((updated) => {
       if (updated && typeof updated === 'object') {
@@ -4009,6 +4585,17 @@ export default function App() {
       if (m) setLiveMedia(m);
     });
 
+    window.twocode.getVolume?.().then((audio) => {
+      if (!audio || !audio.ok || isVolumeDraggingRef.current) return;
+      if (hudLocalAdjustRef.current.type === 'volume' && Date.now() < hudLocalAdjustRef.current.until) return;
+      if (typeof audio.value === 'number' && audio.value >= 0) {
+        const clamped = clampVolumePercent(audio.value);
+        setVolumePercent(clamped);
+        if (clamped > 0) lastNonZeroVolumeRef.current = clamped;
+      }
+      if (typeof audio.muted === 'boolean') setIsMuted(audio.muted);
+    }).catch(() => {});
+
     const unsubHover = window.twocode.onNotchHoverChange?.((hovering) => {
       if (gameModeActive) return;
       if (isShowingNotifToastRef.current) return;
@@ -4017,12 +4604,13 @@ export default function App() {
       // [/Bedo Operator]
       if (islandModeRef.current === 'bedo-live') return;
       if (islandModeRef.current === 'peek') return;
+      if (islandModeRef.current === 'hud' && isWheelAdjustableHudType(hudOverlayRef.current?.type)) return;
       const collapseNow = () => {
         setShowMenu(false);
         setNotificationHistoryOpen(false);
         setShowMusicServicePicker(false);
         setIsDraggingRuler(false);
-        setIsDraggingVolume(false);
+        isVolumeDraggingRef.current = false;
         if (!pendingApproval) {
           setIslandMode(resolvedCollapsedModeRef.current);
         }
@@ -4213,13 +4801,31 @@ export default function App() {
         return;
       }
       if (hud.isInit || hud.type === 'init-audio') {
-        if (typeof hud.value === 'number' && hud.value >= 0) setVolumePercent(hud.value);
-        if (typeof hud.muted === 'boolean') setIsMuted(hud.muted);
+        if (
+          !isVolumeDraggingRef.current &&
+          !(hudLocalAdjustRef.current.type === 'volume' && Date.now() < hudLocalAdjustRef.current.until)
+        ) {
+          if (typeof hud.value === 'number' && hud.value >= 0) {
+            const clamped = clampVolumePercent(hud.value);
+            setVolumePercent(clamped);
+            if (clamped > 0) lastNonZeroVolumeRef.current = clamped;
+          }
+          if (typeof hud.muted === 'boolean') setIsMuted(hud.muted);
+        }
         return;
       }
       if (hud.type === 'volume') {
-        if (typeof hud.value === 'number') setVolumePercent(hud.value);
-        if (typeof hud.muted === 'boolean') setIsMuted(hud.muted);
+        if (
+          !isVolumeDraggingRef.current &&
+          !(hudLocalAdjustRef.current.type === 'volume' && Date.now() < hudLocalAdjustRef.current.until)
+        ) {
+          if (typeof hud.value === 'number') {
+            const clamped = clampVolumePercent(hud.value);
+            setVolumePercent(clamped);
+            if (clamped > 0) lastNonZeroVolumeRef.current = clamped;
+          }
+          if (typeof hud.muted === 'boolean') setIsMuted(hud.muted);
+        }
       }
       if (hud.type === 'ghelper') {
         if (hud.ghelper?.category === 'fnlock') {
@@ -4244,8 +4850,16 @@ export default function App() {
           return;
         }
       }
+      if (
+        (hud.type === 'volume' || hud.type === 'brightness') &&
+        hud.type === hudLocalAdjustRef.current.type &&
+        Date.now() < hudLocalAdjustRef.current.until
+      ) {
+        return;
+      }
       const isPhoneUpload = hud.type === 'phone-upload';
       const hudDuration = isPhoneUpload ? (hud.phase === 'receiving' ? 8000 : 3600) : 2100;
+      const keepPaused = isHudHoveredRef.current && isWheelAdjustableHudType(hud.type);
       setHudOverlay({
         type: isPhoneUpload
           ? 'phone-upload'
@@ -4262,8 +4876,13 @@ export default function App() {
         seq: Date.now(),
       });
       setIsSystemHudVisible(true);
-      if (hudVisibleTimerRef.current) clearTimeout(hudVisibleTimerRef.current);
-      hudVisibleTimerRef.current = setTimeout(() => setIsSystemHudVisible(false), hudDuration);
+      if (hudVisibleTimerRef.current) {
+        clearTimeout(hudVisibleTimerRef.current);
+        hudVisibleTimerRef.current = null;
+      }
+      if (!keepPaused) {
+        hudVisibleTimerRef.current = setTimeout(() => setIsSystemHudVisible(false), hudDuration);
+      }
       setIslandMode((curr) => {
         if (curr === 'expanded') return curr;
         // [Bedo Operator]
@@ -4277,19 +4896,27 @@ export default function App() {
           setPeekCopiedActionId(null);
           setPeekData(null);
         }
-        if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
-        hudTimerRef.current = setTimeout(() => {
-          setIslandMode((c) => (c === 'hud' ? resolvedCollapsedModeRef.current : c));
-        }, hudDuration);
+        if (hudTimerRef.current) {
+          clearTimeout(hudTimerRef.current);
+          hudTimerRef.current = null;
+        }
+        if (!keepPaused) {
+          hudTimerRef.current = setTimeout(() => {
+            setIslandMode((c) => (c === 'hud' ? resolvedCollapsedModeRef.current : c));
+          }, hudDuration);
+        }
         return 'hud';
       });
     });
 
-    const unsubWinNotif = window.twocode.onWindowsNotification?.(showIslandNotification);
+    const unsubWinNotif = window.twocode.onWindowsNotification?.((notif) => {
+      showIslandNotificationRef.current?.(notif);
+    });
 
     return () => {
       if (deferredCollapseTimerRef.current) clearTimeout(deferredCollapseTimerRef.current);
       if (unsubSettings) unsubSettings();
+      if (unsubMemoryPurge) unsubMemoryPurge();
       if (unsubEmotion) unsubEmotion();
       if (unsubShortcutAction) unsubShortcutAction();
       if (unsubBuddy) unsubBuddy();
@@ -4538,8 +5165,14 @@ export default function App() {
       clearTimeout(notifTimerRef.current);
       notifTimerRef.current = null;
     }
+    if (notifHoverLeaveTimerRef.current) {
+      clearTimeout(notifHoverLeaveTimerRef.current);
+      notifHoverLeaveTimerRef.current = null;
+    }
     notifRemainingMsRef.current = 0;
     isShowingNotifToastRef.current = false;
+    setIsNotifStackHovered(false);
+    setToastNotifStack([]);
     setBatteryAlertKind('low');
     setIslandMode('battery');
     playRoboSound('surprised', islandSettings.soundEffects !== false);
@@ -4587,6 +5220,8 @@ export default function App() {
       setPeekData(null);
       notifRemainingMsRef.current = 0;
       isShowingNotifToastRef.current = false;
+      setIsNotifStackHovered(false);
+      setToastNotifStack([]);
       setIslandMode(resolvedCollapsedModeRef.current);
       return;
     }
@@ -4664,6 +5299,7 @@ export default function App() {
     if (e) e.stopPropagation();
     if (!currentMedia.hasSession) return;
     suppressHoverCollapseUntilRef.current = Date.now() + 1500;
+    setLastTrackSkipDir('next');
     playRoboSound('tap', islandSettings.soundEffects !== false);
     dispatchMediaControl('next');
   };
@@ -4672,6 +5308,7 @@ export default function App() {
     if (e) e.stopPropagation();
     if (!currentMedia.hasSession) return;
     suppressHoverCollapseUntilRef.current = Date.now() + 1500;
+    setLastTrackSkipDir('prev');
     playRoboSound('tap', islandSettings.soundEffects !== false);
     dispatchMediaControl('prev');
   };
@@ -4690,18 +5327,63 @@ export default function App() {
     setTimerSeconds(mins * 60);
   };
 
-  const updateVolumeFromMouse = (clientX) => {
-    if (!volumeBarRef.current) return;
-    const rect = volumeBarRef.current.getBoundingClientRect();
-    const pct = Math.round(Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)));
-    if (pct > volumePercent) {
-      window.twocode?.adjustVolume('up');
-    } else if (pct < volumePercent) {
-      window.twocode?.adjustVolume('down');
+  const handlePopoverVolumePreview = useCallback((pct) => {
+    const clamped = clampVolumePercent(pct);
+    hudLocalAdjustRef.current = { type: 'volume', until: Date.now() + 450 };
+    setVolumePercent(clamped);
+    setIsMuted(clamped <= 0);
+    if (clamped > 0) lastNonZeroVolumeRef.current = clamped;
+  }, []);
+
+  const handlePopoverVolumeCommit = useCallback((pct) => {
+    const clamped = clampVolumePercent(pct);
+    handlePopoverVolumePreview(clamped);
+    window.twocode?.setVolume?.(clamped);
+  }, [handlePopoverVolumePreview]);
+
+  const handlePopoverToggleMute = useCallback(() => {
+    const next = resolveMuteToggle({
+      volumePercent,
+      isMuted,
+      lastNonZeroVolume: lastNonZeroVolumeRef.current,
+    });
+    hudLocalAdjustRef.current = { type: 'volume', until: Date.now() + 450 };
+    setVolumePercent(next.nextVolume);
+    setIsMuted(next.nextMuted);
+    lastNonZeroVolumeRef.current = next.nextLastNonZeroVolume;
+    if (next.action === 'set-volume') {
+      window.twocode?.setVolume?.(next.nextVolume);
+    } else {
+      window.twocode?.setVolumeMute?.(next.nextMuted);
     }
-    setVolumePercent(pct);
-    setIsMuted(pct === 0);
-  };
+  }, [volumePercent, isMuted]);
+
+  const handlePopoverVolumeDragChange = useCallback((dragging) => {
+    isVolumeDraggingRef.current = dragging;
+    if (dragging) {
+      suppressHoverCollapseUntilRef.current = Date.now() + 60_000;
+    } else {
+      suppressHoverCollapseUntilRef.current = Date.now() + 450;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!showMenu) return;
+    let cancelled = false;
+    window.twocode?.getVolume?.().then((audio) => {
+      if (cancelled || !audio || !audio.ok || isVolumeDraggingRef.current) return;
+      if (hudLocalAdjustRef.current.type === 'volume' && Date.now() < hudLocalAdjustRef.current.until) return;
+      if (typeof audio.value === 'number' && audio.value >= 0) {
+        const clamped = clampVolumePercent(audio.value);
+        setVolumePercent(clamped);
+        if (clamped > 0) lastNonZeroVolumeRef.current = clamped;
+      }
+      if (typeof audio.muted === 'boolean') setIsMuted(audio.muted);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showMenu]);
 
   const handleApprovalDecision = async (approved) => {
     if (!pendingApproval) return;
@@ -5057,21 +5739,6 @@ export default function App() {
     setModePrefs((prev) => toggleModeRule(prev, modeId, ruleKey));
   };
 
-  const handleVolumeClick = () => {
-    setIsMuted((m) => !m);
-    window.twocode?.adjustVolume('mute');
-  };
-
-  const handleVolumeWheel = (e) => {
-    if (e.deltaY < 0) {
-      setVolumePercent((v) => Math.min(100, v + 4));
-      window.twocode?.adjustVolume('up');
-    } else {
-      setVolumePercent((v) => Math.max(0, v - 4));
-      window.twocode?.adjustVolume('down');
-    }
-  };
-
   const handleAddShortcut = () => {
     window.twocode?.openSettingsWindow?.('apps');
   };
@@ -5084,7 +5751,7 @@ export default function App() {
     // { id: 'code', label: t('dock.agents'), icon: Terminal, badge: pendingApproval ? '!' : null },
     { id: 'robo', label: 'Bedo', icon: RoboDockIcon },
     { id: 'timer', label: t('dock.focus'), icon: Timer },
-    { id: 'sleep', label: t('dock.modes'), icon: Moon },
+    { id: 'sleep', label: t('dock.modes'), icon: ModesDockIcon },
     // { id: 'clips', label: t('dock.clips'), icon: Copy },
     { id: 'notes', label: t('dock.notes'), icon: FileText },
     { id: 'cal', label: t('dock.agenda'), icon: Calendar },
@@ -5202,6 +5869,24 @@ export default function App() {
         : /promotions|tanıtımlar|promosyon/.test(category);
     return categoryMatches;
   });
+  const handleOpenHistoryFromStack = useCallback(() => {
+    if (notifTimerRef.current) {
+      clearTimeout(notifTimerRef.current);
+      notifTimerRef.current = null;
+    }
+    if (notifHoverLeaveTimerRef.current) {
+      clearTimeout(notifHoverLeaveTimerRef.current);
+      notifHoverLeaveTimerRef.current = null;
+    }
+    notifRemainingMsRef.current = 0;
+    isShowingNotifToastRef.current = false;
+    setIsNotifStackHovered(false);
+    setToastNotifStack([]);
+    setShowMenu(false);
+    setNotificationHistory((items) => items.map((item) => ({ ...item, isRead: true })));
+    setIslandMode('expanded');
+    setNotificationHistoryOpen(true);
+  }, []);
   const openNotificationHistory = () => {
     setShowMenu(false);
     if (unreadNotificationCount > 0) {
@@ -5227,6 +5912,18 @@ export default function App() {
     window.twocode?.toggleAgendaEvent?.(eventId);
   };
 
+  const computedIslandScale = computeOptimalIslandScale({
+    islandSize: islandSettings.islandSize,
+    screenWidth,
+  });
+  const computedIslandBgOpacity = resolveShellBgOpacity(
+    islandSettings.theme,
+    islandSettings.islandSeeThrough ?? 4
+  );
+  const computedLightAmbientRgb = resolveLightAmbientRgb(
+    islandSettings.islandMusicColour !== false ? musicAccent.rgb : '110, 142, 185'
+  );
+
   return (
     <LanguageProvider language={islandSettings.language}>
     <div
@@ -5237,13 +5934,9 @@ export default function App() {
         if (isDraggingRuler && activeTab === 'timer') {
           updateRulerMinutes(e.clientX);
         }
-        if (isDraggingVolume && showMenu) {
-          updateVolumeFromMouse(e.clientX);
-        }
       }}
       onMouseUp={() => {
         setIsDraggingRuler(false);
-        setIsDraggingVolume(false);
       }}
     >
       <div
@@ -5255,16 +5948,11 @@ export default function App() {
             : ''
           }`}
         style={{
-          '--island-scale': computeOptimalIslandScale({
-            islandSize: islandSettings.islandSize,
-            screenWidth,
-          }),
-          '--island-bg-opacity': resolveShellBgOpacity(islandSettings.theme, islandSettings.islandSeeThrough ?? 4).toFixed(2),
+          '--island-scale': computedIslandScale,
+          '--island-bg-opacity': computedIslandBgOpacity.toFixed(2),
           '--music-accent-rgb': musicAccent.rgb,
           '--music-accent-hex': musicAccent.hex,
-          '--island-light-ambient-rgb': resolveLightAmbientRgb(
-            islandSettings.islandMusicColour !== false ? musicAccent.rgb : '110, 142, 185'
-          ),
+          '--island-light-ambient-rgb': computedLightAmbientRgb,
           '--notif-accent-rgb': notifBrand.rgb,
           '--notif-accent-hex': notifBrand.hex,
           '--notif-accent-secondary-rgb': notifBrand.secondaryRgb || notifBrand.rgb,
@@ -5303,6 +5991,7 @@ export default function App() {
           '--dynamic-peek-w': `${dynamicPeekSize.width}px`,
           '--dynamic-peek-h': `${dynamicPeekSize.height}px`,
           '--collapsed-base-w': `${collapsedBaseWidth}px`,
+          '--focus-dual-w': `${focusDualWidth}px`,
           ...(islandMode === 'peek' && peekData?.kind === 'color' ? {
             '--peek-accent-hex': peekData.accentHex || '#0A84FF',
             '--peek-accent-rgb': peekData.accentRgb || '10, 132, 255',
@@ -5326,6 +6015,7 @@ export default function App() {
           if (islandMode === 'operator-live' || isOperatorActive(operatorStateRef.current)) return;
           // [/Bedo Operator]
           if (islandMode === 'peek') return;
+          if (islandMode === 'hud' && isWheelAdjustableHudType(hudOverlay.type)) return;
           if (islandMode === 'bedo-live') return;
           if (islandMode === 'peek') return;
           if (islandSettings.islandOpenMode === 'On click') return;
@@ -5471,7 +6161,9 @@ export default function App() {
             }`}
           title={t('island.miniProgressTitle')}
         >
-          <MiniProgressBar liveMedia={liveMedia} active={islandMode === 'mini-progress'} />
+          {shouldMountCollapsedLayer('mini-progress', islandMode) && (
+            <MiniProgressBar liveMedia={liveMedia} active={islandMode === 'mini-progress'} />
+          )}
         </div>
 
         {/* ============================================================
@@ -5542,7 +6234,12 @@ export default function App() {
         {/* ============================================================
             COLLAPSED LAYER 2B: SYSTEM VOLUME / BRIGHTNESS HUD NOTCH
             ============================================================ */}
-        <div className={`morph-layer layer-hud ${hudOverlay.type === 'ghelper' ? 'is-ghelper' : ''} ${hudOverlay.type === 'phone-upload' ? `is-phone-upload phase-${hudOverlay.phase || 'done'}` : ''} ${hudOverlay.ghelper?.category === 'aura' ? `is-aura effect-${hudOverlay.ghelper.effectType || 'static'}` : ''} ${islandMode === 'hud' || (islandMode === 'expanded' && isSystemHudVisible) ? 'is-visible' : ''}`}>
+        <div
+          className={`morph-layer layer-hud ${hudOverlay.type === 'ghelper' ? 'is-ghelper' : ''} ${hudOverlay.type === 'phone-upload' ? `is-phone-upload phase-${hudOverlay.phase || 'done'}` : ''} ${hudOverlay.ghelper?.category === 'aura' ? `is-aura effect-${hudOverlay.ghelper.effectType || 'static'}` : ''} ${isWheelAdjustableHudType(hudOverlay.type) ? 'is-wheel-adjustable' : ''} ${isHudHovered ? 'is-hovered' : ''} ${islandMode === 'hud' || (islandMode === 'expanded' && isSystemHudVisible) ? 'is-visible' : ''}`}
+          onMouseEnter={() => handleHudHoverChange(true)}
+          onMouseLeave={() => handleHudHoverChange(false)}
+          onWheel={handleHudWheel}
+        >
           {hudOverlay.type === 'phone-upload' && hudOverlay.file ? (
             (() => {
               const f = hudOverlay.file;
@@ -5747,6 +6444,7 @@ export default function App() {
             Sleek, modern, uncluttered Dynamic Island notification
             ============================================================ */}
         <div className={`morph-layer layer-bedo-live ${islandMode === 'bedo-live' ? 'is-visible' : ''}`}>
+          {shouldMountCollapsedLayer('bedo-live', islandMode) && (
           <BedoIslandOverlay
             status={bedoStatus}
             micLevel={bedoMicLevel}
@@ -5779,10 +6477,12 @@ export default function App() {
               setIslandMode(resolvedCollapsedMode);
             }}
           />
+          )}
         </div>
 
         {/* [Bedo Operator] */}
         <div className={`morph-layer layer-operator-live ${islandMode === 'operator-live' ? 'is-visible' : ''}`}>
+          {shouldMountCollapsedLayer('operator-live', islandMode) && (
           <OperatorLiveStrip
             operatorState={operatorState}
             settings={islandSettings}
@@ -5849,72 +6549,76 @@ export default function App() {
               window.twocode?.operatorStopTask?.(source);
             }}
           />
+          )}
         </div>
         {/* [/Bedo Operator] */}
 
         <div
-          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(toastBanner) ? 'is-focus-complete' : ''}`}
+          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${isNotifStackHovered ? 'is-paused' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(activeToastBanner) ? 'is-focus-complete' : ''}`}
           role="button"
           tabIndex={0}
           title={t('topbar.openApp')}
-          style={{ '--notif-stay-ms': `${notifRemainingMsRef.current || 4500}ms` }}
-          onMouseEnter={() => {
-            if (!isShowingNotifToastRef.current || !notifTimerRef.current) return;
-            clearTimeout(notifTimerRef.current);
-            notifTimerRef.current = null;
-            notifRemainingMsRef.current = Math.max(
-              0,
-              notifRemainingMsRef.current - (Date.now() - notifTimerStartedAtRef.current)
-            );
-          }}
-          onMouseLeave={() => {
-            if (!isShowingNotifToastRef.current || notifTimerRef.current) return;
-            const remainingMs = Math.max(900, notifRemainingMsRef.current);
-            const prevMode = notifPrevModeRef.current;
-            notifTimerStartedAtRef.current = Date.now();
-            notifTimerRef.current = setTimeout(() => {
-              isShowingNotifToastRef.current = false;
-              notifRemainingMsRef.current = 0;
-              notifTimerRef.current = null;
-              setIslandMode(
-                resolvePostToastMode({
-                  prevMode,
-                  resolvedCollapsedMode: resolvedCollapsedModeRef.current,
-                })
-              );
-            }, remainingMs);
+          style={{ '--notif-stay-ms': `${toastStayMs}ms` }}
+          onMouseEnter={() => handleToastStackHoverChange(true)}
+          onMouseLeave={() => handleToastStackHoverChange(false)}
+          onWheel={(event) => {
+            if (toastNotifStack.length <= 1) return;
+            event.stopPropagation();
+            handleCycleToastStack(event.deltaY >= 0 ? 1 : -1);
           }}
           onClick={(event) => {
             event.stopPropagation();
-            openNotification(toastBanner);
+            openNotification(activeToastBanner);
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
               event.stopPropagation();
-              openNotification(toastBanner);
+              openNotification(activeToastBanner);
             }
           }}
         >
+          {shouldMountCollapsedLayer('notif-toast', islandMode) && (
           <NotifToastContent
+            notifKey={activeToastBanner.id || activeToastBanner.title}
             avatarNode={
               <NotificationAvatar
-                banner={toastBanner}
+                banner={activeToastBanner}
                 brand={notifBrand.brand}
                 presentation={notifPresentation}
                 roboAppearance={islandSettings}
               />
             }
             presentation={notifPresentation}
+            stackCount={toastNotifStack.length}
+            trailingPreviewNodes={toastNotifStack.slice(1, 3).map((item) => {
+              const accent = resolveNotifBrand(item, item?.logoAccent);
+              return (
+                <NotifBrandIcon
+                  key={item.id}
+                  brand={accent?.brand}
+                  logo={item.logo}
+                  appName={item.app}
+                  banner={item}
+                  roboAppearance={islandSettings}
+                />
+              );
+            })}
+            onCycleStack={() => handleCycleToastStack(1)}
+            onDismiss={() => handleDismissToastNotification(activeToastBanner.id)}
+            dismissLabel={t('notif.dismissAria')}
+            cycleLabel={t('notif.stackCycleTitle')}
             trailingNode={
-              isFocusCompletionNotification(toastBanner) && toastBanner.durationLabel ? (
-                <span className="focus-complete-pill">{toastBanner.durationLabel}</span>
+              isFocusCompletionNotification(activeToastBanner) && activeToastBanner.durationLabel ? (
+                <span className="focus-complete-pill">{activeToastBanner.durationLabel}</span>
               ) : null
             }
           />
+          )}
         </div>
 
         <div className={`morph-layer layer-peek ${islandMode === 'peek' && peekData ? 'is-visible' : ''}`}>
+          {shouldMountCollapsedLayer('peek', islandMode, Boolean(islandMode === 'peek' && peekData)) && (
           <PeekCard
             data={peekData}
             lang={langCode}
@@ -5925,6 +6629,7 @@ export default function App() {
             onAction={handlePeekAction}
             onDismiss={() => dismissPeek({ restoreCollapsed: true })}
           />
+          )}
         </div>
 
         {/* ============================================================
@@ -5983,21 +6688,28 @@ export default function App() {
           className={`morph-layer layer-focus-bar ${islandMode === 'focus-bar' || islandMode === 'focus-bar-media' ? 'is-visible' : ''
             }`}
         >
-          <div className="focus-notch-ring-wrap">
-            <svg width="22" height="22" viewBox="0 0 22 22">
-              <circle
-                cx="11"
-                cy="11"
-                r="8.5"
-                fill="none"
-                stroke="#b085f5"
-                strokeWidth="2.8"
-              />
-            </svg>
-          </div>
-          <span className="focus-notch-countdown">
-            {formatTimerBig(timerSeconds)}
-          </span>
+          {shouldMountCollapsedLayer('focus-bar', islandMode, islandMode === 'focus-bar-media') && (
+          <FocusCompactBar
+            timerSeconds={timerSeconds}
+            focusMinutes={focusMinutes}
+            formattedTime={formatTimerBig(timerSeconds)}
+            mediaActive={islandMode === 'focus-bar-media'}
+            mediaPeeking={focusMediaPeeking}
+            currentMedia={currentMedia}
+            musicAccent={musicAccent}
+            islandMusicColour={islandSettings.islandMusicColour !== false}
+            onOpenMusic={(e) => {
+              e.stopPropagation();
+              setActiveTab('music');
+              setIslandMode('expanded');
+            }}
+            onOpenFocus={(e) => {
+              e.stopPropagation();
+              setActiveTab('timer');
+              setIslandMode('expanded');
+            }}
+          />
+          )}
         </div>
 
         {/* ============================================================
@@ -6013,6 +6725,12 @@ export default function App() {
             active={islandMode === 'expanded' && Boolean(currentMedia?.hasSession)}
             thumbnail={currentMedia?.thumbnail}
             isPlaying={Boolean(currentMedia?.isPlaying)}
+            trackKey={
+              currentMedia?.hasSession
+                ? `${currentMedia.title || ''}__${currentMedia.artist || ''}`
+                : ''
+            }
+            direction={lastTrackSkipDir}
           />
           {/* TOP STATUS BAR */}
           {!tourActive && (activeTab !== 'robo' || Boolean(islandOverlay)) && (
@@ -6021,18 +6739,28 @@ export default function App() {
               {islandOverlay === 'all-apps' ? (
                 <button
                   type="button"
-                  className="topbar-apps-back-title"
-                  onClick={() => setIslandOverlay(null)}
+                  className="topbar-apps-back-btn"
+                  aria-label={t('allApps.backAria')}
+                  onClick={() => {
+                    playRoboSound('tap', islandSettings.soundEffects !== false);
+                    setIslandOverlay(null);
+                  }}
                 >
-                  Apps
+                  <ChevronLeft size={13} strokeWidth={2.5} />
+                  <span>{t('allApps.title')}</span>
                 </button>
               ) : islandOverlay === 'mirror' ? (
                 <button
                   type="button"
-                  className="topbar-apps-back-title"
-                  onClick={() => setIslandOverlay(null)}
+                  className="topbar-apps-back-btn"
+                  aria-label={t('common.close')}
+                  onClick={() => {
+                    playRoboSound('tap', islandSettings.soundEffects !== false);
+                    setIslandOverlay(null);
+                  }}
                 >
-                  ← Mirror
+                  <ChevronLeft size={13} strokeWidth={2.5} />
+                  <span>{t('live.mirror')}</span>
                 </button>
               ) : (
                 <>
@@ -6260,7 +6988,7 @@ export default function App() {
               </div>
             )}
 
-            <div className="topbar-center">
+            <div className={`topbar-center ${bedoEmitPulse ? 'is-emitting-notif' : ''} ${bellAbsorbPulse ? 'is-receiving-notif' : ''}`}>
               {(islandOverlay || roboReaction ||
                 (activeTab !== 'code' && activeTab !== 'robo')) && (
                   <RoboEyes
@@ -6347,7 +7075,7 @@ export default function App() {
                   <button
                     ref={notificationHistoryTriggerRef}
                     type="button"
-                    className={`topbar-notifications-btn ${notificationHistoryOpen ? 'is-open' : ''} ${unreadNotificationCount ? 'has-unread' : ''}`}
+                    className={`topbar-notifications-btn ${notificationHistoryOpen ? 'is-open' : ''} ${unreadNotificationCount ? 'has-unread' : ''} ${bellAbsorbPulse ? 'is-absorbing' : ''}`}
                     onClick={(event) => {
                       event.stopPropagation();
                       playRoboSound('tap', islandSettings.soundEffects !== false);
@@ -6362,6 +7090,22 @@ export default function App() {
                     {unreadNotificationCount > 0 && <span className="notification-count-badge">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
                   </button>
                 </>
+              )}
+              {islandOverlay === 'all-apps' && (
+                <button
+                  type="button"
+                  className="topbar-apps-manage-btn"
+                  title={t('allApps.manageApps')}
+                  aria-label={t('allApps.manageApps')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    playRoboSound('tap', islandSettings.soundEffects !== false);
+                    window.twocode?.openSettingsWindow?.('apps');
+                    setIslandOverlay(null);
+                  }}
+                >
+                  <Plus size={14} strokeWidth={2.3} />
+                </button>
               )}
               <button
                 type="button"
@@ -6380,186 +7124,111 @@ export default function App() {
             </div>
 
             {/* ============================================================
-                EXACT TWOCODE `•••` POPOVER MENU
-                Spans down to bottom navbar area; robust backdrop dismiss
+                CONTROL CENTER `•••` POPOVER MENU
                 ============================================================ */}
             {showMenu && (
-              <>
-                <div
-                  className="twocode-popover-backdrop"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowMenu(false);
-                    setQuitConfirming(false);
-                  }}
-                  onContextMenu={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    setShowMenu(false);
-                    setQuitConfirming(false);
-                  }}
-                />
-                <div
-                  className="twocode-dots-popover"
-                  onClick={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  {/* Volume Slider Bar */}
-                  <div
-                    ref={volumeBarRef}
-                    className="popover-volume-slider"
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      setIsDraggingVolume(true);
-                      updateVolumeFromMouse(e.clientX);
-                    }}
-                  >
-                    <div
-                      className="popover-volume-fill"
-                      style={{ width: `${isMuted ? 0 : volumePercent}%` }}
-                    />
-                    <div className="popover-volume-icon">
-                      {isMuted || volumePercent === 0 ? (
-                        <VolumeX size={16} strokeWidth={2.3} />
-                      ) : (
-                        <Volume2 size={16} strokeWidth={2.3} />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 3x2 Action Tiles Grid */}
-                  <div className="popover-tiles-grid">
-                    <button
-                      type="button"
-                      className="popover-tile-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playRoboSound('tap', islandSettings.soundEffects !== false);
-                        setIslandOverlay('all-apps');
-                        setShowMenu(false);
-                      }}
-                    >
-                      <LayoutGrid size={17} strokeWidth={2} />
-                      <span>{t('menu.allApps')}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="popover-tile-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playRoboSound('tap', islandSettings.soundEffects !== false);
-                        setIslandOverlay('customize-carousel');
-                        setShowMenu(false);
-                      }}
-                    >
-                      <Pencil size={17} strokeWidth={2} />
-                      <span>{t('menu.customize')}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="popover-tile-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playRoboSound('tap', islandSettings.soundEffects !== false);
-                        window.twocode?.openSettingsWindow?.('home');
-                        setShowMenu(false);
-                      }}
-                    >
-                      <Settings size={17} strokeWidth={2} />
-                      <span>{t('menu.settings')}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`popover-tile-btn update-tile ${
-                        updateState.state === 'downloaded'
-                          ? 'is-update-ready'
-                          : updateState.state === 'checking' || updateState.state === 'downloading'
-                            ? 'is-update-busy'
-                            : ''
-                      }`}
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        playRoboSound('tap', islandSettings.soundEffects !== false);
-                        if (updateState.state === 'downloaded') {
-                          window.twocode?.installUpdate?.();
-                          return;
-                        }
-                        if (updateState.state === 'checking' || updateState.state === 'downloading') {
-                          return;
-                        }
-                        setUpdateState((prev) => ({ ...prev, state: 'checking' }));
-                        const res = await window.twocode?.checkForUpdates?.();
-                        if (!res?.ok) {
-                          setUpdateState((prev) => ({ ...prev, state: 'up-to-date' }));
-                          setTimeout(() => {
-                            setUpdateState((prev) => (prev.state === 'up-to-date' ? { ...prev, state: 'idle' } : prev));
-                          }, 3000);
-                        }
-                      }}
-                    >
-                      <RotateCw
-                        size={17}
-                        strokeWidth={2}
-                        className={
-                          updateState.state === 'checking' || updateState.state === 'downloading'
-                            ? 'spin-icon'
-                            : ''
-                        }
-                      />
-                      <span>
-                        {updateState.state === 'downloaded'
-                          ? (langCode === 'tr' ? `v${updateState.version} Kur` : `Install v${updateState.version}`)
-                          : updateState.state === 'downloading'
-                            ? `%${updateState.percent || 0}`
-                            : updateState.state === 'checking'
-                              ? (langCode === 'tr' ? 'Kontrol...' : 'Checking...')
-                              : updateState.state === 'up-to-date'
-                                ? (langCode === 'tr' ? 'Güncel' : 'Up to date')
-                                : t('menu.updates')}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="popover-tile-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playRoboSound('tap', islandSettings.soundEffects !== false);
-                        setShowMenu(false);
-                        setIslandMode(resolvedCollapsedMode);
-                      }}
-                    >
-                      <ChevronUp size={18} strokeWidth={2.2} />
-                      <span>{t('menu.foldIn')}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`popover-tile-btn quit-tile ${quitConfirming ? 'is-confirming' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!quitConfirming) {
-                          playRoboSound('tap', islandSettings.soundEffects !== false);
-                          setQuitConfirming(true);
-                        } else {
-                          window.twocode?.quitApp();
-                        }
-                      }}
-                    >
-                      <Power size={17} strokeWidth={2} color="#ef4444" />
-                      <span style={{ color: '#ef4444' }}>{quitConfirming ? t('menu.sure') : t('menu.quit')}</span>
-                    </button>
-                  </div>
-                </div>
-              </>
+              <ControlCenterMenuPopover
+                volumePercent={volumePercent}
+                isMuted={isMuted}
+                onVolumeChange={handlePopoverVolumePreview}
+                onVolumeCommit={handlePopoverVolumeCommit}
+                onToggleMute={handlePopoverToggleMute}
+                onVolumeDragStateChange={handlePopoverVolumeDragChange}
+                updateState={updateState}
+                quitConfirming={quitConfirming}
+                langCode={langCode}
+                t={t}
+                onClose={() => {
+                  setShowMenu(false);
+                  setQuitConfirming(false);
+                }}
+                onOpenAllApps={() => {
+                  playRoboSound('tap', islandSettings.soundEffects !== false);
+                  setIslandOverlay('all-apps');
+                  setShowMenu(false);
+                }}
+                onOpenCustomize={() => {
+                  playRoboSound('tap', islandSettings.soundEffects !== false);
+                  setIslandOverlay('customize-carousel');
+                  setShowMenu(false);
+                }}
+                onOpenSettings={() => {
+                  playRoboSound('tap', islandSettings.soundEffects !== false);
+                  window.twocode?.openSettingsWindow?.('home');
+                  setShowMenu(false);
+                }}
+                onCheckUpdates={async () => {
+                  playRoboSound('tap', islandSettings.soundEffects !== false);
+                  if (updateState.state === 'downloaded') {
+                    window.twocode?.installUpdate?.();
+                    return;
+                  }
+                  if (updateState.state === 'checking' || updateState.state === 'downloading') {
+                    return;
+                  }
+                  setUpdateState((prev) => ({ ...prev, state: 'checking' }));
+                  const res = await window.twocode?.checkForUpdates?.();
+                  if (!res?.ok) {
+                    setUpdateState((prev) => ({ ...prev, state: 'up-to-date' }));
+                    setTimeout(() => {
+                      setUpdateState((prev) => (prev.state === 'up-to-date' ? { ...prev, state: 'idle' } : prev));
+                    }, 3000);
+                  }
+                }}
+                onFoldIn={() => {
+                  playRoboSound('tap', islandSettings.soundEffects !== false);
+                  setShowMenu(false);
+                  setIslandMode(resolvedCollapsedMode);
+                }}
+                onQuitClick={() => {
+                  if (!quitConfirming) {
+                    playRoboSound('tap', islandSettings.soundEffects !== false);
+                    setQuitConfirming(true);
+                  } else {
+                    window.twocode?.quitApp();
+                  }
+                }}
+              />
             )}
           </header>
           )}
 
+          <ExpandedNotifCurtain
+            visible={isExpandedCurtainVisible}
+            items={expandedNotifStack}
+            stayMs={expandedNotifStayMs}
+            isPaused={isExpandedCurtainHovered}
+            langCode={langCode}
+            t={t}
+            resolveBrand={resolveNotifBrand}
+            resolvePresentation={resolveNotificationPresentation}
+            renderAvatar={(item, accent, cardPresentation) => (
+              <NotificationAvatar
+                banner={item}
+                brand={accent?.brand}
+                presentation={cardPresentation}
+                roboAppearance={islandSettings}
+              />
+            )}
+            renderMiniIcon={(item, accent) => (
+              <NotifBrandIcon
+                brand={accent?.brand}
+                logo={item.logo}
+                appName={item.app}
+                banner={item}
+                roboAppearance={islandSettings}
+              />
+            )}
+            renderText={(text) => <NotificationText text={text} />}
+            onHoverChange={handleExpandedCurtainHoverChange}
+            onOpenNotification={openNotification}
+            onDismissNotification={handleDismissExpandedNotification}
+            onCycleStack={handleCycleExpandedStack}
+            onOpenHistory={handleOpenHistoryFromStack}
+          />
+
           {notificationHistoryOpen && (
+            <Suspense fallback={null}>
             <NotificationHistoryPanel
               panelRef={notificationHistoryPanelRef}
               items={notificationHistory}
@@ -6588,6 +7257,7 @@ export default function App() {
               onPreviewLeave={hideNotifPreview}
               onListScroll={hideNotifPreview}
             />
+            </Suspense>
           )}
 
           {updateBanner && (
@@ -6672,6 +7342,7 @@ export default function App() {
               </div>
             </div>
           ) : tourActive ? (
+            <Suspense fallback={null}>
             <BedoTourOverlay
               open={tourActive}
               langCode={langCode}
@@ -6683,6 +7354,7 @@ export default function App() {
               onComplete={finishIslandTour}
               onSkip={finishIslandTour}
             />
+            </Suspense>
           ) : showIslandWelcome ? (
             <div className="island-welcome-screen">
               <div className="island-welcome-glow" aria-hidden="true" />
@@ -6775,131 +7447,74 @@ export default function App() {
                 </button>
               </div>
             </div>
-          ) : islandOverlay === 'all-apps' ? (() => {
-            const builtInApps = [
-              { id: 'music', label: t('allApps.music'), icon: Music, action: () => { setActiveTab('music'); setIslandOverlay(null); } },
-              { id: 'drop', label: t('allApps.drop'), icon: UploadCloud, action: () => { setActiveTab('drop'); setIslandOverlay(null); } },
-              { id: 'robo', label: 'Bedo', isRoboEyes: true, action: () => { setActiveTab('robo'); setSelectedAiProvider('Bedo'); setIslandOverlay(null); if (bedoStatus.paused) window.twocode?.bedoSetPaused?.(false); } },
-              { id: 'timer', label: t('allApps.focus'), icon: Timer, action: () => { setActiveTab('timer'); setIslandOverlay(null); } },
-              // { id: 'clips', label: t('allApps.clipboard'), icon: Copy, action: () => { setActiveTab('clips'); setIslandOverlay(null); } },
-              { id: 'notes', label: t('allApps.note'), icon: FileText, action: () => { setActiveTab('notes'); setIslandOverlay(null); } },
-              { id: 'cal', label: t('allApps.calendar'), icon: Calendar, action: () => { setActiveTab('cal'); setIslandOverlay(null); } },
-              { id: 'mirror', label: t('allApps.mirror'), icon: Video, action: () => { setIslandOverlay('mirror'); } },
-              { id: 'settings', label: t('allApps.settings'), icon: Settings, action: () => { window.twocode?.openSettingsWindow?.('home'); setIslandOverlay(null); } },
-            ];
-            const shortcutItems = shortcuts.map((sc) => ({
-              id: `sc-${sc.id}`,
-              label: sc.name,
-              shortcut: sc,
-              action: () => {
+          ) : islandOverlay === 'all-apps' ? (
+            <Suspense fallback={null}>
+            <AllAppsOverlay
+              shortcuts={shortcuts}
+              activeTab={activeTab}
+              currentMedia={currentMedia}
+              timerRunning={timerRunning}
+              now={now}
+              islandSettings={islandSettings}
+              langCode={langCode}
+              t={t}
+              onTapSound={() => playRoboSound('tap', islandSettings.soundEffects !== false)}
+              onDismissMenu={() => setShowMenu(false)}
+              onClose={() => setIslandOverlay(null)}
+              onManageApps={() => {
+                window.twocode?.openSettingsWindow?.('apps');
+                setIslandOverlay(null);
+              }}
+              onOpenShortcut={(sc) => {
                 triggerRoboReaction('app-open', 2, 1050);
                 window.twocode?.openApp(sc);
                 setIslandOverlay(null);
-              },
-            }));
-            const allItems = [...builtInApps, ...shortcutItems];
-            const perPage = 12;
-            const totalPages = Math.max(1, Math.ceil(allItems.length / perPage));
-            const safePage = Math.min(allAppsPage, totalPages - 1);
-            const pageItems = allItems.slice(safePage * perPage, (safePage + 1) * perPage);
-            const goPage = (nextPage) => {
-              const clamped = Math.max(0, Math.min(totalPages - 1, nextPage));
-              if (clamped === safePage) return;
-              setAllAppsDir(clamped > safePage ? 1 : -1);
-              setAllAppsPage(clamped);
-            };
-            return (
-              <div className="all-apps-overlay-view is-paginated" onClick={() => setShowMenu(false)}>
-                {totalPages > 1 && (
-                  <button
-                    type="button"
-                    className="all-apps-nav-btn is-prev"
-                    disabled={safePage === 0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      goPage(safePage - 1);
-                    }}
-                    aria-label="Önceki sayfa"
-                  >
-                    <ChevronLeft size={15} strokeWidth={2.2} />
-                  </button>
-                )}
-
-                <div className="all-apps-stage">
-                  <AnimatePresence mode="wait" custom={allAppsDir}>
-                    <motion.div
-                      key={`all-apps-page-${safePage}`}
-                      className="all-apps-grid"
-                      custom={allAppsDir}
-                      initial={{ opacity: 0, x: allAppsDir * 32 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -allAppsDir * 32 }}
-                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      {pageItems.map((appItem) => {
-                        const AppIcon = appItem.icon;
-                        return (
-                          <button
-                            key={appItem.id}
-                            type="button"
-                            className="all-apps-cell"
-                            onClick={() => {
-                              playRoboSound('tap', islandSettings.soundEffects !== false);
-                              appItem.action();
-                            }}
-                          >
-                            <div className="all-apps-squircle">
-                              {appItem.isRoboEyes ? (
-                                <div className="mini-squircle-eyes">
-                                  <i />
-                                  <i />
-                                </div>
-                              ) : appItem.shortcut ? (
-                                <RealAppIcon sc={appItem.shortcut} size={22} />
-                              ) : (
-                                <AppIcon size={18} strokeWidth={1.9} />
-                              )}
-                            </div>
-                            <span className="all-apps-label">{appItem.label}</span>
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-
-                {totalPages > 1 && (
-                  <button
-                    type="button"
-                    className="all-apps-nav-btn is-next"
-                    disabled={safePage >= totalPages - 1}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      goPage(safePage + 1);
-                    }}
-                    aria-label="Sonraki sayfa"
-                  >
-                    <ChevronRight size={15} strokeWidth={2.2} />
-                  </button>
-                )}
-
-                {totalPages > 1 && (
-                  <div className="all-apps-page-dots" aria-hidden="true">
-                    {Array.from({ length: totalPages }).map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={`all-apps-page-dot ${idx === safePage ? 'is-active' : ''}`}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })() : islandOverlay === 'mirror' ? (
+              }}
+              onSelectBuiltIn={(appId) => {
+                if (appId === 'music') {
+                  setActiveTab('music');
+                  setIslandOverlay(null);
+                } else if (appId === 'drop') {
+                  setActiveTab('drop');
+                  setIslandOverlay(null);
+                } else if (appId === 'robo') {
+                  setActiveTab('robo');
+                  setSelectedAiProvider('Bedo');
+                  setIslandOverlay(null);
+                  if (bedoStatus.paused) window.twocode?.bedoSetPaused?.(false);
+                } else if (appId === 'timer') {
+                  setActiveTab('timer');
+                  setIslandOverlay(null);
+                } else if (appId === 'notes') {
+                  setActiveTab('notes');
+                  setIslandOverlay(null);
+                } else if (appId === 'cal') {
+                  setActiveTab('cal');
+                  setIslandOverlay(null);
+                } else if (appId === 'mirror') {
+                  setIslandOverlay('mirror');
+                } else if (appId === 'settings') {
+                  window.twocode?.openSettingsWindow?.('home');
+                  setIslandOverlay(null);
+                }
+              }}
+            />
+            </Suspense>
+          ) : islandOverlay === 'mirror' ? (
+            <Suspense fallback={null}>
             <MirrorOverlay
               onClose={() => setIslandOverlay(null)}
               soundEnabled={islandSettings.soundEffects !== false}
+              roboAppearance={{
+                outfit: islandSettings.outfit || 'None',
+                bodyColor: islandSettings.bodyColor || 'Night',
+                eyeColorHex: islandSettings.eyeColorHex || '#ffffff',
+                seasonalOutfits: Boolean(islandSettings.seasonalOutfits),
+                countryCode: islandSettings.countryCode || 'AUTO',
+                blinkingEnabled: islandSettings.blinkingEnabled !== false,
+              }}
             />
+            </Suspense>
           ) : (
             <>
               {/* MAIN TAB CONTENT AREA */}
@@ -6965,7 +7580,7 @@ export default function App() {
                             clockDisplay={clockDisplay}
                             clockFontIndex={clockFontIndex}
                             clockColor={effectiveClockColor}
-                            clockScale={clockScale}
+                            clockSizePercent={clockSizePercent}
                             timerRunning={timerRunning}
                             timerSeconds={timerSeconds}
                             currentMedia={currentMedia}
@@ -6979,7 +7594,7 @@ export default function App() {
                             suffix={clockDisplay.suffix}
                             fontIndex={clockFontIndex}
                             color={effectiveClockColor}
-                            scale={clockScale}
+                            sizePercent={clockSizePercent}
                           />
                           <div className="home-cards-row">
                             <div className={`home-card jobs-card bedo-home-card ${bedoStatus.paused ? 'is-sleeping' : ''}`}>
@@ -7031,7 +7646,7 @@ export default function App() {
                             <div className="home-card focus-mini-card">
                               <div className="home-card-meta">
                                 <strong className="home-card-big mono">{formatTimerBig(timerSeconds)}</strong>
-                                <span className="home-card-sub">{timerRunning ? t('home.focusRunning') : t('home.focusReady')}</span>
+                                <span className="home-card-sub">{t('home.focusLabel')}</span>
                               </div>
                               <span className="circle-white-btn">
                                 {timerRunning ? (
@@ -7130,7 +7745,7 @@ export default function App() {
                             clockDisplay={clockDisplay}
                             clockFontIndex={clockFontIndex}
                             clockColor={effectiveClockColor}
-                            clockScale={clockScale}
+                            clockSizePercent={clockSizePercent}
                             timerRunning={timerRunning}
                             timerSeconds={timerSeconds}
                             currentMedia={currentMedia}
@@ -7144,157 +7759,51 @@ export default function App() {
                           suffix={clockDisplay.suffix}
                           fontIndex={clockFontIndex}
                           color={effectiveClockColor}
-                          scale={clockScale}
-                          onClick={() => {
-                            if (isCustomizingClock) setShowClockAdvanced(false);
-                            setIsCustomizingClock((value) => !value);
-                          }}
+                          sizePercent={clockSizePercent}
+                          onClick={() => setIsCustomizingClock((value) => !value)}
                         />
 
                         {isCustomizingClock ? (
-                          <div className="clock-customizer-panel">
-                            <div className="customizer-row-top">
-                              <div className="clock-font-pills">
-                                {[
-                                  { idx: 0, cls: 'font-serif-bold' },
-                                  { idx: 1, cls: 'font-condensed' },
-                                  { idx: 2, cls: 'font-editorial' },
-                                  { idx: 3, cls: 'font-mono-dot' },
-                                  { idx: 4, cls: 'font-script' },
-                                ].map((f) => (
-                                  <button
-                                    key={f.idx}
-                                    type="button"
-                                    className={`font-preview-pill ${f.cls} ${clockFontIndex === f.idx ? 'is-selected' : ''
-                                      }`}
-                                    style={{ fontFamily: CLOCK_FONT_FAMILIES[f.idx] }}
-                                    onClick={() => setClockFontIndex(f.idx)}
-                                  >
-                                    12
-                                  </button>
-                                ))}
-                              </div>
-
-                              <div className="clock-size-control">
-                                <input
-                                  type="range"
-                                  min="0.78"
-                                  max="1"
-                                  step="0.01"
-                                  value={clockScale}
-                                  onChange={(e) => setClockScale(parseFloat(e.target.value))}
-                                  className="clock-size-slider"
-                                  aria-label={t('customizer.clockSize')}
-                                />
-                                <button type="button" className="clock-size-value" title={t('customizer.resetSize')} onClick={() => setClockScale(1)}>
-                                  {Math.round(clockScale * 100)}%
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="customizer-row-bottom">
-                              <div className="clock-color-swatches">
-                                {CLOCK_COLORS.map((hex) => (
-                                  <button
-                                    key={hex}
-                                    type="button"
-                                    className={`color-swatch-circle ${userPickedClockColor && clockColor === hex
-                                      ? 'is-selected'
-                                      : ''
-                                      }`}
-                                    style={{ background: hex }}
-                                    aria-label={t('customizer.clockColor', { hex })}
-                                    aria-pressed={userPickedClockColor && clockColor === hex}
-                                    onClick={() => {
-                                      setClockColor(hex);
-                                      setUserPickedClockColor(true);
-                                    }}
-                                  />
-                                ))}
-                                <button
-                                  type="button"
-                                  className={`color-swatch-circle rainbow-wheel ${!userPickedClockColor ? 'is-selected' : ''
-                                    }`}
-                                  onClick={() => {
-                                    setUserPickedClockColor(false);
-                                    setClockColor('#7ea6d8');
-                                  }}
-                                  title={t('customizer.coverAdaptive')}
-                                  aria-label={t('customizer.coverAdaptive')}
-                                />
-                                <label className={`color-swatch-custom ${userPickedClockColor && !CLOCK_COLORS.includes(clockColor) ? 'is-selected' : ''}`} title={t('customizer.pickCustomColor')}>
-                                  <input
-                                    type="color"
-                                    value={clockColor}
-                                    aria-label={t('customizer.pickCustomColorAria')}
-                                    onChange={(event) => {
-                                      setClockColor(event.target.value);
-                                      setUserPickedClockColor(true);
-                                    }}
-                                  />
-                                  <span>＋</span>
-                                </label>
-                              </div>
-
-                              <div className="customizer-actions">
-                                <button
-                                  type="button"
-                                  className={`customizer-advanced-btn ${showClockAdvanced ? 'is-open' : ''}`}
-                                  aria-expanded={showClockAdvanced}
-                                  onClick={() => setShowClockAdvanced((value) => !value)}
-                                  title={t('customizer.detailsTitle')}
-                                >
-                                  <Settings size={14} />
-                                  <span>{t('customizer.details')}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="customizer-add-app-btn"
-                                  onClick={() => handleAddShortcut()}
-                                  title={t('customizer.addApp')}
-                                  aria-label={t('customizer.addApp')}
-                                >
-                                  <Plus size={17} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="customizer-done-btn"
-                                  onClick={() => {
-                                    setShowClockAdvanced(false);
-                                    setIsCustomizingClock(false);
-                                  }}
-                                >
-                                  {t('customizer.done')}
-                                </button>
-                              </div>
-                            </div>
-
-                            {showClockAdvanced && (
-                              <div className="clock-advanced-options">
-                                <span>{t('customizer.clockFormat')}</span>
-                                <div className="clock-time-options" aria-label={t('customizer.clockFormat')}>
-                                  <button
-                                    type="button"
-                                    className={clock24Hour ? 'is-selected' : ''}
-                                    aria-pressed={clock24Hour}
-                                    onClick={() => setClock24Hour(true)}
-                                  >{t('customizer.24h')}</button>
-                                  <button
-                                    type="button"
-                                    className={!clock24Hour ? 'is-selected' : ''}
-                                    aria-pressed={!clock24Hour}
-                                    onClick={() => setClock24Hour(false)}
-                                  >{t('customizer.12h')}</button>
-                                  <button
-                                    type="button"
-                                    className={clockShowSeconds ? 'is-selected' : ''}
-                                    aria-pressed={clockShowSeconds}
-                                    onClick={() => setClockShowSeconds((value) => !value)}
-                                  >{t('customizer.seconds')}</button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
+                          <Suspense fallback={null}>
+                          <ClockCustomizerPanel
+                            clockFontIndex={clockFontIndex}
+                            onSelectFont={setClockFontIndex}
+                            textFontIndex={textFontIndex}
+                            onSelectTextFont={handleSelectTextFont}
+                            clockSizePercent={clockSizePercent}
+                            onChangeSizePercent={setClockSizePercent}
+                            onResetSize={() => setClockSizePercent(DEFAULT_CLOCK_SIZE_PERCENT)}
+                            clockColor={clockColor}
+                            userPickedClockColor={userPickedClockColor}
+                            onSelectPresetColor={(hex) => {
+                              setClockColor(hex);
+                              setUserPickedClockColor(true);
+                            }}
+                            onSelectAdaptiveColor={() => {
+                              setUserPickedClockColor(false);
+                              setClockColor('#7ea6d8');
+                            }}
+                            onSelectCustomColor={(hex) => {
+                              setClockColor(hex);
+                              setUserPickedClockColor(true);
+                            }}
+                            clock24Hour={clock24Hour}
+                            onChangeClock24Hour={setClock24Hour}
+                            clockShowSeconds={clockShowSeconds}
+                            onToggleShowSeconds={() => setClockShowSeconds((value) => !value)}
+                            onResetAll={() => {
+                              setClockFontIndex(CLOCK_DEFAULT_PREFERENCES.fontIndex);
+                              handleSelectTextFont(CLOCK_DEFAULT_PREFERENCES.textFontIndex);
+                              setClockSizePercent(CLOCK_DEFAULT_PREFERENCES.sizePercent);
+                              setUserPickedClockColor(false);
+                              setClockColor('#7ea6d8');
+                              setClock24Hour(CLOCK_DEFAULT_PREFERENCES.clock24Hour);
+                              setClockShowSeconds(CLOCK_DEFAULT_PREFERENCES.clockShowSeconds);
+                            }}
+                            onDone={() => setIsCustomizingClock(false)}
+                            t={t}
+                          />
+                          </Suspense>
                         ) : (
                           <>
                             <HomeLiveAndContextStrip
@@ -7494,7 +8003,7 @@ export default function App() {
                                     {formatTimerBig(timerSeconds)}
                                   </strong>
                                   <span className="home-card-sub">
-                                    {timerRunning ? t('home.focusRunning') : t('home.focusReady')}
+                                    {t('home.focusLabel')}
                                   </span>
                                 </div>
                                 <button
@@ -7528,7 +8037,7 @@ export default function App() {
                       </div>
                     )}
 
-                    {activeTab === 'drop' && <DropShareTab />}
+                    {activeTab === 'drop' && <Suspense fallback={null}><DropShareTab /></Suspense>}
 
                     {/* ============================================================
                         2. CODEX / CLAUDE TAB
@@ -7732,7 +8241,7 @@ export default function App() {
                         hasAvailableLyrics={Boolean(
                           currentMedia.hasSession &&
                           (currentMedia.lyrics || []).length > 0 &&
-                          activeLyricIndex >= 0
+                          activeLyricIndex !== -1
                         )}
                         lyricsEnabled={islandSettings.lyricsEnabled !== false}
                         onToggleLyrics={() => {
@@ -7765,6 +8274,7 @@ export default function App() {
                         4. ROBO TAB
                         ============================================================ */}
                     {activeTab === 'robo' && (
+                      <Suspense fallback={null}>
                       <BedoStage
                         status={bedoStatus}
                         systemMicMuted={systemMicMuted}
@@ -7922,12 +8432,14 @@ export default function App() {
                           playRoboSound('happy', islandSettings.soundEffects !== false);
                         }}
                       />
+                      </Suspense>
                     )}
 
                     {/* ============================================================
                         5. FOCUS TAB
                         ============================================================ */}
                     {activeTab === 'timer' && (
+                      <Suspense fallback={null}>
                       <FocusTabView
                         timerSeconds={timerSeconds}
                         focusMinutes={focusMinutes}
@@ -7963,6 +8475,7 @@ export default function App() {
                         }}
                         t={t}
                       />
+                      </Suspense>
                     )}
 
                     {/* ============================================================
@@ -8408,14 +8921,16 @@ export default function App() {
                         10. AGENDA TAB
                         ============================================================ */}
                     {activeTab === 'cal' && (
+                      <Suspense fallback={null}>
                       <AgendaCalendar
                         events={agendaItems}
                         onAddEvent={handleAddAgendaEvent}
                         onDeleteEvent={handleDeleteAgendaEvent}
                         onToggleEvent={handleToggleAgendaEvent}
                       />
+                      </Suspense>
                     )}
-                    {activeTab === 'perf' && islandMode === 'expanded' && <PerfMonitorTab />}
+                    {activeTab === 'perf' && islandMode === 'expanded' && <Suspense fallback={null}><PerfMonitorTab /></Suspense>}
                     {/* ============================================================
                         11. MAIL TAB
                         ============================================================ */}
@@ -8478,106 +8993,7 @@ export default function App() {
               </main>
 
               {/* BOTTOM NAVIGATION DOCK */}
-              <footer className="island-dock">
-                {islandSettings.showAppsInDock !== false && (
-                <div className={`dock-shortcuts-pill ${draggingShortcutId ? 'is-reordering' : ''}`}>
-                  {shortcuts.map((sc) => (
-                    <button
-                      key={sc.id}
-                      type="button"
-                      draggable={false}
-                      data-shortcut-id={sc.id}
-                      className={`shortcut-brand-btn ${draggingShortcutId === sc.id ? 'is-dragging' : ''}`}
-                      title={draggingShortcutId ? undefined : sc.name}
-                      style={{ WebkitUserDrag: 'none', userSelect: 'none', touchAction: 'none' }}
-                      onDragStart={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onPointerDown={(e) => {
-                        if (e.button !== 0 || shortcuts.length < 2) return;
-                        e.preventDefault();
-                        const dragState = { id: sc.id, startX: e.clientX, startY: e.clientY, moved: false };
-                        shortcutDragRef.current = dragState;
-                        const onMove = (moveEv) => {
-                          if (!dragState.moved) {
-                            if (Math.hypot(moveEv.clientX - dragState.startX, moveEv.clientY - dragState.startY) < 5) {
-                              return;
-                            }
-                            dragState.moved = true;
-                            setDraggingShortcutId(dragState.id);
-                          }
-                          const els = document.elementsFromPoint(moveEv.clientX, moveEv.clientY);
-                          const targetBtn = els
-                            .map((el) => (el instanceof HTMLElement ? el.closest('[data-shortcut-id]') : null))
-                            .find(Boolean);
-                          const targetId = targetBtn?.dataset?.shortcutId;
-                          if (targetId && targetId !== String(dragState.id)) {
-                            setShortcuts((prev) => {
-                              const fromIdx = prev.findIndex((item) => String(item.id) === String(dragState.id));
-                              const toIdx = prev.findIndex((item) => String(item.id) === String(targetId));
-                              if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
-                              const next = [...prev];
-                              const [movedItem] = next.splice(fromIdx, 1);
-                              next.splice(toIdx, 0, movedItem);
-                              return next;
-                            });
-                          }
-                        };
-                        const onUp = () => {
-                          window.removeEventListener('pointermove', onMove);
-                          window.removeEventListener('pointerup', onUp);
-                          window.removeEventListener('pointercancel', onUp);
-                          setDraggingShortcutId(null);
-                          if (dragState.moved) {
-                            suppressShortcutClickRef.current = true;
-                            setTimeout(() => { suppressShortcutClickRef.current = false; }, 120);
-                            setShortcuts((latest) => {
-                              window.twocode?.saveSettings?.({ apps: latest });
-                              return latest;
-                            });
-                          }
-                          shortcutDragRef.current.id = null;
-                        };
-                        window.addEventListener('pointermove', onMove);
-                        window.addEventListener('pointerup', onUp);
-                        window.addEventListener('pointercancel', onUp);
-                      }}
-                      onClick={() => {
-                        if (suppressShortcutClickRef.current) return;
-                        triggerRoboReaction('app-open', 2, 1050);
-                        window.twocode?.openApp(sc);
-                        if (islandSettings.closeIslandOnAppOpen) {
-                          setShowMenu(false);
-                          setNotificationHistoryOpen(false);
-                          setIslandMode(resolvedCollapsedMode);
-                        }
-                      }}
-                    >
-                      <span style={{ pointerEvents: 'none', display: 'inline-flex', WebkitUserDrag: 'none' }}>
-                        <RealAppIcon sc={sc} size={15} />
-                      </span>
-                    </button>
-                  ))}
-                  <div
-                    className="shortcut-plus-wrap"
-                    onMouseEnter={() => setHoverAddApp(true)}
-                    onMouseLeave={() => setHoverAddApp(false)}
-                  >
-                    {hoverAddApp && (
-                      <div className="dock-add-tooltip">{t('dock.addAppTooltip')}</div>
-                    )}
-                    <button
-                      type="button"
-                      className="shortcut-plus-btn"
-                      onClick={handleAddShortcut}
-                    >
-                      <Plus size={14} strokeWidth={2.2} />
-                    </button>
-                  </div>
-                </div>
-                )}
-
+              <footer className="island-dock" ref={dockRef}>
                 <nav className="dock-tabs" ref={dockTabsRef} aria-label={t('dock.modesAria')}>
                   <div
                     className={`dock-liquid-bubble ${dockBubble.visible ? 'is-visible' : ''}`}
@@ -8613,15 +9029,31 @@ export default function App() {
                   })}
                 </nav>
 
-                <button
-                  type="button"
-                  className="dock-volume-btn"
-                  onClick={handleVolumeClick}
-                  onWheel={handleVolumeWheel}
-                  title={t('dock.volumeTitle')}
-                >
-                  {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                </button>
+                {islandSettings.showAppsInDock !== false && (
+                  <>
+                    <span className="dock-divider" aria-hidden="true" />
+                    <DockShortcutsPill
+                      shortcuts={shortcuts}
+                      setShortcuts={setShortcuts}
+                      dockRef={dockRef}
+                      navTabCount={navItems.length}
+                      onPersistShortcuts={(latest) => {
+                        window.twocode?.saveSettings?.({ apps: latest });
+                      }}
+                      onOpenApp={(sc) => {
+                        triggerRoboReaction('app-open', 2, 1050);
+                        window.twocode?.openApp(sc);
+                        if (islandSettings.closeIslandOnAppOpen) {
+                          setShowMenu(false);
+                          setNotificationHistoryOpen(false);
+                          setIslandMode(resolvedCollapsedMode);
+                        }
+                      }}
+                      onAddShortcut={handleAddShortcut}
+                      addTooltip={t('dock.addAppTooltip')}
+                    />
+                  </>
+                )}
               </footer>
             </>
           )}
@@ -8630,52 +9062,33 @@ export default function App() {
         </div>
       </div>
 
-      {/* Detached Top-Bezel Circular Media Droplet when Focus Timer + Media are both active */}
-      <div
-        className={`detached-media-droplet ${islandMode === 'focus-bar-media' ? 'is-visible' : ''
-          } ${isPointerYielding ? 'is-pointer-yielding' : ''} ${isIslandTucked ? 'is-tucked' : ''} ${isIslandUntucking ? 'is-untucking' : ''}`}
-        style={{ left: 'calc(50% + 68px)', width: 48, height: 26 }}
-        onClick={() => {
-          setActiveTab('music');
-          setIslandMode('expanded');
-        }}
-      >
-        {currentMedia.thumbnail ? (
-          <img src={currentMedia.thumbnail} alt="" className="droplet-cover-img" />
-        ) : (
-          <Music size={14} />
-        )}
-      </div>
-
-      {/* Detached Side Notification Logo Droplet when Island is expanded */}
-      <div
-        className={`detached-notif-droplet ${
-          islandMode === 'expanded' && expandedNotifDroplet ? 'is-visible' : ''
-        } ${islandSettings.islandStyle === 'Floating' ? 'is-floating' : 'is-attached'}`}
-        style={{
-          '--notif-droplet-rgb': expandedNotifDropletBrand.rgb || '97, 152, 255',
-        }}
-        title={expandedNotifDroplet?.app || expandedNotifDroplet?.title || ''}
-        onClick={() => {
-          if (!expandedNotifDroplet) return;
-          const targetItem = expandedNotifDroplet;
-          if (expandedNotifDropletTimerRef.current) {
-            clearTimeout(expandedNotifDropletTimerRef.current);
-            expandedNotifDropletTimerRef.current = null;
-          }
-          setExpandedNotifDroplet(null);
-          openNotification(targetItem);
-        }}
-      >
-        {expandedNotifDroplet && (
-          <NotifBrandIcon
-            brand={expandedNotifDropletBrand.brand}
-            logo={expandedNotifDroplet.logo}
-            appName={expandedNotifDroplet.app}
-            banner={expandedNotifDroplet}
+      {/* Unified Liquid Depth Stack when 2+ notifications arrive while collapsed */}
+      <NotifDepthStack
+        visible={islandMode === 'notif-toast' && toastNotifStack.length > 1}
+        items={toastNotifStack}
+        primaryWidth={dynamicNotifToastWidth}
+        primaryHeight={dynamicNotifToastHeight}
+        islandScale={computedIslandScale}
+        islandStyle={islandSettings.islandStyle}
+        isExpandedStack={isNotifStackHovered && toastNotifStack.length > 1}
+        langCode={langCode}
+        t={t}
+        resolveBrand={resolveNotifBrand}
+        resolvePresentation={resolveNotificationPresentation}
+        renderAvatar={(item, accent, cardPresentation) => (
+          <NotificationAvatar
+            banner={item}
+            brand={accent?.brand}
+            presentation={cardPresentation}
+            roboAppearance={islandSettings}
           />
         )}
-      </div>
+        renderText={(text) => <NotificationText text={text} />}
+        onHoverChange={handleToastStackHoverChange}
+        onOpenNotification={openNotification}
+        onDismissNotification={handleDismissToastNotification}
+        onOpenHistory={handleOpenHistoryFromStack}
+      />
 
       {/* Modern Sleek Global Tooltip */}
       <div

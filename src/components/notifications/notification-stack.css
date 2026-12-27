@@ -1,0 +1,693 @@
+/* ==========================================================================
+   Unified iOS 3D Card Deck & In-Island Top-Edge Liquid Curtain
+   Apple Liquid Glass design language — dark & light theme parity, zero
+   infinite animations, GPU-friendly transforms and spring physics.
+   ========================================================================== */
+
+/* 1. Front Toast Kinetic Slot & Controls (mini app-icon peek pill + dismiss orb) */
+.notif-kinetic-slot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex: 1;
+  min-width: 0;
+}
+
+.notif-front-controls {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.notif-trailing-peek-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px 0 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.94);
+  font-family: var(--font-family-number, var(--font-family-ui));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notif-trailing-peek-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.30);
+  transform: scale(1.04);
+}
+
+.notif-trailing-peek-pill:active {
+  transform: scale(0.94);
+}
+
+.notif-mini-icon-cluster {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.notif-mini-app-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1.5px solid rgba(15, 19, 29, 0.92);
+  background: rgba(28, 34, 48, 0.94);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.36);
+}
+
+.notif-mini-app-icon + .notif-mini-app-icon {
+  margin-left: -5px;
+}
+
+.notif-mini-app-icon > img,
+.notif-mini-app-icon > svg,
+.notif-mini-app-icon > .notif-toast-app-logo,
+.notif-mini-app-icon > .notif-custom-app-badge,
+.notif-mini-app-icon > .notif-brand-mark,
+.notif-mini-app-icon > .notif-agent-logo {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: inherit !important;
+  box-shadow: none !important;
+  object-fit: cover;
+}
+
+.notif-mini-app-icon .notif-badge-letter {
+  font-size: 9px;
+}
+
+.notif-peek-count {
+  letter-spacing: -0.01em;
+}
+
+.notif-dismiss-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.86);
+  transition:
+    opacity 0.16s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.expanded-notif-card.is-front .notif-dismiss-orb {
+  opacity: 0.58;
+  transform: scale(0.96);
+}
+
+.layer-notif-toast:hover .notif-dismiss-orb,
+.layer-notif-toast:focus-within .notif-dismiss-orb,
+.layer-notif-toast.is-paused .notif-dismiss-orb,
+.notif-depth-card:hover .notif-dismiss-orb,
+.notif-depth-card:focus-within .notif-dismiss-orb,
+.expanded-notif-card:hover .notif-dismiss-orb,
+.expanded-notif-card:focus-within .notif-dismiss-orb,
+.notif-dismiss-orb:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.notif-dismiss-orb:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  transform: scale(1.08);
+}
+
+.notif-dismiss-orb:active {
+  transform: scale(0.92);
+}
+
+/* 2. Collapsed Liquid Depth Stack Stage (sibling of .notch-morph-shell) */
+.notif-depth-stack-stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%) scale(var(--island-scale, 1));
+  transform-origin: top center;
+  pointer-events: none;
+}
+
+.notif-depth-stack-stage.is-floating {
+  top: 8px;
+}
+
+.notif-depth-stack-wrap {
+  position: relative;
+  width: 100%;
+  pointer-events: none;
+}
+
+/* Invisible hover bridge spanning from front toast down through fanned cards */
+.notif-depth-hover-bridge {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.notif-depth-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  padding: 0 14px 0 16px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: top center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background:
+    radial-gradient(
+      ellipse 88% 72% at 50% 112%,
+      rgba(var(--card-accent-rgb, 110, 142, 185), 0.26) 0%,
+      rgba(var(--card-accent-rgb, 110, 142, 185), 0.06) 52%,
+      transparent 82%
+    ),
+    linear-gradient(180deg, rgba(16, 20, 30, 0.94) 0%, rgba(9, 12, 19, 0.97) 100%);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 6px rgba(var(--card-accent-rgb, 110, 142, 185), 0.16),
+    0 14px 32px rgba(0, 0, 0, 0.50);
+  user-select: none;
+  isolation: isolate;
+}
+
+/* Signature 1px bottom refraction beam */
+.notif-depth-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.26) 30%,
+    rgba(255, 255, 255, 0.44) 50%,
+    rgba(255, 255, 255, 0.26) 70%,
+    transparent 100%
+  );
+  opacity: 0.68;
+  pointer-events: none;
+}
+
+.notif-depth-card.is-collapsed {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 5px rgba(var(--card-accent-rgb, 110, 142, 185), 0.14),
+    0 10px 24px rgba(0, 0, 0, 0.46);
+}
+
+.notif-depth-card.is-collapsed .notif-depth-card-inner {
+  opacity: 0.48;
+}
+
+.notif-depth-card.is-collapsed.is-depth-2 .notif-depth-card-inner {
+  opacity: 0.24;
+}
+
+.notif-depth-card:hover {
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.notif-depth-card-inner {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+  transition: opacity 0.18s ease;
+}
+
+.notif-depth-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transform: scale(0.92);
+}
+
+.notif-depth-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.notif-depth-title {
+  font-size: 13.5px;
+  font-weight: 620;
+  line-height: 1.22;
+  letter-spacing: -0.016em;
+  color: rgba(255, 255, 255, 0.96);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-depth-sub {
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.24;
+  letter-spacing: -0.008em;
+  color: rgba(235, 241, 255, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-depth-overflow-wrap,
+.expanded-notif-overflow-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.notif-depth-overflow-pill {
+  pointer-events: auto;
+  height: 26px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 18, 28, 0.92);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.42);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notif-depth-overflow-pill:hover {
+  background: rgba(28, 34, 50, 0.96);
+  border-color: rgba(255, 255, 255, 0.30);
+  transform: scale(1.03);
+}
+
+.notif-depth-overflow-pill:active {
+  transform: scale(0.96);
+}
+
+/* 3. Expanded Island Bedo-Origin 3D Card Deck */
+.expanded-notif-curtain-wrap {
+  position: absolute;
+  top: 40px;
+  left: 10px;
+  right: 10px;
+  z-index: 850; /* Above .island-body (2) & .island-dock (5), behind .island-topbar / Bedo (900) */
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.expanded-notif-deck {
+  position: relative;
+  perspective: 900px;
+  pointer-events: auto;
+  will-change: width, height, transform, opacity;
+}
+
+.expanded-notif-card-content {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+}
+
+.expanded-notif-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
+  max-height: 100%;
+  padding: 0 12px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: top center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background:
+    radial-gradient(
+      ellipse 88% 85% at 50% 118%,
+      rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.30) 0%,
+      rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.08) 52%,
+      transparent 84%
+    ),
+    linear-gradient(180deg, rgba(15, 19, 29, 0.96) 0%, rgba(9, 12, 19, 0.98) 100%);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 8px rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.18),
+    0 14px 32px rgba(0, 0, 0, 0.56),
+    0 3px 10px rgba(0, 0, 0, 0.34);
+  user-select: none;
+  isolation: isolate;
+}
+
+.expanded-notif-card.is-front {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 8px rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.20),
+    0 18px 40px rgba(0, 0, 0, 0.68),
+    0 6px 14px rgba(0, 0, 0, 0.44);
+}
+
+/* Subtle luminous bridge directly beneath Bedo */
+.expanded-notif-card.is-front::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--curtain-accent-rgb, 255, 255, 255), 0.72) 50%,
+    transparent 100%
+  );
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.expanded-notif-card.is-behind:not(.is-paused) {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.expanded-notif-card:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.expanded-notif-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 30%,
+    rgba(255, 255, 255, 0.50) 50%,
+    rgba(255, 255, 255, 0.28) 70%,
+    transparent 100%
+  );
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.expanded-notif-curtain-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transform: scale(0.88);
+}
+
+.expanded-notif-curtain-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.expanded-notif-curtain-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.expanded-notif-curtain-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.expanded-notif-curtain-sub {
+  font-size: 12.2px;
+  font-weight: 480;
+  line-height: 1.24;
+  letter-spacing: -0.008em;
+  color: rgba(238, 244, 255, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.expanded-notif-countdown-track {
+  position: absolute;
+  bottom: 0;
+  left: 14px;
+  right: 14px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.expanded-notif-countdown-bar {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.82) 100%
+  );
+  animation: notifCountdownBar var(--notif-stay-ms, 5000ms) linear forwards;
+}
+
+.expanded-notif-card.is-paused .expanded-notif-countdown-bar {
+  animation-play-state: paused;
+}
+
+/* 4. Light Theme Parity (:root[data-theme="light"]) */
+:root[data-theme="light"] .notif-trailing-peek-pill {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 2px 6px rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .notif-trailing-peek-pill:hover {
+  background: rgba(15, 23, 42, 0.12);
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="light"] .notif-mini-app-icon {
+  border-color: rgba(244, 248, 255, 0.96);
+  background: rgba(232, 239, 250, 0.96);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .notif-dismiss-orb {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  color: rgba(15, 23, 42, 0.72);
+}
+
+:root[data-theme="light"] .notif-dismiss-orb:hover {
+  background: rgba(15, 23, 42, 0.15);
+  border-color: rgba(15, 23, 42, 0.24);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .notif-depth-card {
+  border-color: rgba(255, 255, 255, 0.82);
+  background:
+    radial-gradient(
+      ellipse 90% 72% at 50% 114%,
+      rgba(var(--card-accent-rgb, 37, 99, 235), 0.24) 0%,
+      rgba(var(--card-accent-rgb, 37, 99, 235), 0.08) 52%,
+      transparent 82%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(246, 249, 255, 0.95) 0%,
+      rgba(231, 238, 250, 0.93) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1.5px 8px rgba(var(--card-accent-rgb, 37, 99, 235), 0.16),
+    0 14px 28px rgba(15, 23, 42, 0.18),
+    0 0 0 0.5px rgba(15, 23, 42, 0.09);
+}
+
+:root[data-theme="light"] .notif-depth-card::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.80) 50%,
+    transparent 100%
+  );
+  opacity: 0.92;
+}
+
+:root[data-theme="light"] .notif-depth-title {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .notif-depth-sub {
+  color: rgba(15, 23, 42, 0.78);
+}
+
+:root[data-theme="light"] .notif-depth-overflow-pill {
+  border-color: rgba(255, 255, 255, 0.84);
+  background: rgba(242, 247, 254, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 18px rgba(15, 23, 42, 0.14),
+    0 0 0 0.5px rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .notif-depth-overflow-pill:hover {
+  background: rgba(226, 235, 250, 0.98);
+}
+
+:root[data-theme="light"] .expanded-notif-card {
+  border-color: rgba(255, 255, 255, 0.84);
+  background:
+    radial-gradient(
+      ellipse 90% 85% at 50% 118%,
+      rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.28) 0%,
+      rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.09) 52%,
+      transparent 84%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(246, 249, 255, 0.96) 0%,
+      rgba(232, 239, 250, 0.94) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1.5px 8px rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.18),
+    0 16px 34px rgba(15, 23, 42, 0.20),
+    0 0 0 0.5px rgba(15, 23, 42, 0.10);
+}
+
+:root[data-theme="light"] .expanded-notif-card.is-front {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 8px rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.22),
+    0 18px 38px rgba(15, 23, 42, 0.24),
+    0 0 0 0.5px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .expanded-notif-curtain-title {
+  color: #0f172a;
+  text-shadow: none;
+}
+
+:root[data-theme="light"] .expanded-notif-curtain-sub {
+  color: rgba(15, 23, 42, 0.82);
+}
+
+:root[data-theme="light"] .expanded-notif-countdown-track {
+  background: rgba(15, 23, 42, 0.09);
+}
+
+:root[data-theme="light"] .expanded-notif-countdown-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.40) 0%,
+    rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.90) 100%
+  );
+}

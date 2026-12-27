@@ -199,9 +199,8 @@
   background: rgba(15, 23, 42, 0.08);
 }
 
-/* --- Control Center & More (•••) Popovers --- */
-:root[data-theme="light"] .twocode-control-center-popover,
-:root[data-theme="light"] .twocode-dots-popover {
+/* --- Control Center Popover --- */
+:root[data-theme="light"] .twocode-control-center-popover {
   background: linear-gradient(165deg, rgba(246, 250, 255, 0.76) 0%, rgba(230, 238, 250, 0.66) 100%);
   backdrop-filter: blur(26px) saturate(190%);
   -webkit-backdrop-filter: blur(26px) saturate(190%);
@@ -209,16 +208,14 @@
   box-shadow: 0 22px 48px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(15, 23, 42, 0.11);
 }
 
-:root[data-theme="light"] .cc-tile,
-:root[data-theme="light"] .popover-tile-btn {
+:root[data-theme="light"] .cc-tile {
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.26) 100%);
   border-color: rgba(255, 255, 255, 0.72);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(15, 23, 42, 0.05), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
   color: #0f172a;
 }
 
-:root[data-theme="light"] .cc-tile:hover,
-:root[data-theme="light"] .popover-tile-btn:hover {
+:root[data-theme="light"] .cc-tile:hover {
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.45) 100%);
   border-color: rgba(255, 255, 255, 0.92);
 }
@@ -316,39 +313,6 @@
   color: rgba(15, 23, 42, 0.45);
 }
 
-:root[data-theme="light"] .popover-volume-slider {
-  background: rgba(15, 23, 42, 0.08);
-  border-color: rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .popover-volume-fill {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.96);
-  box-shadow: 2px 0 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff;
-}
-
-:root[data-theme="light"] .popover-volume-icon {
-  color: #1e293b;
-  mix-blend-mode: normal;
-  filter: none;
-}
-
-:root[data-theme="light"] .popover-tile-btn span {
-  color: rgba(15, 23, 42, 0.88);
-}
-
-:root[data-theme="light"] .popover-tile-btn.quit-tile,
-:root[data-theme="light"] .popover-tile-btn.quit-tile span {
-  color: #dc2626;
-}
-
-:root[data-theme="light"] .popover-tile-btn.update-tile.is-update-ready {
-  background: rgba(14, 165, 233, 0.14);
-  border-color: rgba(14, 165, 233, 0.35);
-  color: #0369a1;
-}
-
 /* --- Bottom Navigation Dock & Tooltips --- */
 :root[data-theme="light"] .dock-shortcuts-pill,
 :root[data-theme="light"] .notch-morph-shell.state-expanded .dock-shortcuts-pill,
@@ -368,6 +332,10 @@
 :root[data-theme="light"] .dock-shortcuts-pill.is-reordering {
   border-color: rgba(255, 255, 255, 0.85);
   background: rgba(255, 255, 255, 0.58);
+}
+
+:root[data-theme="light"] .dock-divider {
+  background: rgba(15, 23, 42, 0.14);
 }
 
 :root[data-theme="light"] .shortcut-brand-btn,
@@ -410,15 +378,6 @@
 
 :root[data-theme="light"] .dock-tab-btn.is-active {
   color: #0f172a;
-}
-
-:root[data-theme="light"] .dock-volume-btn {
-  color: rgba(15, 23, 42, 0.65);
-}
-
-:root[data-theme="light"] .dock-volume-btn:hover {
-  color: #0f172a;
-  background: rgba(15, 23, 42, 0.08);
 }
 
 :root[data-theme="light"] .dock-add-tooltip,
@@ -502,113 +461,6 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.1));
-}
-
-:root[data-theme="light"] .clock-customizer-panel {
-  border-color: rgba(255, 255, 255, 0.72);
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.54) 0%, rgba(240, 245, 253, 0.34) 100%);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 26px rgba(15, 23, 42, 0.1), 0 0 0 0.5px rgba(15, 23, 42, 0.09);
-}
-
-:root[data-theme="light"] .font-preview-pill {
-  background: rgba(255, 255, 255, 0.34);
-  border-color: rgba(255, 255, 255, 0.62);
-  color: rgba(15, 23, 42, 0.72);
-}
-
-:root[data-theme="light"] .font-preview-pill.is-selected {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.58) 100%);
-  color: #0f172a;
-  border-color: rgba(255, 255, 255, 0.96);
-  box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(15, 23, 42, 0.12), 0 0 0 0.5px rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme="light"] .clock-size-value {
-  border-color: rgba(15, 23, 42, 0.1);
-  background: rgba(15, 23, 42, 0.05);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .clock-size-value:hover {
-  background: rgba(15, 23, 42, 0.1);
-  border-color: rgba(15, 23, 42, 0.18);
-}
-
-:root[data-theme="light"] .clock-time-options {
-  background: rgba(15, 23, 42, 0.06);
-}
-
-:root[data-theme="light"] .clock-time-options button {
-  color: rgba(15, 23, 42, 0.62);
-}
-
-:root[data-theme="light"] .clock-time-options button:hover {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .clock-time-options button.is-selected {
-  background: rgba(255, 255, 255, 0.9);
-  color: #0f172a;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1), inset 0 1px 0 #ffffff;
-}
-
-:root[data-theme="light"] .clock-size-slider {
-  background: rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .clock-size-slider::-webkit-slider-thumb {
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.18);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
-}
-
-:root[data-theme="light"] .color-swatch-custom {
-  border-color: rgba(15, 23, 42, 0.28);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .color-swatch-circle {
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.16);
-}
-
-:root[data-theme="light"] .color-swatch-circle.is-selected {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px #ffffff inset;
-}
-
-:root[data-theme="light"] .color-swatch-circle.rainbow-wheel {
-  border-color: rgba(15, 23, 42, 0.25);
-}
-
-:root[data-theme="light"] .customizer-advanced-btn,
-:root[data-theme="light"] .customizer-add-app-btn {
-  border-color: rgba(255, 255, 255, 0.68);
-  background: rgba(255, 255, 255, 0.38);
-  color: rgba(15, 23, 42, 0.76);
-}
-
-:root[data-theme="light"] .customizer-advanced-btn:hover,
-:root[data-theme="light"] .customizer-add-app-btn:hover,
-:root[data-theme="light"] .customizer-advanced-btn.is-open {
-  background: rgba(255, 255, 255, 0.68);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .clock-advanced-options {
-  border-top-color: rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .clock-advanced-options > span {
-  color: rgba(15, 23, 42, 0.56);
-}
-
-:root[data-theme="light"] .customizer-done-btn {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.56) 100%);
-  border-color: rgba(255, 255, 255, 0.95);
-  box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(15, 23, 42, 0.1), 0 0 0 0.5px rgba(15, 23, 42, 0.12);
-  color: #0f172a;
 }
 
 :root[data-theme="light"] .home-card,
@@ -1292,24 +1144,7 @@
   color: rgba(15, 23, 42, 0.58);
 }
 
-:root[data-theme="light"] .bedo-status-bar {
-  background: rgba(14, 165, 233, 0.1);
-  border-color: rgba(14, 165, 233, 0.25);
-}
-
-:root[data-theme="light"] .bedo-status-label,
 :root[data-theme="light"] .bedo-status-text {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-ctrl-btn {
-  border-color: rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.78);
-  color: rgba(15, 23, 42, 0.76);
-}
-
-:root[data-theme="light"] .bedo-ctrl-btn:hover {
-  background: #ffffff;
   color: #0f172a;
 }
 
@@ -2415,40 +2250,9 @@
   color: rgba(15, 23, 42, 0.32);
 }
 
-/* --- All Apps Overlay, File Drop Overlay, Focus Guard, Update Pill, Welcome & Tour --- */
-:root[data-theme="light"] .topbar-apps-back-title,
-:root[data-theme="light"] .all-apps-cell,
-:root[data-theme="light"] .all-apps-squircle {
+/* --- Mirror Back Title, File Drop Overlay, Focus Guard, Update Pill, Welcome & Tour --- */
+:root[data-theme="light"] .topbar-apps-back-title {
   color: #0f172a;
-}
-
-:root[data-theme="light"] .all-apps-label {
-  color: rgba(15, 23, 42, 0.88);
-}
-
-:root[data-theme="light"] .mini-squircle-eyes {
-  padding: 4px 6px;
-  border-radius: 10px;
-  background: #0f172a;
-}
-
-:root[data-theme="light"] .all-apps-nav-btn {
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.9);
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme="light"] .all-apps-nav-btn:hover:not(:disabled) {
-  background: #ffffff;
-}
-
-:root[data-theme="light"] .all-apps-page-dot {
-  background: rgba(15, 23, 42, 0.22);
-}
-
-:root[data-theme="light"] .all-apps-page-dot.is-active {
-  background: #0f172a;
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-expanded.is-file-drop-active {

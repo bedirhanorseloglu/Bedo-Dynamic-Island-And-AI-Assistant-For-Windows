@@ -59,7 +59,7 @@
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 9px 10px;
+  padding: 10px 11px;
   border-radius: 15px;
   border: 1px solid rgba(255, 255, 255, 0.075);
   background: rgba(255, 255, 255, 0.032);
@@ -176,20 +176,6 @@
   flex-shrink: 0;
 }
 
-.modes-tile-ratio {
-  font-family: var(--font-family-code, 'JetBrains Mono', monospace);
-  font-size: 9.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  color: rgba(255, 255, 255, 0.4);
-  line-height: 1;
-}
-
-.modes-bento-tile.is-active .modes-tile-ratio {
-  color: rgba(255, 255, 255, 0.72);
-}
-
 /* Subtle single-point mode identity dot */
 .modes-tile-dot {
   width: 5px;
@@ -208,7 +194,7 @@
 }
 
 .modes-tile-copy strong {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 680;
   letter-spacing: -0.015em;
   line-height: 1.15;
@@ -220,20 +206,6 @@
 
 .modes-bento-tile.is-active .modes-tile-copy strong {
   color: #ffffff;
-}
-
-.modes-tile-copy span {
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1.2;
-  color: rgba(255, 255, 255, 0.42);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.modes-bento-tile.is-active .modes-tile-copy span {
-  color: rgba(255, 255, 255, 0.72);
 }
 
 /* ---------------------------------------------------------
@@ -267,11 +239,14 @@
 }
 
 .modes-calm-hero {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 9px;
+  min-width: 0;
 }
 
 .modes-equilibrium-emblem {
@@ -311,17 +286,10 @@
 .modes-calm-copy {
   display: flex;
   flex-direction: column;
+  align-items: center;
   min-width: 0;
-  gap: 2px;
-}
-
-.modes-calm-kicker {
-  font-size: 9.5px;
-  font-weight: 660;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.56);
-  line-height: 1.1;
+  max-width: 100%;
+  gap: 3px;
 }
 
 .modes-calm-title {
@@ -348,69 +316,6 @@
 .modes-baseline-row {
   flex-shrink: 0;
   min-width: 0;
-}
-
-.modes-baseline-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  min-width: 0;
-}
-
-.modes-baseline-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  height: 40px;
-  padding: 0 10px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.036);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  color: inherit;
-  text-align: left;
-}
-
-.modes-pill-dot {
-  width: 6.5px;
-  height: 6.5px;
-  flex: 0 0 6.5px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
-}
-
-.modes-pill-check {
-  flex: 0 0 auto;
-  color: rgba(255, 255, 255, 0.88);
-}
-
-.modes-pill-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  gap: 1px;
-}
-
-.modes-pill-copy span {
-  font-size: 9.5px;
-  font-weight: 560;
-  line-height: 1.1;
-  color: rgba(255, 255, 255, 0.44);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.modes-pill-copy strong {
-  font-size: 11px;
-  font-weight: 640;
-  line-height: 1.18;
-  color: rgba(255, 255, 255, 0.92);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Neutral frosted restriction clear bar with restrained amber indicator dot */
@@ -471,68 +376,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 8px 11px 6px;
-}
-
-.modes-inspector-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: 22px;
-  padding: 0 2px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
-  flex-shrink: 0;
-}
-
-.modes-inspector-title-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.modes-inspector-title-group strong {
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.94);
-  white-space: nowrap;
-}
-
-.modes-head-sep {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.28);
-  flex-shrink: 0;
-}
-
-.modes-head-summary {
-  font-size: 10.5px;
-  font-weight: 540;
-  color: rgba(255, 255, 255, 0.58);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.modes-rule-pips {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.modes-rule-pips span {
-  width: 10px;
-  height: 3px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.14);
-  transition: background 0.18s ease, box-shadow 0.18s ease;
-}
-
-.modes-rule-pips span.is-on {
-  background: #ffffff;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+  padding: 6px 12px;
 }
 
 .modes-rules-stack {
@@ -778,14 +622,6 @@
     0 3px 10px rgba(15, 23, 42, 0.22);
 }
 
-:root[data-theme="light"] .modes-tile-ratio {
-  color: rgba(24, 34, 53, 0.44);
-}
-
-:root[data-theme="light"] .modes-bento-tile.is-active .modes-tile-ratio {
-  color: rgba(15, 23, 42, 0.72);
-}
-
 :root[data-theme="light"] .modes-tile-dot {
   background: color-mix(in srgb, var(--mode-color, #0f172a) 64%, #0f172a 36%);
   box-shadow: 0 0 5px color-mix(in srgb, var(--mode-color, #0f172a) 38%, transparent);
@@ -797,14 +633,6 @@
 
 :root[data-theme="light"] .modes-bento-tile.is-active .modes-tile-copy strong {
   color: #0f172a;
-}
-
-:root[data-theme="light"] .modes-tile-copy span {
-  color: rgba(24, 34, 53, 0.52);
-}
-
-:root[data-theme="light"] .modes-bento-tile.is-active .modes-tile-copy span {
-  color: rgba(15, 23, 42, 0.7);
 }
 
 :root[data-theme="light"] .modes-stage {
@@ -839,36 +667,14 @@
   background: rgba(255, 255, 255, 0.5);
 }
 
-:root[data-theme="light"] .modes-calm-kicker {
-  color: rgba(15, 23, 42, 0.56);
-}
-
 :root[data-theme="light"] .modes-calm-title,
-:root[data-theme="light"] .modes-inspector-title-group strong,
-:root[data-theme="light"] .modes-rule-copy strong,
-:root[data-theme="light"] .modes-pill-copy strong {
+:root[data-theme="light"] .modes-rule-copy strong {
   color: #0f172a;
 }
 
 :root[data-theme="light"] .modes-calm-sub,
-:root[data-theme="light"] .modes-rule-sub,
-:root[data-theme="light"] .modes-pill-copy span {
+:root[data-theme="light"] .modes-rule-sub {
   color: rgba(24, 34, 53, 0.58);
-}
-
-:root[data-theme="light"] .modes-baseline-pill {
-  background: rgba(255, 255, 255, 0.64);
-  border-color: rgba(15, 23, 42, 0.075);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-:root[data-theme="light"] .modes-pill-dot {
-  background: #0f172a;
-  box-shadow: 0 0 5px rgba(15, 23, 42, 0.25);
-}
-
-:root[data-theme="light"] .modes-pill-check {
-  color: #0f172a;
 }
 
 :root[data-theme="light"] .modes-calm-alert-btn {
@@ -895,26 +701,8 @@
   color: rgba(15, 23, 42, 0.5);
 }
 
-:root[data-theme="light"] .modes-inspector-head,
 :root[data-theme="light"] .modes-rule-row {
   border-bottom-color: rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .modes-head-sep {
-  color: rgba(15, 23, 42, 0.26);
-}
-
-:root[data-theme="light"] .modes-head-summary {
-  color: rgba(15, 23, 42, 0.58);
-}
-
-:root[data-theme="light"] .modes-rule-pips span {
-  background: rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .modes-rule-pips span.is-on {
-  background: #0f172a;
-  box-shadow: none;
 }
 
 :root[data-theme="light"] .modes-rule-row:hover {
@@ -969,7 +757,6 @@
   .modes-bento-tile,
   .modes-tile-badge,
   .modes-calm-alert-btn,
-  .modes-rule-pips span,
   .modes-rule-row,
   .modes-rule-icon,
   .modes-inline-edit-btn,

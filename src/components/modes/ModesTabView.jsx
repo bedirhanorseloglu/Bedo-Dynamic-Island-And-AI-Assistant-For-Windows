@@ -2,7 +2,6 @@ import React, { useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BellOff,
-  Check,
   ChevronRight,
   EyeOff,
   MicOff,
@@ -22,7 +21,6 @@ import {
   MODE_RULE_META,
   formatFocusGuardTargetsPreview,
   getModeDefinition,
-  getModeRuleSummary,
 } from '../../modes/modesState.mjs';
 import './modes.css';
 
@@ -67,7 +65,6 @@ export default function ModesTabView({
     (rulesByMode && rulesByMode[currentMode.id]) ||
     DEFAULT_RULES_BY_MODE[currentMode.id] ||
     {};
-  const currentSummary = getModeRuleSummary(currentMode.id, rulesByMode);
 
   const targetsPreview = formatFocusGuardTargetsPreview(
     focusGuardApps,
@@ -113,14 +110,6 @@ export default function ModesTabView({
         {MODE_DEFINITIONS.map((mode, index) => {
           const Icon = getModeIconComponent(mode.icon);
           const isActive = currentMode.id === mode.id;
-          const summary = getModeRuleSummary(mode.id, rulesByMode);
-          const tileStatus = isActive
-            ? t('modes.statusActive')
-            : mode.id === 'normal'
-              ? t('modes.summaryNormal')
-              : summary.enabled > 0
-                ? t('modes.tileCount', { count: summary.enabled })
-                : t('modes.tileOff');
 
           return (
             <button
@@ -150,20 +139,14 @@ export default function ModesTabView({
                   <span className="modes-tile-badge" aria-hidden="true">
                     <Icon size={14} strokeWidth={isActive ? 2.1 : 1.85} />
                   </span>
-                  <span className="modes-tile-meta">
-                    {mode.id !== 'normal' && (
-                      <span className="modes-tile-ratio">
-                        {summary.enabled}/{summary.total}
-                      </span>
-                    )}
-                    {isActive && (
+                  {isActive && (
+                    <span className="modes-tile-meta">
                       <span className="modes-tile-dot" aria-hidden="true" />
-                    )}
-                  </span>
+                    </span>
+                  )}
                 </span>
                 <span className="modes-tile-copy">
                   <strong>{t(mode.labelKey)}</strong>
-                  <span>{tileStatus}</span>
                 </span>
               </span>
             </button>
@@ -191,9 +174,6 @@ export default function ModesTabView({
                   <NormalModeIcon size={17} strokeWidth={1.9} />
                 </div>
                 <div className="modes-calm-copy">
-                  <span className="modes-calm-kicker">
-                    {t('modes.normalKicker')}
-                  </span>
                   <strong className="modes-calm-title">
                     {t('modes.normalTitle')}
                   </strong>
@@ -201,8 +181,8 @@ export default function ModesTabView({
                 </div>
               </div>
 
-              <div className="modes-baseline-row">
-                {hasSettingsRestriction ? (
+              {hasSettingsRestriction && (
+                <div className="modes-baseline-row">
                   <button
                     type="button"
                     className="modes-calm-alert-btn"
@@ -219,31 +199,8 @@ export default function ModesTabView({
                       aria-hidden="true"
                     />
                   </button>
-                ) : (
-                  <div className="modes-baseline-grid">
-                    <div className="modes-baseline-pill">
-                      <span className="modes-pill-dot" aria-hidden="true" />
-                      <div className="modes-pill-copy">
-                        <span>{t('modes.baselineNotifs')}</span>
-                        <strong>{t('modes.baselineOpen')}</strong>
-                      </div>
-                    </div>
-
-                    <div className="modes-baseline-pill">
-                      <Check
-                        size={13}
-                        strokeWidth={2.4}
-                        className="modes-pill-check"
-                        aria-hidden="true"
-                      />
-                      <div className="modes-pill-copy">
-                        <span>{t('modes.baselineRestrictions')}</span>
-                        <strong>{t('modes.baselineNone')}</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
             </motion.div>
           ) : (
             <motion.div
@@ -256,30 +213,6 @@ export default function ModesTabView({
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="modes-inspector-head">
-                <div className="modes-inspector-title-group">
-                  <strong>{t(currentMode.labelKey)}</strong>
-                  <span className="modes-head-sep" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="modes-head-summary">
-                    {currentSummary.enabled > 0
-                      ? t('modes.summaryCount', {
-                          count: currentSummary.enabled,
-                        })
-                      : t('modes.summaryNone')}
-                  </span>
-                </div>
-                <div className="modes-rule-pips" aria-hidden="true">
-                  {currentMode.rules.map((ruleKey) => (
-                    <span
-                      key={ruleKey}
-                      className={currentRules[ruleKey] ? 'is-on' : ''}
-                    />
-                  ))}
-                </div>
-              </div>
-
               <div className="modes-rules-stack">
                 {currentMode.rules.map((ruleKey) => {
                   const meta = MODE_RULE_META[ruleKey];

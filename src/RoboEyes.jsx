@@ -4,7 +4,6 @@ import { resolveEffectiveOutfit } from './wardrobe/holidayCatalog.mjs';
 import {
   RoboIslandDome,
   RoboIslandAccessory,
-  doesOutfitHideAntenna,
   getOutfitIdleHeightMode,
 } from './components/wardrobe/OutfitVector.jsx';
 import './components/wardrobe/robo-headwear.css';
@@ -179,7 +178,6 @@ export default function RoboEyes({ mood = 'normal', reaction = null, active = tr
   const isFocus = activeMood === 'focus-arc' || activeMood === 'focus';
   const isDndSleep = activeMood === 'dnd-sleep';
   const effectiveOutfit = resolveEffectiveOutfit(outfit, seasonalOutfits, countryCode);
-  const hasFittedHeadwear = doesOutfitHideAntenna(effectiveOutfit);
   const idleHeightMode = getOutfitIdleHeightMode(effectiveOutfit);
   const isTurbo = activeMood === 'turbo';
   const isThinking = activeMood === 'thinking' || activeReaction === 'thinking';
@@ -202,7 +200,7 @@ export default function RoboEyes({ mood = 'normal', reaction = null, active = tr
   return (
     <div
       ref={containerRef}
-      className={`robo-eyes-wrap ${activeMood} ${activeReaction ? `reaction-${activeReaction}` : ''} ${!active ? 'is-inactive' : ''} ${effectiveCharging ? 'is-charging' : ''} ${effectiveLowBattery ? 'is-low-battery' : ''} ${effectiveUnread ? 'has-unread' : ''} ${effectivePendingAgenda ? 'has-pending-agenda' : ''} ${hasFittedHeadwear ? 'has-fitted-headwear' : ''} idle-outfit-${idleHeightMode}`}
+      className={`robo-eyes-wrap ${activeMood} ${activeReaction ? `reaction-${activeReaction}` : ''} ${!active ? 'is-inactive' : ''} ${effectiveCharging ? 'is-charging' : ''} ${effectiveLowBattery ? 'is-low-battery' : ''} ${effectiveUnread ? 'has-unread' : ''} ${effectivePendingAgenda ? 'has-pending-agenda' : ''} idle-outfit-${idleHeightMode}`}
       onClick={handleClick}
       title={roboTitle}
       style={{
@@ -211,7 +209,7 @@ export default function RoboEyes({ mood = 'normal', reaction = null, active = tr
       }}
     >
       <span className="robo-mood-spark" aria-hidden="true" />
-      <RoboIslandDome hidesAntenna={hasFittedHeadwear} />
+      <RoboIslandDome />
       <RoboIslandAccessory outfit={effectiveOutfit} isFocus={isFocus} />
       {isFocus && (
         <span className="robo-prop-focus-visor" aria-hidden="true" />

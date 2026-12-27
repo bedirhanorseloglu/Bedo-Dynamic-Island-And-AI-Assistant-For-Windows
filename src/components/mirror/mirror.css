@@ -172,48 +172,220 @@
   text-align: center;
 }
 
-.mirror-aperture-orb {
+.mirror-studio-state.is-connecting {
+  padding: 12px 24px 50px;
+  background:
+    radial-gradient(
+      ellipse 68% 54% at 50% 44%,
+      color-mix(in srgb, var(--mirror-bedo-eye, #ffffff) 12%, rgba(255, 255, 255, 0.04)) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 90% 56% at 50% 108%,
+      color-mix(in srgb, var(--mirror-bedo-eye, #ffffff) 10%, rgba(255, 255, 255, 0.03)) 0%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, rgba(12, 14, 20, 0.78) 0%, rgba(7, 8, 12, 0.88) 100%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  overflow: hidden;
+}
+
+.mirror-glass-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mirror-glass-sheen::before {
+  content: '';
+  position: absolute;
+  inset: -20% -40%;
+  background: linear-gradient(
+    114deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.025) 47%,
+    rgba(255, 255, 255, 0.055) 50%,
+    rgba(255, 255, 255, 0.025) 53%,
+    transparent 62%
+  );
+  transform: translateX(-65%);
+  animation: mirror-glass-sweep 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.mirror-connecting-stack {
   position: relative;
-  width: 44px;
-  height: 44px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+}
+
+.mirror-bedo-orb-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.mirror-aperture-ring {
+.mirror-bedo-orb-bloom {
   position: absolute;
+  inset: -14px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mirror-bedo-eye, #ffffff) 28%, rgba(255, 255, 255, 0.14)) 0%,
+    transparent 68%
+  );
+  filter: blur(12px);
+  animation: mirror-orb-breathe 2.6s ease-in-out infinite;
+  pointer-events: none;
 }
 
-.mirror-aperture-ring.is-outer {
+.mirror-bedo-glass-orb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    120% 92% at 32% 16%,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.05) 44%,
+    rgba(10, 12, 18, 0.58) 100%
+  );
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 8px color-mix(in srgb, var(--mirror-bedo-eye, #ffffff) 22%, rgba(255, 255, 255, 0.1)),
+    0 14px 32px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(255, 255, 255, 0.13);
+  animation: mirror-orb-float 3.2s ease-in-out infinite;
+  overflow: visible;
+}
+
+.mirror-bedo-orb-specular {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.05) 36%,
+    transparent 58%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mirror-bedo-orb-rim {
+  position: absolute;
   inset: 0;
-  border-top-color: rgba(255, 255, 255, 0.52);
-  animation: mirror-aperture-spin 2.2s linear infinite;
-}
-
-.mirror-aperture-ring.is-mid {
-  inset: 7px;
-  border-color: rgba(255, 255, 255, 0.12);
-  border-bottom-color: rgba(255, 255, 255, 0.36);
-  animation: mirror-aperture-spin 3.4s linear infinite reverse;
-}
-
-.mirror-aperture-core {
-  width: 12px;
-  height: 12px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.14));
-  box-shadow: 0 0 14px rgba(255, 255, 255, 0.22);
-  animation: mirror-aperture-pulse 1.8s ease-in-out infinite;
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
 }
 
-.mirror-state-title {
-  font-size: 12px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.62);
+.mirror-bedo-orb-rim::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.06) 0deg,
+    rgba(255, 255, 255, 0.06) 205deg,
+    color-mix(in srgb, var(--mirror-bedo-eye, #ffffff) 58%, rgba(255, 255, 255, 0.45)) 288deg,
+    rgba(255, 255, 255, 0.96) 334deg,
+    rgba(255, 255, 255, 0.06) 360deg
+  );
+  animation: mirror-glass-refract 2.2s linear infinite;
+  will-change: transform;
+}
+
+.mirror-bedo-orb-face {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(3px);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.mirror-bedo-status-pill {
+  position: relative;
+  height: 24px;
+  padding: 0 13px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.035) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.mirror-bedo-status-pill::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.mirror-bedo-status-text {
+  font-size: 11.5px;
+  font-weight: 540;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  user-select: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.98) 50%,
+    rgba(255, 255, 255, 0.56) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: mirror-status-shimmer 2.4s ease-in-out infinite;
 }
 
 .mirror-error-emblem {
@@ -312,12 +484,6 @@
   height: 5.5px;
   border-radius: 50%;
   display: block;
-}
-
-.mirror-status-pill.is-live .mirror-status-dot {
-  background: #34d399;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
-  animation: mirror-live-breathe 2.2s ease-in-out infinite;
 }
 
 .mirror-status-pill.is-frozen .mirror-status-dot {
@@ -531,36 +697,49 @@
     0 8px 24px rgba(15, 23, 42, 0.14);
 }
 
-@keyframes mirror-aperture-spin {
-  from {
-    transform: rotate(0deg);
-  }
+@keyframes mirror-glass-refract {
   to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes mirror-aperture-pulse {
+@keyframes mirror-orb-breathe {
   0%,
   100% {
     transform: scale(0.92);
-    opacity: 0.72;
+    opacity: 0.48;
   }
   50% {
     transform: scale(1.08);
-    opacity: 1;
+    opacity: 0.86;
   }
 }
 
-@keyframes mirror-live-breathe {
+@keyframes mirror-orb-float {
   0%,
   100% {
-    opacity: 0.65;
-    transform: scale(0.92);
+    transform: translateY(0);
   }
   50% {
-    opacity: 1;
-    transform: scale(1.08);
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes mirror-status-shimmer {
+  0% {
+    background-position: 110% 0;
+  }
+  100% {
+    background-position: -110% 0;
+  }
+}
+
+@keyframes mirror-glass-sweep {
+  0% {
+    transform: translateX(-65%);
+  }
+  100% {
+    transform: translateX(65%);
   }
 }
 
@@ -575,10 +754,22 @@
     transition: none;
   }
 
-  .mirror-aperture-ring.is-outer,
-  .mirror-aperture-ring.is-mid,
-  .mirror-aperture-core,
-  .mirror-status-pill.is-live .mirror-status-dot {
+  .mirror-bedo-orb-rim::before,
+  .mirror-bedo-orb-bloom,
+  .mirror-bedo-glass-orb {
     animation: none;
+  }
+
+  .mirror-glass-sheen::before {
+    animation: none;
+    opacity: 0;
+  }
+
+  .mirror-bedo-status-text {
+    animation: none;
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: rgba(255, 255, 255, 0.78);
   }
 }

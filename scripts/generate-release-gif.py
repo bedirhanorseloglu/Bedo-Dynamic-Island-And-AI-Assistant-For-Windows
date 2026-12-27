@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "1.0.12"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "1.0.14"
 OUT_PATH = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("release") / f"bedo-{VERSION}-showcase.gif"
 
 W, H = 680, 360
@@ -169,7 +169,7 @@ def render_frame(idx: int) -> Image.Image:
         td.text((tx, robo_cy - 13 * SS), f"Bedo {VERSION}", font=FONT_PILL, fill=(255, 255, 255, txt_alpha))
         td.text(
             (tx, robo_cy + 3 * SS),
-            "Sadece Ada'da Bildirim  ·  Island-Only",
+            "Operator  ·  Contextual Peek  ·  Music",
             font=FONT_PILL_SUB,
             fill=(185, 188, 198, txt_alpha),
         )
@@ -214,11 +214,11 @@ def render_frame(idx: int) -> Image.Image:
     vb = d.textbbox((0, 0), ver_txt, font=FONT_VER)
     d.text(((SW - (vb[2] - vb[0])) // 2, 246 * SS), ver_txt, font=FONT_VER, fill=(148, 152, 164, 255))
 
-    headline = "Daha sade, daha akıllı.  ·  Cleaner, smarter."
+    headline = "Daha akıllı, daha kişisel.  ·  Smarter, more personal."
     hb = d.textbbox((0, 0), headline, font=FONT_TITLE)
     d.text(((SW - (hb[2] - hb[0])) // 2, 268 * SS), headline, font=FONT_TITLE, fill=(255, 255, 255, 255))
 
-    subline = "Sadece Ada'da Bildirim   ·   Chat Studio & Hafıza   ·   Canlı Pil Süresi"
+    subline = "Operator · Peek · Apple Music · Mirror Studio · Modlar · Gardırop"
     sb = d.textbbox((0, 0), subline, font=FONT_SUB)
     d.text(((SW - (sb[2] - sb[0])) // 2, 304 * SS), subline, font=FONT_SUB, fill=(142, 146, 158, 255))
 

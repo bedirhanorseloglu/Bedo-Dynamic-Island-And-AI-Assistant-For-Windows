@@ -123,7 +123,7 @@ export default function DialHomeLayout({
   const ringTitle =
     ring.mode === 'media'
       ? (ring.valueText || t('dock.music'))
-      : (timerRunning ? t('home.focusRunning') : t('home.focusReady'));
+      : t('home.focusLabel');
 
   const ringSub =
     ring.mode === 'media'

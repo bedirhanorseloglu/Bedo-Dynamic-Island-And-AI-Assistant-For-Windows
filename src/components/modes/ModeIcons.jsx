@@ -80,3 +80,18 @@ export function GameModeIcon(props) {
     </BaseModeIcon>
   );
 }
+
+/**
+ * Apple Control Center inspired double-toggle mark (switch.2),
+ * optically tuned for 14px dock rendering at strokeWidth 2.
+ */
+export function ModesDockIcon(props) {
+  return (
+    <BaseModeIcon {...props}>
+      <rect x="3" y="2.75" width="18" height="7.25" rx="3.625" />
+      <circle cx="17.25" cy="6.375" r="1.75" fill="currentColor" stroke="none" />
+      <rect x="3" y="14" width="18" height="7.25" rx="3.625" />
+      <circle cx="6.75" cy="17.625" r="1.75" fill="currentColor" stroke="none" />
+    </BaseModeIcon>
+  );
+}

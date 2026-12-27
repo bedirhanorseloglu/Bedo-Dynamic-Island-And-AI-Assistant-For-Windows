@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -9,7 +10,17 @@ const DIST_DIR = path.join(ELECTRON_DIR, 'dist');
 const ELECTRON_EXE = path.join(DIST_DIR, 'electron.exe');
 const BEDO_EXE = path.join(DIST_DIR, 'Bedo.exe');
 const ICON_PATH = path.join(ROOT, 'build', 'icon.ico');
+const ICON_HASH_FILE = path.join(DIST_DIR, '.bedo-icon-hash');
 const MUI_CACHE_KEY = 'HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
+
+function computeIconHash(iconPath) {
+  if (!fs.existsSync(iconPath)) return '';
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(iconPath)).digest('hex');
+  } catch {
+    return '';
+  }
+}
 
 function findRceditBinary() {
   const candidates = [
@@ -159,13 +170,20 @@ async function main() {
   const author = pkg.author || 'Bedirhan Örseloğlu';
 
   const rcedit = findRceditBinary();
+  const force = process.argv.includes('--force');
+  const currentIconHash = computeIconHash(ICON_PATH);
+  const stampedIconHash = fs.existsSync(ICON_HASH_FILE)
+    ? fs.readFileSync(ICON_HASH_FILE, 'utf8').trim()
+    : '';
   const bedoFields = readVersionFields(BEDO_EXE);
   const elecFields = readVersionFields(ELECTRON_EXE);
   const needsBrand =
+    force ||
     bedoFields.fileDescription !== productName ||
     bedoFields.companyName !== author ||
     elecFields.fileDescription !== productName ||
-    elecFields.companyName !== author;
+    elecFields.companyName !== author ||
+    (currentIconHash && stampedIconHash !== currentIconHash);
 
   if (rcedit && needsBrand) {
     // Stage to pure-ASCII temp directory so ANSI-only rcedit builds never choke on Unicode paths (e.g. "Masaüstü")
@@ -199,9 +217,20 @@ async function main() {
       }
 
       execFileSync(rcedit, args, { windowsHide: true, stdio: 'inherit' });
-      fs.copyFileSync(tmpExe, BEDO_EXE);
-      fs.copyFileSync(tmpExe, ELECTRON_EXE);
-      console.log(`[brand-dev-electron] Branded dev runtime as "${productName}.exe".`);
+      try {
+        fs.copyFileSync(tmpExe, BEDO_EXE);
+        fs.copyFileSync(tmpExe, ELECTRON_EXE);
+        if (currentIconHash) {
+          fs.writeFileSync(ICON_HASH_FILE, currentIconHash, 'utf8');
+        }
+        console.log(`[brand-dev-electron] Branded dev runtime as "${productName}.exe".`);
+      } catch (copyErr) {
+        if (copyErr?.code === 'EBUSY' || copyErr?.code === 'EPERM') {
+          console.warn('[brand-dev-electron] Bedo.exe is currently running; close it and re-run to update the dev exe icon.');
+        } else {
+          throw copyErr;
+        }
+      }
     } finally {
       try { fs.unlinkSync(tmpExe); } catch {}
       try { fs.unlinkSync(tmpIco); } catch {}

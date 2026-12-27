@@ -1,0 +1,431 @@
+/* ==========================================================================
+   Focus Island — Pure Apple Timer Ring + Unified Dual-Zone (Music | Focus)
+   Matches state-music-bar Liquid Glass material (26px, translucent frosted
+   glass + bottom specular hairline). Zero infinite animations (0 FPS).
+   ========================================================================== */
+
+/* 1. Liquid Glass Shell */
+.notch-morph-shell.state-focus-bar,
+.notch-morph-shell.state-focus-bar-media {
+  height: 26px;
+  border-radius: 0 0 13px 13px;
+  cursor: pointer;
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  transition:
+    width 0.48s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.35s ease,
+    box-shadow 0.35s ease,
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notch-morph-shell.state-focus-bar {
+  width: 92px;
+  background:
+    radial-gradient(
+      ellipse 80% 54% at 50% 114%,
+      rgba(255, 159, 10, 0.16) 0%,
+      rgba(255, 159, 10, 0.04) 50%,
+      transparent 76%
+    ),
+    rgba(12, 15, 22, 0.48);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 5px rgba(255, 159, 10, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.notch-morph-shell.state-focus-bar:has(.focus-compact-bar.phase-final-minute) {
+  background:
+    radial-gradient(
+      ellipse 82% 58% at 50% 114%,
+      rgba(255, 149, 0, 0.28) 0%,
+      rgba(255, 149, 0, 0.08) 52%,
+      transparent 78%
+    ),
+    rgba(12, 15, 22, 0.48);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 6px rgba(255, 149, 0, 0.24),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.notch-morph-shell.state-focus-bar-media {
+  width: var(--focus-dual-w, 118px);
+  background:
+    radial-gradient(
+      ellipse 52% 90% at 18% 114%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), 0.26) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), 0.07) 52%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 46% 78% at 86% 114%,
+      rgba(255, 159, 10, 0.14) 0%,
+      transparent 72%
+    ),
+    rgba(12, 15, 22, 0.48);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.notch-morph-shell.state-focus-bar-media:has(.focus-compact-bar.phase-final-minute) {
+  background:
+    radial-gradient(
+      ellipse 52% 90% at 18% 114%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), 0.24) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), 0.06) 52%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 48% 82% at 86% 114%,
+      rgba(255, 149, 0, 0.26) 0%,
+      transparent 74%
+    ),
+    rgba(12, 15, 22, 0.48);
+}
+
+.notch-morph-shell.state-focus-bar::before,
+.notch-morph-shell.state-focus-bar-media::before {
+  border-color: rgba(var(--shell-border-tint), 0.22);
+  box-shadow:
+    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
+    inset 0 0 14px rgba(255, 255, 255, 0.04);
+}
+
+/* Keep the Liquid Glass bottom specular hairline visible (parity with state-music-bar) */
+.notch-morph-shell.state-focus-bar::after,
+.notch-morph-shell.state-focus-bar-media::after {
+  opacity: 0.62;
+}
+
+.notch-morph-shell.style-floating.state-focus-bar,
+.notch-morph-shell.style-floating.state-focus-bar-media {
+  border-radius: 999px;
+}
+
+.notch-morph-shell.style-floating.state-focus-bar::before,
+.notch-morph-shell.style-floating.state-focus-bar-media::before {
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* 2. Light Theme Shell */
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar {
+  background:
+    radial-gradient(
+      ellipse 84% 58% at 50% 112%,
+      rgba(217, 119, 6, 0.18) 0%,
+      rgba(217, 119, 6, 0.06) 50%,
+      transparent 80%
+    ),
+    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -1.5px 8px rgba(217, 119, 6, 0.16),
+    0 8px 22px rgba(15, 23, 42, 0.15);
+}
+
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar:has(.focus-compact-bar.phase-final-minute) {
+  background:
+    radial-gradient(
+      ellipse 84% 60% at 50% 112%,
+      rgba(234, 88, 12, 0.24) 0%,
+      rgba(234, 88, 12, 0.08) 52%,
+      transparent 80%
+    ),
+    rgba(238, 239, 246, calc(var(--island-bg-opacity, 0.69) * 0.82));
+}
+
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar-media {
+  background:
+    radial-gradient(
+      ellipse 52% 90% at 18% 112%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.3) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.09) 52%,
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 46% 80% at 86% 112%,
+      rgba(217, 119, 6, 0.18) 0%,
+      transparent 76%
+    ),
+    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.18),
+    0 8px 22px rgba(15, 23, 42, 0.15);
+}
+
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar::before,
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar-media::before {
+  border-color: rgba(var(--shell-border-tint), 0.2);
+  box-shadow: inset 0 -1px 2px rgba(255, 255, 255, 0.72);
+}
+
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar::after,
+:root[data-theme="light"] .notch-morph-shell.state-focus-bar-media::after {
+  opacity: 0.78;
+}
+
+:root[data-theme="light"] .notch-morph-shell.style-floating.state-focus-bar::before,
+:root[data-theme="light"] .notch-morph-shell.style-floating.state-focus-bar-media::before {
+  border-top: 1px solid rgba(255, 255, 255, 0.85);
+}
+
+/* 3. Layer & Shared Layout */
+.layer-focus-bar {
+  padding: 0;
+}
+
+.focus-compact-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.focus-compact-bar.is-solo {
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+}
+
+.focus-compact-bar.is-dual {
+  justify-content: center;
+  gap: 0;
+  padding: 0 10px;
+}
+
+/* 4. Pure Apple Timer Ring (2 circles only) */
+.focus-ring {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.focus-ring svg {
+  display: block;
+}
+
+.focus-ring-track {
+  stroke: rgba(255, 159, 10, 0.22);
+  transition: stroke 0.32s ease;
+}
+
+.focus-ring-arc {
+  stroke: #ff9f0a;
+  transition:
+    stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.32s ease;
+}
+
+.focus-compact-bar.phase-final-minute .focus-ring-arc {
+  stroke: #ffb340;
+}
+
+/* 5. Tabular Countdown */
+.focus-compact-bar .focus-notch-countdown {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  font-family: var(--font-family-ui);
+  font-size: 12.5px;
+  font-weight: 590;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  color: rgba(255, 255, 255, 0.94);
+  transition: color 0.32s ease;
+}
+
+.focus-compact-bar.phase-final-minute .focus-notch-countdown {
+  color: #ffb340;
+}
+
+.focus-countdown-char {
+  display: inline-block;
+  transition: opacity 0.25s ease;
+}
+
+.focus-countdown-char.is-dim {
+  opacity: 0.36;
+}
+
+.focus-countdown-char.is-colon {
+  opacity: 0.48;
+  margin: 0 0.5px;
+  transform: translateY(-0.5px);
+}
+
+/* 6. Unified Dual-Zone (Media | Focus) */
+.focus-dual-media,
+.focus-dual-timer {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.focus-dual-media:focus-visible,
+.focus-dual-timer:focus-visible {
+  outline: 1.5px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+}
+
+.focus-dual-media {
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: 0;
+}
+
+.focus-dual-cover {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+}
+
+.focus-dual-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+
+.focus-dual-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.focus-dual-media:hover .focus-dual-cover-img {
+  transform: scale(1.06);
+}
+
+.focus-dual-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--media-accent-rgb, 110, 142, 185), 0.26);
+  color: var(--media-accent-hex, #6e8eb9);
+}
+
+.focus-dual-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  max-width: 0;
+  opacity: 0;
+  margin-left: 0;
+  transition:
+    max-width 0.48s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.28s ease,
+    margin-left 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.focus-compact-bar.is-peeking .focus-dual-title-wrap {
+  max-width: 112px;
+  opacity: 1;
+  margin-left: 6px;
+}
+
+.focus-dual-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-family-ui);
+  font-size: 11.5px;
+  font-weight: 540;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.focus-dual-divider {
+  width: 1px;
+  height: 11px;
+  flex: 0 0 1px;
+  margin: 0 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.focus-dual-timer {
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+/* 7. Light Theme Content */
+:root[data-theme="light"] .focus-ring-track {
+  stroke: rgba(217, 119, 6, 0.2);
+}
+
+:root[data-theme="light"] .focus-ring-arc {
+  stroke: #d97706;
+}
+
+:root[data-theme="light"] .focus-compact-bar.phase-final-minute .focus-ring-arc {
+  stroke: #ea580c;
+}
+
+:root[data-theme="light"] .focus-compact-bar .focus-notch-countdown {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .focus-compact-bar.phase-final-minute .focus-notch-countdown {
+  color: #c2410c;
+}
+
+:root[data-theme="light"] .focus-dual-divider {
+  background: rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="light"] .focus-dual-title {
+  color: rgba(15, 23, 42, 0.88);
+}
+
+:root[data-theme="light"] .focus-dual-cover {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="light"] .focus-dual-cover::after {
+  box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.7);
+}
+
+:root[data-theme="light"] .focus-dual-cover-fallback {
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .focus-dual-media:focus-visible,
+:root[data-theme="light"] .focus-dual-timer:focus-visible {
+  outline-color: rgba(15, 23, 42, 0.55);
+}

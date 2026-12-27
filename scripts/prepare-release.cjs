@@ -83,7 +83,7 @@ function main() {
       });
       fs.writeFileSync(dstPath, result.code, 'utf8');
       minifiedCount += 1;
-    } else if (/\.(ps1|psm1|json)$/i.test(name)) {
+    } else if (/\.(ps1|psm1|json|exe|png|ico)$/i.test(name)) {
       fs.copyFileSync(srcPath, dstPath);
     }
   }

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import './styles.css';
+import './base.css';
 import './typography.css';
 import { initializeTypography } from './typography';
 import { initializeTheme, readStoredTheme } from './theme/theme';

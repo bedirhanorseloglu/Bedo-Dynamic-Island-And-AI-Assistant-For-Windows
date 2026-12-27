@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webUtils, webFrame } = require('electron');
 
 let lastCapturedDrop = { time: 0, paths: [] };
 window.addEventListener(
@@ -178,8 +178,11 @@ contextBridge.exposeInMainWorld('twocode', {
   },
   resolveAgentApproval: (id, approved) => ipcRenderer.invoke('resolve-agent-approval', { id, approved }),
   simulateAgentTask: (type) => ipcRenderer.invoke('simulate-agent-task', type),
+  getVolume: () => ipcRenderer.invoke('get-volume'),
   adjustVolume: (direction) => ipcRenderer.invoke('adjust-volume', direction),
   setVolume: (percent) => ipcRenderer.invoke('set-volume', percent),
+  setVolumeMute: (muted) => ipcRenderer.invoke('set-volume-mute', muted),
+  setBrightness: (percent) => ipcRenderer.invoke('set-brightness', percent),
   getSystemMicMuted: () => ipcRenderer.invoke('get-system-mic-muted'),
   setSystemMicMuted: (muted) => ipcRenderer.invoke('set-system-mic-muted', muted),
   onSystemHud: (cb) => {
@@ -327,5 +330,22 @@ contextBridge.exposeInMainWorld('twocode', {
   },
   peekGetFxRates: (opts) => ipcRenderer.invoke('peek:get-fx-rates', opts),
   peekSuppressCopy: (text) => ipcRenderer.invoke('peek:suppress-copy', text),
+  clearRendererCache: () => {
+    try {
+      webFrame.clearCache();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  onMemoryPurgeCache: (cb) => {
+    const listener = (_event, info) => {
+      try { webFrame.clearCache(); } catch {}
+      if (typeof cb === 'function') cb(info);
+    };
+    ipcRenderer.on('memory:purge-cache', listener);
+    return () => ipcRenderer.removeListener('memory:purge-cache', listener);
+  },
+  getMemoryDiagnostics: () => ipcRenderer.invoke('get-memory-diagnostics'),
   quitApp: () => ipcRenderer.send('quit-app'),
 });

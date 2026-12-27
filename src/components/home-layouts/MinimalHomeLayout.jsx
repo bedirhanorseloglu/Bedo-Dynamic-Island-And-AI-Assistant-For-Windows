@@ -1,12 +1,18 @@
 import React from 'react';
 import HeroClock from '../../HeroClock';
 import { resolveMinimalStatusLine } from '../../home-layouts/homeLayoutState.mjs';
+import {
+  DEFAULT_CLOCK_SIZE_PERCENT,
+  legacyScaleToPercent,
+  normalizeClockSizePercent,
+} from '../clock/clockScale.mjs';
 import './home-layouts.css';
 
 export default function MinimalHomeLayout({
   clockDisplay,
   clockFontIndex,
   clockColor,
+  clockSizePercent,
   clockScale,
   timerRunning,
   timerSeconds,
@@ -20,7 +26,12 @@ export default function MinimalHomeLayout({
     currentMedia,
   });
 
-  const balancedScale = Math.min(1, Number(clockScale) || 1);
+  const resolvedPercent =
+    clockSizePercent !== undefined
+      ? normalizeClockSizePercent(clockSizePercent, DEFAULT_CLOCK_SIZE_PERCENT)
+      : clockScale !== undefined
+        ? legacyScaleToPercent(clockScale, DEFAULT_CLOCK_SIZE_PERCENT)
+        : DEFAULT_CLOCK_SIZE_PERCENT;
 
   return (
     <div className="home-minimal-layout">
@@ -29,7 +40,7 @@ export default function MinimalHomeLayout({
         suffix={clockDisplay.suffix}
         fontIndex={clockFontIndex}
         color={clockColor}
-        scale={balancedScale}
+        sizePercent={resolvedPercent}
         onClick={onCustomizeClock}
       />
       {statusLine && (

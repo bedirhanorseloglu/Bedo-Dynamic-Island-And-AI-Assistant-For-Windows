@@ -1,0 +1,193 @@
+// Pure Dynamic Island notification toast width calculator.
+// Constants match `.layer-notif-toast`, `.notif-toast-avatar`, `.notif-kinetic-slot`,
+// `.notif-front-controls`, and `.notif-dismiss-orb` geometry so titles/usernames are never clipped.
+
+export const NOTIF_TOAST_MIN_WIDTH = 220;
+export const NOTIF_TOAST_MAX_WIDTH = 540;
+
+// 16px padL + 42px avatar + 13px slot gap + 10px layer gap + 22px dismiss orb + 16px padR = 119px
+export const NOTIF_TOAST_FIXED_CHROME_PX = 119;
+// 16px padL + 42px avatar + 13px slot gap + 16px padR = 87px
+export const NOTIF_TOAST_FIXED_CHROME_NO_DISMISS_PX = 87;
+
+// DirectWrite hinting / kerning / breathing room so exact-fit text never clips by a few pixels.
+export const NOTIF_TOAST_SAFETY_BUFFER_PX = 16;
+
+// `.notif-trailing-peek-pill` (up to 2 overlapping mini icons + "+N") + 6px flex gap.
+export const NOTIF_TOAST_STACK_EXTRA_PX = 72;
+// `.focus-complete-pill` + 6px flex gap.
+export const NOTIF_TOAST_TRAILING_EXTRA_PX = 72;
+
+export const NOTIF_TITLE_FONT_SIZE_PX = 14.5;
+export const NOTIF_TITLE_FONT_WEIGHT = 600;
+export const NOTIF_SUB_FONT_SIZE_PX = 12.5;
+export const NOTIF_SUB_FONT_WEIGHT = 450;
+
+export const DEFAULT_NOTIF_FONT_FAMILY =
+  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+const INVISIBLE_MARKS_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const EMOJI_LIKE_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u;
+const graphemeSegmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+/**
+ * Removes invisible BiDi/zero-width marks (common in WhatsApp phone numbers and names),
+ * collapses whitespace runs to a single space, and trims edges.
+ */
+export function normalizeNotifMeasureText(value) {
+  return String(value ?? '')
+    .replace(INVISIBLE_MARKS_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Reads the active body font stack matching `.notif-kinetic-body`.
+ */
+export function resolveNotificationBodyFont(rootStyle) {
+  if (!rootStyle || typeof rootStyle.getPropertyValue !== 'function') {
+    return DEFAULT_NOTIF_FONT_FAMILY;
+  }
+  const bodyFont = String(rootStyle.getPropertyValue('--font-family-body') || '').trim();
+  if (bodyFont) return bodyFont;
+  const uiFont = String(rootStyle.getPropertyValue('--font-family-ui') || '').trim();
+  if (uiFont) return uiFont;
+  return DEFAULT_NOTIF_FONT_FAMILY;
+}
+
+function splitGraphemes(text) {
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment);
+  }
+  return Array.from(text);
+}
+
+function estimateFallbackTextWidth(text, fontSizePx) {
+  let width = 0;
+  for (const ch of text) {
+    if (ch === ' ') {
+      width += fontSizePx * 0.28;
+    } else if (/[A-ZÇĞİÖŞÜMW]/.test(ch)) {
+      width += fontSizePx * 0.68;
+    } else if (/[ilI.,!|:;']/.test(ch)) {
+      width += fontSizePx * 0.34;
+    } else {
+      width += fontSizePx * 0.58;
+    }
+  }
+  return width;
+}
+
+/**
+ * Measures notification text width accounting for Apple emoji <img> glyphs (1.08em + 0.10em margin).
+ */
+export function measureNotificationTextWidth(
+  text,
+  {
+    fontSizePx = NOTIF_TITLE_FONT_SIZE_PX,
+    fontWeight = NOTIF_TITLE_FONT_WEIGHT,
+    fontFamily = DEFAULT_NOTIF_FONT_FAMILY,
+    measureText = null,
+  } = {}
+) {
+  const normalized = normalizeNotifMeasureText(text);
+  if (!normalized) return 0;
+
+  const fontSpec = `${fontWeight} ${fontSizePx}px ${fontFamily}`;
+  const minEmojiWidth = fontSizePx * 1.2;
+  const canMeasure = typeof measureText === 'function';
+
+  let totalWidth = 0;
+  let textRun = '';
+
+  const flushRun = () => {
+    if (!textRun) return;
+    if (canMeasure) {
+      const measured = Number(measureText(textRun, fontSpec));
+      totalWidth += Number.isFinite(measured) && measured > 0
+        ? measured
+        : estimateFallbackTextWidth(textRun, fontSizePx);
+    } else {
+      totalWidth += estimateFallbackTextWidth(textRun, fontSizePx);
+    }
+    textRun = '';
+  };
+
+  for (const segment of splitGraphemes(normalized)) {
+    if (EMOJI_LIKE_RE.test(segment)) {
+      flushRun();
+      let measuredEmoji = 0;
+      if (canMeasure) {
+        const raw = Number(measureText(segment, fontSpec));
+        if (Number.isFinite(raw) && raw > 0) measuredEmoji = raw;
+      }
+      totalWidth += Math.max(measuredEmoji, minEmojiWidth);
+    } else {
+      textRun += segment;
+    }
+  }
+
+  flushRun();
+  return totalWidth;
+}
+
+/**
+ * Computes the collapsed notification toast width required to display the full sender/title
+ * and subtitle alongside fixed avatar/control chrome.
+ */
+export function computeNotifToastWidth({
+  title = '',
+  subtitle = '',
+  app = '',
+  stackCount = 1,
+  hasTrailingPill = false,
+  hasDismiss = true,
+  fontFamily = DEFAULT_NOTIF_FONT_FAMILY,
+  measureText = null,
+} = {}) {
+  const normalizedTitle = normalizeNotifMeasureText(title);
+  const normalizedApp = normalizeNotifMeasureText(app);
+  const rawSub = normalizeNotifMeasureText(subtitle);
+  const effectiveSub =
+    rawSub && rawSub !== normalizedTitle && rawSub !== normalizedApp ? rawSub : '';
+
+  const resolvedFont = String(fontFamily || '').trim() || DEFAULT_NOTIF_FONT_FAMILY;
+
+  const titleWidth = measureNotificationTextWidth(normalizedTitle, {
+    fontSizePx: NOTIF_TITLE_FONT_SIZE_PX,
+    fontWeight: NOTIF_TITLE_FONT_WEIGHT,
+    fontFamily: resolvedFont,
+    measureText,
+  });
+
+  const subWidth = effectiveSub
+    ? measureNotificationTextWidth(effectiveSub, {
+        fontSizePx: NOTIF_SUB_FONT_SIZE_PX,
+        fontWeight: NOTIF_SUB_FONT_WEIGHT,
+        fontFamily: resolvedFont,
+        measureText,
+      })
+    : 0;
+
+  const contentWidth = Math.max(titleWidth, subWidth);
+  const fixedChrome = hasDismiss
+    ? NOTIF_TOAST_FIXED_CHROME_PX
+    : NOTIF_TOAST_FIXED_CHROME_NO_DISMISS_PX;
+  const trailingExtra = hasTrailingPill ? NOTIF_TOAST_TRAILING_EXTRA_PX : 0;
+  const stackExtra = Number(stackCount) > 1 ? NOTIF_TOAST_STACK_EXTRA_PX : 0;
+
+  const totalWidth =
+    contentWidth +
+    fixedChrome +
+    NOTIF_TOAST_SAFETY_BUFFER_PX +
+    trailingExtra +
+    stackExtra;
+
+  return Math.min(
+    NOTIF_TOAST_MAX_WIDTH,
+    Math.max(NOTIF_TOAST_MIN_WIDTH, Math.ceil(totalWidth))
+  );
+}
