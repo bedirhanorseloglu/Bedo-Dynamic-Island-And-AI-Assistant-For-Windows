@@ -8,15 +8,9 @@
 
 **A free, open-source Dynamic Island and multimodal AI companion for Windows 10 & 11.**
 
-<br/>
+<sub>Windows 10 &amp; 11 (64-bit) &nbsp;·&nbsp; Free &amp; Open Source &nbsp;·&nbsp; Electron 36 &nbsp;·&nbsp; English &amp; Turkish</sub>
 
-[![Latest Release](https://img.shields.io/github/v/release/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows?style=flat-square&color=111827&label=release)](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/total?style=flat-square&color=111827)](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases)
-[![Stars](https://img.shields.io/github/stars/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows?style=flat-square&color=111827)](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/stargazers)
-![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-111827?style=flat-square)
-![Open Source](https://img.shields.io/badge/open%20source-yes-111827?style=flat-square)
-
-<br/>
+<br/><br/>
 
 [Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest) &nbsp;·&nbsp; [Website (EN)](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/en/) &nbsp;·&nbsp; [Web Sitesi (TR)](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/) &nbsp;·&nbsp; [Release Notes](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases) &nbsp;·&nbsp; [llms.txt](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/llms.txt)
 
