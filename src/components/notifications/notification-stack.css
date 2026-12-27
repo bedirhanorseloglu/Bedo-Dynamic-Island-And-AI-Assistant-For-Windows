@@ -374,8 +374,29 @@
 .expanded-notif-deck {
   position: relative;
   perspective: 900px;
+  transform-origin: top center;
   pointer-events: auto;
   will-change: width, height, transform, opacity;
+}
+
+/* Soft optical neck anchoring the open card directly to Bedo's dome above */
+.expanded-notif-bedo-tether {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 58px;
+  height: 16px;
+  margin-left: -29px;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse 55% 85% at 50% 42%,
+    rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.42) 0%,
+    rgba(255, 255, 255, 0.16) 36%,
+    transparent 74%
+  );
+  transform-origin: top center;
+  pointer-events: none;
+  z-index: 25;
 }
 
 .expanded-notif-card-content {
@@ -682,6 +703,15 @@
 
 :root[data-theme="light"] .expanded-notif-countdown-track {
   background: rgba(15, 23, 42, 0.09);
+}
+
+:root[data-theme="light"] .expanded-notif-bedo-tether {
+  background: radial-gradient(
+    ellipse 55% 85% at 50% 42%,
+    rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.34) 0%,
+    rgba(255, 255, 255, 0.36) 40%,
+    transparent 76%
+  );
 }
 
 :root[data-theme="light"] .expanded-notif-countdown-bar {

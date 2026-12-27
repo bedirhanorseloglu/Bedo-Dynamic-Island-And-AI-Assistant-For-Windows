@@ -15,26 +15,32 @@ import {
   shouldSuppressExpandedNotifCurtain,
 } from '../src/notifications/notificationStackState.mjs';
 
-test('pushNotificationToStack prepends newest, deduplicates by id while merging, and caps length', () => {
+test('pushNotificationToStack queues FIFO (first arrived stays in front), deduplicates in place, and caps length', () => {
   const n1 = { id: 'a', title: 'First', body: 'Hello', logo: 'data:img/a' };
   const n2 = { id: 'b', title: 'Second', body: 'World' };
   let stack = pushNotificationToStack([], n1);
   stack = pushNotificationToStack(stack, n2);
-  assert.deepEqual(stack.map((i) => i.id), ['b', 'a']);
-
-  // Duplicate id merges and promotes to front
-  stack = pushNotificationToStack(stack, { id: 'a', body: 'Updated' });
   assert.deepEqual(stack.map((i) => i.id), ['a', 'b']);
-  assert.equal(stack[0].title, 'First');
-  assert.equal(stack[0].body, 'Updated');
-  assert.equal(stack[0].logo, 'data:img/a');
 
-  // Caps to MAX_STACK_ITEMS
+  // Duplicate id merges in place without displacing the front item
+  stack = pushNotificationToStack(stack, { id: 'b', body: 'Updated' });
+  assert.deepEqual(stack.map((i) => i.id), ['a', 'b']);
+  assert.equal(stack[0].id, 'a');
+  assert.equal(stack[1].title, 'Second');
+  assert.equal(stack[1].body, 'Updated');
+
+  // Existing front logo is preserved when duplicate updates body
+  stack = pushNotificationToStack(stack, { id: 'a', body: 'Edited' });
+  assert.deepEqual(stack.map((i) => i.id), ['a', 'b']);
+  assert.equal(stack[0].logo, 'data:img/a');
+  assert.equal(stack[0].body, 'Edited');
+
+  // Caps to MAX_STACK_ITEMS keeping the earliest arrivals in front
   for (let i = 0; i < MAX_STACK_ITEMS + 3; i += 1) {
     stack = pushNotificationToStack(stack, { id: `x-${i}`, title: `Item ${i}` });
   }
   assert.equal(stack.length, MAX_STACK_ITEMS);
-  assert.equal(stack[0].id, `x-${MAX_STACK_ITEMS + 2}`);
+  assert.equal(stack[0].id, 'a');
 
   // Invalid notification is ignored
   assert.equal(pushNotificationToStack(stack, null).length, MAX_STACK_ITEMS);

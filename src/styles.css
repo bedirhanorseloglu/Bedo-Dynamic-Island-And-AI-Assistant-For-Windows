@@ -4227,68 +4227,216 @@ select {
   height: 26px;
 }
 
+.topbar-center .robo-unified-dome {
+  transition: filter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Spatial awareness: while the notification sits beneath Bedo, he peeks gently downward */
+.topbar-center.is-viewing-notif .robo-unified-dome {
+  filter: drop-shadow(0 2px 9px rgba(var(--notif-pulse-rgb, 110, 142, 185), 0.38));
+}
+
+.topbar-center.is-viewing-notif .robo-eye.left {
+  transform: translateY(1.4px) rotate(4deg);
+}
+
+.topbar-center.is-viewing-notif .robo-eye.right {
+  transform: translateY(1.4px) rotate(-4deg);
+}
+
+/* Beat 1: Deliver / Emit notification downward */
 .topbar-center.is-emitting-notif {
-  animation: notifBedoEmit 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: notifBedoEmit 0.46s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .topbar-center.is-emitting-notif::after {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -8px;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.38) 0%, transparent 70%);
+  background: radial-gradient(
+    ellipse 72% 80% at 50% 62%,
+    rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.52) 0%,
+    rgba(255, 255, 255, 0.22) 34%,
+    transparent 72%
+  );
   pointer-events: none;
-  animation: notifBedoPulseRing 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  animation: notifBedoPulseRing 0.46s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
 }
 
+.topbar-center.is-emitting-notif .robo-unified-dome {
+  animation: notifBedoDomeEmit 0.46s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.topbar-center.is-emitting-notif .robo-eye {
+  animation: notifBedoEyeDeliver 0.44s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+/* Beat 3: Catch & Absorb notification back inside Bedo */
 .topbar-center.is-receiving-notif {
-  animation: notifBedoReceive 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.2s 1 both;
+  animation: notifBedoReceive 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 both;
+}
+
+.topbar-center.is-receiving-notif::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse 68% 72% at 50% 56%,
+    rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.50) 0%,
+    rgba(255, 255, 255, 0.20) 36%,
+    transparent 72%
+  );
+  pointer-events: none;
+  animation: notifBedoAbsorbRing 0.46s cubic-bezier(0.32, 0, 0.2, 1) 0.1s 1 both;
+}
+
+.topbar-center.is-receiving-notif .robo-unified-dome {
+  animation: notifBedoDomeAbsorb 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.14s 1 both;
+}
+
+.topbar-center.is-receiving-notif .robo-eye {
+  animation: notifBedoEyeCatch 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 both;
 }
 
 @keyframes notifBedoEmit {
   0% {
-    transform: translateX(-50%) scale(1, 1);
+    transform: translateX(-50%) scale(1, 1) rotate(0deg);
   }
-  22% {
-    transform: translateX(-50%) scale(1.18, 0.84) translateY(1px);
+  20% {
+    transform: translateX(-50%) scale(1.16, 0.84) translateY(2px) rotate(0deg);
   }
-  52% {
-    transform: translateX(-50%) scale(0.92, 1.14) translateY(-1px);
+  48% {
+    transform: translateX(-50%) scale(0.93, 1.12) translateY(-1.8px) rotate(-3deg);
   }
-  78% {
-    transform: translateX(-50%) scale(1.04, 0.97);
+  74% {
+    transform: translateX(-50%) scale(1.04, 0.97) translateY(0.4px) rotate(1.4deg);
   }
   100% {
-    transform: translateX(-50%) scale(1, 1);
+    transform: translateX(-50%) scale(1, 1) rotate(0deg);
   }
 }
 
 @keyframes notifBedoPulseRing {
   0% {
-    opacity: 0.9;
-    transform: scale(0.5);
+    opacity: 0.92;
+    transform: scale(0.45) translateY(2px);
+  }
+  55% {
+    opacity: 0.5;
+    transform: scale(1.65) translateY(6px);
   }
   100% {
     opacity: 0;
-    transform: scale(2.1);
+    transform: scale(2.25) translateY(9px);
+  }
+}
+
+@keyframes notifBedoDomeEmit {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(var(--notif-pulse-rgb, 255, 255, 255), 0));
+  }
+  30% {
+    filter: drop-shadow(0 3px 12px rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.78)) brightness(1.22);
+  }
+  100% {
+    filter: drop-shadow(0 2px 9px rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.38)) brightness(1);
+  }
+}
+
+@keyframes notifBedoEyeDeliver {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  26% {
+    transform: translateY(2.4px) scale(1.14, 1.24);
+    box-shadow:
+      0 0 9px rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.95),
+      0 0 16px rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.55);
+  }
+  58% {
+    transform: translateY(0.8px) scale(0.96, 1.04);
+  }
+  100% {
+    transform: translateY(1.4px) scale(1, 1);
   }
 }
 
 @keyframes notifBedoReceive {
   0% {
-    transform: translateX(-50%) scale(1, 1);
+    transform: translateX(-50%) scale(1, 1) rotate(0deg);
   }
-  28% {
-    transform: translateX(-50%) scale(0.86, 1.14) translateY(-1px);
+  26% {
+    transform: translateX(-50%) scale(0.88, 1.14) translateY(-2px) rotate(0deg);
   }
-  62% {
-    transform: translateX(-50%) scale(1.14, 0.9) translateY(1px);
+  56% {
+    transform: translateX(-50%) scale(1.14, 0.88) translateY(1.2px) rotate(2deg);
   }
-  84% {
-    transform: translateX(-50%) scale(0.97, 1.03);
+  80% {
+    transform: translateX(-50%) scale(0.97, 1.03) rotate(-0.8deg);
   }
   100% {
-    transform: translateX(-50%) scale(1, 1);
+    transform: translateX(-50%) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes notifBedoAbsorbRing {
+  0% {
+    opacity: 0;
+    transform: scale(1.85) translateY(6px);
+  }
+  38% {
+    opacity: 0.72;
+    transform: scale(1.05) translateY(1px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.32) translateY(-1px);
+  }
+}
+
+@keyframes notifBedoDomeAbsorb {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(var(--notif-pulse-rgb, 255, 255, 255), 0));
+  }
+  42% {
+    filter: drop-shadow(0 0 13px rgba(var(--notif-pulse-rgb, 255, 255, 255), 0.82)) brightness(1.28);
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(var(--notif-pulse-rgb, 255, 255, 255), 0)) brightness(1);
+  }
+}
+
+@keyframes notifBedoEyeCatch {
+  0% {
+    transform: translateY(1.4px) scale(1, 1);
+  }
+  24% {
+    transform: translateY(-0.6px) scale(1.12, 1.16);
+  }
+  52% {
+    transform: translateY(0.2px) scale(1.24, 0.22);
+    border-radius: 999px;
+  }
+  78% {
+    transform: translateY(0) scale(0.96, 1.08);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar-center.is-emitting-notif,
+  .topbar-center.is-emitting-notif::after,
+  .topbar-center.is-emitting-notif .robo-unified-dome,
+  .topbar-center.is-emitting-notif .robo-eye,
+  .topbar-center.is-receiving-notif,
+  .topbar-center.is-receiving-notif::after,
+  .topbar-center.is-receiving-notif .robo-unified-dome,
+  .topbar-center.is-receiving-notif .robo-eye {
+    animation: none !important;
   }
 }
 

@@ -2809,6 +2809,7 @@ export default function App() {
   const bellAbsorbTimerRef = useRef(null);
   const [bedoEmitPulse, setBedoEmitPulse] = useState(false);
   const bedoEmitTimerRef = useRef(null);
+  const lastCurtainAccentRgbRef = useRef('110, 142, 185');
   const scheduleToastDismissRef = useRef(null);
   const scheduleExpandedCurtainDismissRef = useRef(null);
 
@@ -4275,7 +4276,6 @@ export default function App() {
       return;
     }
 
-    setToastBanner(notification);
     if (shouldPersistNotification(notification)) {
       setNotificationHistory((items) => [{ ...notification, timestamp: Date.now(), isRead: false }, ...items.filter((item) => item.id !== notifId)].slice(0, 100));
     }
@@ -4318,18 +4318,35 @@ export default function App() {
         triggerBellAbsorbPulse();
         return;
       }
-      setExpandedNotifStayMs(stayMs);
-      setExpandedNotifStack((prev) => pushNotificationToStack(prev, notification));
-      triggerBedoEmitPulse();
-      if (isExpandedCurtainHoveredRef.current) {
-        expandedNotifRemainingMsRef.current = stayMs;
-      } else {
-        scheduleExpandedCurtainDismiss(stayMs);
+      const wasEmpty = expandedNotifStackRef.current.length === 0;
+      const nextExpanded = pushNotificationToStack(expandedNotifStackRef.current, notification);
+      expandedNotifStackRef.current = nextExpanded;
+      if (wasEmpty) {
+        setExpandedNotifStayMs(stayMs);
+        const emitAccent = resolveNotifBrand(notification, notification?.logoAccent);
+        if (emitAccent?.rgb) {
+          lastCurtainAccentRgbRef.current = emitAccent.rgb;
+        }
+        triggerBedoEmitPulse();
+        if (isExpandedCurtainHoveredRef.current) {
+          expandedNotifRemainingMsRef.current = stayMs;
+        } else {
+          scheduleExpandedCurtainDismiss(stayMs);
+        }
       }
+      setExpandedNotifStack(nextExpanded);
       return;
     }
-    setToastStayMs(stayMs);
-    setToastNotifStack((prev) => pushNotificationToStack(prev, notification));
+    const wasToastEmpty = toastNotifStackRef.current.length === 0;
+    const nextToastStack = pushNotificationToStack(toastNotifStackRef.current, notification);
+    toastNotifStackRef.current = nextToastStack;
+    if (nextToastStack[0]) {
+      setToastBanner(nextToastStack[0]);
+    }
+    if (wasToastEmpty) {
+      setToastStayMs(stayMs);
+    }
+    setToastNotifStack(nextToastStack);
     isShowingNotifToastRef.current = true;
     peekRequestIdRef.current += 1;
     clearPeekTimers();
@@ -4343,6 +4360,9 @@ export default function App() {
           ? (notifPrevModeRef.current || resolvedCollapsedModeRef.current)
           : curr;
       notifPrevModeRef.current = prevMode;
+      if (!wasToastEmpty && isShowingNotifToastRef.current) {
+        return curr;
+      }
       if (isNotifStackHoveredRef.current) {
         if (notifTimerRef.current) {
           clearTimeout(notifTimerRef.current);
@@ -6988,28 +7008,42 @@ export default function App() {
               </div>
             )}
 
-            <div className={`topbar-center ${bedoEmitPulse ? 'is-emitting-notif' : ''} ${bellAbsorbPulse ? 'is-receiving-notif' : ''}`}>
-              {(islandOverlay || roboReaction ||
-                (activeTab !== 'code' && activeTab !== 'robo')) && (
-                  <RoboEyes
-                    mood={topEyeMood}
-                    reaction={roboReaction}
-                    active={documentVisible && islandMode === 'expanded'}
-                    blinkingEnabled={islandSettings.blinkingEnabled !== false}
-                    outfit={islandSettings.outfit || 'None'}
-                    seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
-                    countryCode={islandSettings.countryCode || 'AUTO'}
-                    batteryPercent={previewEmotion ? 100 : batteryPercent}
-                    batteryCharging={previewEmotion ? false : batteryCharging}
-                    unreadNotificationCount={previewEmotion ? 0 : unreadNotificationCount}
-                    pendingAgendaCount={previewEmotion ? 0 : pendingAgendaCount}
-                    onPoke={(m) => {
-                      setRoboMood(m);
-                      playRoboSound(m, islandSettings.soundEffects !== false);
-                    }}
-                  />
-                )}
-            </div>
+            {(() => {
+              const activeCurtainAccent =
+                isExpandedCurtainVisible && expandedNotifStack[0]
+                  ? resolveNotifBrand(expandedNotifStack[0], expandedNotifStack[0]?.logoAccent)
+                  : null;
+              if (activeCurtainAccent?.rgb) {
+                lastCurtainAccentRgbRef.current = activeCurtainAccent.rgb;
+              }
+              return (
+                <div
+                  className={`topbar-center ${bedoEmitPulse ? 'is-emitting-notif' : ''} ${bellAbsorbPulse ? 'is-receiving-notif' : ''} ${isExpandedCurtainVisible ? 'is-viewing-notif' : ''}`}
+                  style={{ '--notif-pulse-rgb': lastCurtainAccentRgbRef.current }}
+                >
+                  {(islandOverlay || roboReaction ||
+                    (activeTab !== 'code' && activeTab !== 'robo')) && (
+                      <RoboEyes
+                        mood={topEyeMood}
+                        reaction={roboReaction}
+                        active={documentVisible && islandMode === 'expanded'}
+                        blinkingEnabled={islandSettings.blinkingEnabled !== false}
+                        outfit={islandSettings.outfit || 'None'}
+                        seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+                        countryCode={islandSettings.countryCode || 'AUTO'}
+                        batteryPercent={previewEmotion ? 100 : batteryPercent}
+                        batteryCharging={previewEmotion ? false : batteryCharging}
+                        unreadNotificationCount={previewEmotion ? 0 : unreadNotificationCount}
+                        pendingAgendaCount={previewEmotion ? 0 : pendingAgendaCount}
+                        onPoke={(m) => {
+                          setRoboMood(m);
+                          playRoboSound(m, islandSettings.soundEffects !== false);
+                        }}
+                      />
+                    )}
+                </div>
+              );
+            })()}
 
             <div className="topbar-right">
               {activeTab === 'home' && !islandOverlay && (

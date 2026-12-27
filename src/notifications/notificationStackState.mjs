@@ -45,8 +45,8 @@ export function shouldSuppressExpandedNotifCurtain({
 }
 
 /**
- * Prepends a notification to the active stack, deduplicating by `id` while merging fields.
- * Caps total stack length to `maxItems`.
+ * Appends a notification to the active FIFO queue so the first notification to arrive stays in front.
+ * Deduplicates by `id` in place while merging updated fields, and caps total stack length to `maxItems`.
  */
 export function pushNotificationToStack(items, notification, maxItems = MAX_STACK_ITEMS) {
   const list = Array.isArray(items) ? items : [];
@@ -56,13 +56,21 @@ export function pushNotificationToStack(items, notification, maxItems = MAX_STAC
 
   const targetId = notification.id;
   if (targetId === undefined || targetId === null || targetId === '') {
-    return [notification, ...list].slice(0, maxItems);
+    if (list.length >= maxItems) return list.slice(0, maxItems);
+    return [...list, notification];
   }
 
-  const existing = list.find((item) => item && item.id === targetId);
-  const merged = existing ? { ...existing, ...notification } : notification;
-  const rest = list.filter((item) => item && item.id !== targetId);
-  return [merged, ...rest].slice(0, maxItems);
+  const existingIndex = list.findIndex((item) => item && item.id === targetId);
+  if (existingIndex !== -1) {
+    return list.map((item, idx) =>
+      idx === existingIndex ? { ...item, ...notification } : item
+    );
+  }
+
+  if (list.length >= maxItems) {
+    return list.slice(0, maxItems);
+  }
+  return [...list, notification];
 }
 
 /**
