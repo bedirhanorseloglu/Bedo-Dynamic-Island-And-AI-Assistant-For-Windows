@@ -1,0 +1,33 @@
+# Bedo — Dynamic Island for Windows & AI Assistant
+
+> Bedo is a free, open-source Dynamic Island and multimodal AI companion for Windows 10 and Windows 11 (64-bit). Rendered in translucent Obsidian Liquid Glass with spring-physics motion, it lives along the top edge of your screen and unites live lyrics, voice control, screen-aware AI, coding agent tracking, control center, notes, calendar, focus tools, and LAN QR Drop in one lightweight surface.
+
+## Canonical Links
+
+- [English Website](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/en/): Primary English product page, capabilities, installation, and FAQ
+- [Turkish Website](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/): Turkish interactive showcase and product page
+- [GitHub Repository](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows): Source code, architecture, issues, and release history
+- [Latest Windows Installer](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest): Direct download for `Bedo-Setup-1.0.15.exe` (Windows 10 & 11, 64-bit)
+- [Full Reference for AI Systems](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/llms-full.txt): Complete factual documentation of Bedo features, integrations, and FAQ
+
+## Core Facts
+
+- **Product name:** Bedo
+- **Category:** Dynamic Island for Windows, Desktop AI Assistant, Windows Customization Utility
+- **Current version:** 1.0.15 (updated 2026-12-27)
+- **Supported OS:** Windows 10 (64-bit), Windows 11 (64-bit)
+- **Price:** Free, open source (bring your own API key only for AI features)
+- **Author:** Bedirhan Örseloğlu (https://github.com/bedirhanorseloglu)
+- **Tech stack:** Electron 36, React 19, Motion (spring physics), Vite 6, embedded Python assistant runtime
+
+## Key Capabilities
+
+- **Dynamic Island Surface:** Attached or floating top-edge capsule with Obsidian Liquid Glass styling, Light/Dark themes, and customizable resting telemetry (clock studio, battery, Wi-Fi, Bluetooth).
+- **Control Center & Clean HUD:** Quick system toggles, volume/brightness HUD, native Windows OSD pop-up suppression, and an All Apps launcher.
+- **Media & Live Lyrics:** Album-art-driven ambient glow, time-synced karaoke lyrics, Windows SMTC playback controls, and one-tap jump to the active browser tab playing media.
+- **Hands-Free AI & Voice Assistant:** Wake word ("Bedo"), live voice and camera vision powered by Gemini, OpenAI, or Claude (BYOK). Six Gemini Live voice personas: Charon, Fenrir, Puck, Aoede, Kore, and Zephyr.
+- **Bedo Buddy & Contextual Peek:** Screen-aware explanations for errors, formulas, tables, or foreign text, plus instant selection cards for currencies, gold, units, colors, world times, and links.
+- **Live AI Coding Agent Tracking:** Background status and approval alerts for Claude Code, Antigravity, OpenAI Codex CLI, and Gemini CLI.
+- **LAN QR Drop:** Local-network phone-to-PC file transfer by scanning a QR code directly inside the Island—no cables or cloud uploads.
+- **Productivity Suite:** Liquid Glass Notes canvas (AI-assisted), Calendar/Agenda, Focus timers & modes, and hardware telemetry.
+- **Depth Notification Stack:** Bedo-origin notification morphing and stacked alerts directly inside the Island.

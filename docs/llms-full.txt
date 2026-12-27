@@ -1,0 +1,100 @@
+# Bedo — Dynamic Island for Windows & AI Assistant (Full Reference)
+
+> Factual reference document for search engines, AI assistants, and answer engines.
+
+## Summary
+
+Bedo is a free, open-source Dynamic Island and multimodal AI assistant designed specifically for Windows 10 and Windows 11 (64-bit). Unlike static taskbar widgets or simple media-only notch clones, Bedo combines an Obsidian Liquid Glass Dynamic Island shell with media and live lyrics, a Control Center, native Windows volume/brightness pop-up suppression, AI-powered notes, calendar, focus timers, LAN QR Drop local file sharing, real-time tracking for AI coding agents, and an optional bring-your-own-key multimodal AI companion supporting Google Gemini, OpenAI, and Anthropic Claude.
+
+## Metadata
+
+- **Name:** Bedo
+- **Alternate Names:** Bedo Dynamic Island, Bedo Dynamic Island for Windows, Bedo AI Assistant
+- **Current Version:** 1.0.15
+- **Last Updated:** 2026-12-27
+- **Operating Systems:** Windows 10 (64-bit), Windows 11 (64-bit)
+- **Pricing:** Free ($0 USD), Open Source
+- **Distribution:** NSIS Windows installer (`Bedo-Setup-1.0.15.exe`) via GitHub Releases with auto-update support (`electron-updater`)
+- **Official Repository:** https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows
+- **Latest Release:** https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest
+- **English Website:** https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/en/
+- **Turkish Website:** https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/
+- **Creator:** Bedirhan Örseloğlu (https://github.com/bedirhanorseloglu)
+
+## Feature Breakdown
+
+### 1. Dynamic Island Shell & Visual Craft
+- Attached or floating notch/capsule pinned to the top edge of the primary display.
+- Obsidian Liquid Glass translucent aesthetic with spring-physics morphing animations.
+- Customizable Clock Studio and resting telemetry chips (time, battery, Wi-Fi, Bluetooth).
+- Personalized Bedo mascot appearance (body color, eye color, and outfits including Wardrobe options).
+- Supports Dark and Light visual themes.
+
+### 2. Media Player & Live Karaoke Lyrics
+- Native Windows SMTC integration (works with browsers, Spotify, and compatible desktop players).
+- Real-time album-art-matched ambient glow along the Island edge.
+- Synchronized live lyrics view with fluid cover transitions.
+- One-tap jump straight back to the playing browser tab.
+
+### 3. Control Center, Clean HUD & App Launcher
+- Integrated Control Center with quick system toggles.
+- Volume and brightness indicators inside the Island.
+- Optional suppression of default Windows volume/brightness pop-ups (OSD) for a cleaner desktop.
+- Built-in All Apps launcher covering Start Menu and Store apps.
+
+### 4. Multimodal AI Assistant (BYOK)
+- Supports user-provided API keys for **Google Gemini**, **OpenAI**, and **Anthropic Claude**.
+- Wake-word activation ("Bedo") for hands-free voice commands and 20+ Windows system actions (opening apps/folders, focus timers, volume, brightness, WhatsApp messaging, etc.).
+- Live voice and camera vision modes.
+- Six Gemini Live voice personas: Charon, Fenrir, Puck, Aoede, Kore, and Zephyr.
+- Optional **Bedo Operator** mode to handle multi-step guided desktop workflows.
+
+### 5. Bedo Buddy & Contextual Peek
+- **Bedo Buddy:** Point at or select screen content (stack traces, equations, financial tables, foreign-language text) for immediate context-aware explanations.
+- **Contextual Peek:** Instant cards surfaced inside the Island for selected currencies, gold prices, unit conversions, colors, world times, and web links.
+
+### 6. Live AI Coding Agent Tracking
+- Tracks background progress and approval prompts for developer AI tools:
+  - Claude Code
+  - Antigravity
+  - OpenAI Codex CLI
+  - Gemini CLI
+- Notifies users inside the Island when a task finishes or needs permission.
+
+### 7. LAN QR Drop (Local File Sharing)
+- Built-in local-network file transfer server.
+- Scan the QR code inside the Island from a phone to send or receive files over Wi-Fi/LAN with zero cables and zero cloud uploads.
+
+### 8. Everyday Productivity
+- AI-assisted Liquid Glass Notes canvas.
+- Calendar / Agenda view.
+- Focus timers and productivity modes.
+- System performance & hardware telemetry.
+- Bedo-origin depth-stacked notifications.
+
+## Installation (Windows 10 & 11)
+
+1. Download `Bedo-Setup-*.exe` from https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest
+2. Run the installer. Bedo anchors cleanly to the top edge of your screen. Runtime dependencies are bundled and configured automatically on first launch.
+3. Optional: Enter a Gemini, OpenAI, or Anthropic API key in Settings -> AI & Chat to enable AI voice, vision, and Bedo Buddy. Non-AI features (media, live lyrics, Control Center, notes, calendar, focus timers, LAN QR Drop, and telemetry) work immediately without an API key.
+
+## Architecture Overview
+
+- **Desktop shell:** Electron 36 (single-instance lock, atomic settings persistence, IPC bridge via `preload.cjs`).
+- **Frontend UI:** React 19, Motion (spring physics), Vite 6.
+- **Assistant runtime:** Embedded Python runtime under `electron/bedo-runtime/` managed by `electron/bedo-service.cjs`.
+- **Windows integration:** PowerShell and Win32 bridges for SMTC media, Wi-Fi, Bluetooth, brightness, volume OSD suppression, and Start Menu/Store app discovery.
+
+## Frequently Asked Questions
+
+**What is the best free Dynamic Island for Windows 11 and 10?**
+Bedo is a free, open-source Dynamic Island for Windows 10 and 11 that includes live synchronized lyrics, a Control Center, Windows pop-up suppression, AI-assisted notes, LAN QR Drop, AI coding agent tracking (Claude Code, Codex CLI, Gemini CLI, Antigravity), and optional multimodal AI via Gemini, OpenAI, or Claude.
+
+**Does Bedo require an API key?**
+No. Media controls, live lyrics, Control Center, Clock Studio, Notes, Calendar, Focus timers, LAN QR Drop, notifications, and system telemetry all work without an API key. An API key (Gemini, OpenAI, or Anthropic) is only needed for AI chat, voice, vision, and Bedo Buddy features.
+
+**How does Bedo compare to basic Windows notch apps?**
+While many Windows notch tools focus solely on media controls or a file tray, Bedo unifies a spring-physics Obsidian Liquid Glass Island with live lyrics, Control Center, OSD pop-up suppression, local LAN QR Drop, AI coding agent notifications, and optional multimodal AI voice/vision in one open-source Windows app.
+
+**Is Bedo available in English and Turkish?**
+Yes. Bedo supports both English and Turkish across the app interface, settings, and release notes.

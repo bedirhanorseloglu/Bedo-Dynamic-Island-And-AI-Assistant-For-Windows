@@ -4,13 +4,21 @@
 
 <img src="build/icon.png" alt="Bedo" width="84" height="84" />
 
-# Bedo
+# Bedo — Dynamic Island for Windows & AI Assistant
 
-**A weightless Dynamic Island and multimodal AI companion for Windows.**
+**A free, open-source Dynamic Island and multimodal AI companion for Windows 10 & 11.**
 
 <br/>
 
-[Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest) &nbsp;·&nbsp; [Website](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/) &nbsp;·&nbsp; [Release Notes](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases)
+[![Latest Release](https://img.shields.io/github/v/release/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows?style=flat-square&color=111827&label=release)](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/total?style=flat-square&color=111827)](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases)
+[![Stars](https://img.shields.io/github/stars/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows?style=flat-square&color=111827)](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/stargazers)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-111827?style=flat-square)
+![Open Source](https://img.shields.io/badge/open%20source-yes-111827?style=flat-square)
+
+<br/>
+
+[Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest) &nbsp;·&nbsp; [Website (EN)](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/en/) &nbsp;·&nbsp; [Web Sitesi (TR)](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/) &nbsp;·&nbsp; [Release Notes](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases) &nbsp;·&nbsp; [llms.txt](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/llms.txt)
 
 <br/>
 
@@ -30,7 +38,7 @@ https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Wi
 
 ## Designed to Stay Out of Your Way
 
-Bedo lives quietly along the top edge of your screen. Rendered in translucent **Obsidian Liquid Glass** with spring-physics motion, it expands only when you need it—uniting voice, vision, media, system control, and AI agent telemetry in a single fluid surface.
+**Bedo** brings an iPhone-style **Dynamic Island to Windows 10 and Windows 11**. Living quietly along the top edge of your screen and rendered in translucent **Obsidian Liquid Glass** with spring-physics motion, it expands only when you need it—uniting voice control, vision, live lyrics, system telemetry, local file sharing, and AI coding agent tracking in a single fluid notch surface.
 
 <br/>
 
@@ -87,7 +95,7 @@ Choose between **Attached** and **Floating** Island styles, and customize your r
 
 ## For Developers
 
-Built with **Electron 35**, **React 19**, **Motion** (spring physics), and **Vite 6**.
+Built with **Electron 36**, **React 19**, **Motion** (spring physics), and **Vite 6**.
 
 ```bash
 # Install dependencies
@@ -113,7 +121,7 @@ flowchart LR
         Settings["Obsidian Glass Settings"]
     end
 
-    subgraph Main["Electron 35 Main Process"]
+    subgraph Main["Electron 36 Main Process"]
         IPC["IPC Bridge (preload.cjs / main.cjs)"]
         Agents["Agent Watcher (Claude / Codex / Gemini / Antigravity)"]
         BedoAI["Bedo Runtime (Voice, Vision & Actions)"]
@@ -153,6 +161,30 @@ flowchart LR
 ```
 
 </details>
+
+## At a Glance
+
+| Attribute | Details |
+| :--- | :--- |
+| **Platform** | Windows 10 & Windows 11 (64-bit) |
+| **Price** | Free & Open Source |
+| **AI Support (Optional, BYOK)** | Google Gemini (6 Live voices), OpenAI, Anthropic Claude |
+| **AI Coding Agents** | Claude Code, Antigravity, OpenAI Codex CLI, Gemini CLI |
+| **Media & HUD** | Windows SMTC, time-synced live lyrics, browser tab jump, Control Center, Windows OSD suppression |
+| **Local File Transfer** | LAN QR Drop (phone-to-PC over Wi-Fi, zero cloud) |
+| **Productivity** | AI-assisted Liquid Glass Notes, Calendar, Focus timers, Clock Studio, Telemetry |
+| **Languages** | English & Turkish |
+
+## Frequently Asked Questions
+
+**How do I get Dynamic Island on Windows 11 or Windows 10?**  
+Download `Bedo-Setup-*.exe` from [GitHub Releases](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest) and run the installer. Bedo anchors itself to the top of your screen on both Windows 10 and Windows 11 (64-bit) with no extra setup required.
+
+**Is Bedo a free and open-source Dynamic Island for Windows?**  
+Yes. Bedo is completely free and open source. You can bring your own **Gemini**, **OpenAI**, or **Anthropic** API key for AI features, while media controls, live lyrics, timers, notes, calendar, LAN QR Drop, and system controls work without any API key.
+
+**What makes Bedo different from other Windows notch or Dynamic Island apps?**  
+Beyond standard media controls and widgets, Bedo combines Obsidian Liquid Glass design with hands-free voice commands, screen-aware AI (**Bedo Buddy**), live tracking for **Claude Code**, **Codex CLI**, **Gemini CLI**, and **Antigravity**, plus instant phone-to-PC **LAN QR Drop**—all in one lightweight desktop surface.
 
 ---
 
