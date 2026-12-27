@@ -13,6 +13,7 @@ const {
   computeDataUrlSignature,
   isSameAlbumGroup,
   isSameTrackMetadataHydration,
+  shouldUpgradeLowResVideoThumbnail,
   hasForeignPausedOrSuppressedSignature,
   evaluateIncomingTrackCover,
   shouldContinueSkipFollowupPoll,
@@ -168,6 +169,25 @@ test('valid non-stale SMTC cover never requests fallback replacement', () => {
   assert.equal(decision.thumbnail, DATA_B);
   assert.equal(decision.shouldFetchFallback, false);
   assert.equal(decision.shouldCacheForTrack, true);
+});
+
+test('shouldUpgradeLowResVideoThumbnail upgrades only low-res landscape browser video thumbnails', () => {
+  // Low-res 16:9 / 4:3 YouTube video previews in browser -> upgrade to HD YouTube thumbnail
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 160, height: 90, isBrowserSource: true }), true);
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 120, height: 90, isBrowserSource: true }), true);
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 320, height: 180, isBrowserSource: true }), true);
+
+  // Square album art (music) -> NEVER replace with fallback image
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 226, height: 226, isBrowserSource: true }), false);
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 160, height: 160, isBrowserSource: true }), false);
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 96, height: 96, isBrowserSource: true }), false);
+
+  // Non-browser music apps -> NEVER replace
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 160, height: 90, isBrowserSource: false }), false);
+
+  // Already-HD browser video thumbnail -> no redundant upgrade
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 1280, height: 720, isBrowserSource: true }), false);
+  assert.equal(shouldUpgradeLowResVideoThumbnail({ width: 640, height: 360, isBrowserSource: true }), false);
 });
 
 test('shouldContinueSkipFollowupPoll handles track change, missing/stale thumb, restart, and expiry', () => {

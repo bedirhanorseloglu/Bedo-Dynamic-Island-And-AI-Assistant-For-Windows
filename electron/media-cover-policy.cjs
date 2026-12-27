@@ -233,6 +233,27 @@ function isSameTrackMetadataHydration({
   return trackChangedAtMs > 0 && Math.max(0, nowMs - trackChangedAtMs) <= METADATA_HYDRATION_WINDOW_MS;
 }
 
+/**
+ * Allows upgrading low-res browser video thumbnails (e.g. 16:9 / 4:3 YouTube
+ * SMTC previews under 320px) to the exact same video's HD YouTube thumbnail,
+ * while never replacing square album art or non-browser music covers.
+ */
+function shouldUpgradeLowResVideoThumbnail({
+  width = 0,
+  height = 0,
+  isBrowserSource = false,
+  minDimensionThreshold = 320,
+  minAspectRatio = 1.25,
+} = {}) {
+  if (!isBrowserSource) return false;
+  const w = Number(width) || 0;
+  const h = Number(height) || 0;
+  if (w <= 0 || h <= 0) return false;
+  const minSide = Math.min(w, h);
+  if (minSide >= minDimensionThreshold) return false;
+  return w / h >= minAspectRatio;
+}
+
 module.exports = {
   STALE_SMTC_WINDOW_MS,
   SKIP_FOLLOWUP_WINDOW_MS,
@@ -243,6 +264,7 @@ module.exports = {
   computeDataUrlSignature,
   isSameAlbumGroup,
   isSameTrackMetadataHydration,
+  shouldUpgradeLowResVideoThumbnail,
   hasForeignPausedOrSuppressedSignature,
   evaluateIncomingTrackCover,
   shouldContinueSkipFollowupPoll,

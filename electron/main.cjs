@@ -33,6 +33,7 @@ const {
   normalizeTrackCoverKey,
   computeDataUrlSignature,
   isSameTrackMetadataHydration,
+  shouldUpgradeLowResVideoThumbnail,
   evaluateIncomingTrackCover,
   shouldContinueSkipFollowupPoll,
 } = require('./media-cover-policy.cjs');
@@ -853,23 +854,27 @@ function setBoundedCache(cache, key, value, limit) {
   setBoundedMapEntry(cache, key, value, limit);
 }
 
-function getDataUrlMinDimension(dataUrl) {
+function getDataUrlDimensions(dataUrl) {
   try {
-    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return 0;
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      return { width: 0, height: 0, minSide: 0 };
+    }
     const commaIdx = dataUrl.indexOf(',');
-    if (commaIdx === -1) return 0;
+    if (commaIdx === -1) return { width: 0, height: 0, minSide: 0 };
     const buf = Buffer.from(dataUrl.slice(commaIdx + 1), 'base64');
     if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
       const w = buf.readUInt32BE(16);
       const h = buf.readUInt32BE(20);
-      if (w > 0 && h > 0) return Math.min(w, h);
+      if (w > 0 && h > 0) return { width: w, height: h, minSide: Math.min(w, h) };
     }
     const img = nativeImage.createFromBuffer(buf);
-    if (!img || img.isEmpty()) return 0;
+    if (!img || img.isEmpty()) return { width: 0, height: 0, minSide: 0 };
     const size = img.getSize();
-    return Math.min(size.width || 0, size.height || 0);
+    const w = size.width || 0;
+    const h = size.height || 0;
+    return { width: w, height: h, minSide: Math.min(w, h) };
   } catch {
-    return 0;
+    return { width: 0, height: 0, minSide: 0 };
   }
 }
 
@@ -2080,7 +2085,10 @@ async function applyMediaSnapshot(data, action = 'status') {
       }
     }
 
-    const resolveFallbackCoverAsync = (data, { requireTrackKey = false } = {}) => {
+    const resolveFallbackCoverAsync = (
+      data,
+      { requireTrackKey = false, youtubeOnly = false, allowLowResVideoUpgrade = false } = {}
+    ) => {
       const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
       if (requireTrackKey) {
         if (hdCoverAttemptedKey === trackKey) return;
@@ -2100,7 +2108,9 @@ async function applyMediaSnapshot(data, action = 'status') {
         const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
           requestedSourceApp
         );
-        if (prefersMusicCatalog) {
+        if (youtubeOnly) {
+          coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
+        } else if (prefersMusicCatalog) {
           coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
         } else {
           coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
@@ -2109,9 +2119,8 @@ async function applyMediaSnapshot(data, action = 'status') {
           }
         }
         if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
-        // Never overwrite a valid, non-stale cover that already arrived for this track
-        // (avoids showing one cover first and swapping to a different cover moments later).
-        if (cachedThumbnail && !staleSmtcSuspected) return;
+        // Never overwrite a valid, non-stale cover (except upgrading a low-res browser video preview to HD YouTube).
+        if (cachedThumbnail && !staleSmtcSuspected && !allowLowResVideoUpgrade) return;
         if (coverUrl) {
           if (requestedTrackCoverKey) {
             setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, 40);
@@ -2126,10 +2135,20 @@ async function applyMediaSnapshot(data, action = 'status') {
       })();
     };
 
-    const maybeUpgradeThumbnailToHd = (thumbnailDataUrl, data) => {
-      const minSide = getDataUrlMinDimension(thumbnailDataUrl);
-      if (minSide > 0 && minSide < 320) {
-        resolveFallbackCoverAsync(data, { requireTrackKey: true });
+    const maybeUpgradeVideoThumbnailToHd = (thumbnailDataUrl, data, isBrowserSource) => {
+      const dims = getDataUrlDimensions(thumbnailDataUrl);
+      if (
+        shouldUpgradeLowResVideoThumbnail({
+          width: dims.width,
+          height: dims.height,
+          isBrowserSource,
+        })
+      ) {
+        resolveFallbackCoverAsync(data, {
+          requireTrackKey: true,
+          youtubeOnly: true,
+          allowLowResVideoUpgrade: true,
+        });
       }
     };
 
@@ -2208,6 +2227,9 @@ async function applyMediaSnapshot(data, action = 'status') {
         setBoundedCache(trackCoverCache, trackCoverKey, coverDecision.thumbnail, 40);
       }
 
+      if (cachedThumbnail && cachedThumbnail.startsWith('data:image/') && !staleSmtcSuspected) {
+        maybeUpgradeVideoThumbnailToHd(cachedThumbnail, data, isBrowser);
+      }
       if (coverDecision.shouldFetchFallback) {
         resolveFallbackCoverAsync(data, { requireTrackKey: true });
       }
