@@ -276,9 +276,11 @@ function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
         const size = 28;
         canvas.width = size;
         canvas.height = size;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(img, 0, 0, size, size);
         const data = ctx.getImageData(0, 0, size, size).data;
+        canvas.width = 0;
+        canvas.height = 0;
 
         let rSum = 0;
         let gSum = 0;
@@ -335,11 +337,18 @@ function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
             isLiveCover: true,
           });
         }
-      } catch { }
+      } catch { } finally {
+        img.onload = null;
+        img.onerror = null;
+        img.src = '';
+      }
     };
     img.src = imageSrc;
     return () => {
       cancelled = true;
+      img.onload = null;
+      img.onerror = null;
+      img.src = '';
     };
   }, [imageSrc, hasSession, trackKey]);
 
@@ -2345,13 +2354,23 @@ export default function App() {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
+          canvas.width = 0;
+          canvas.height = 0;
+          img.src = '';
           resolve(dataUrl);
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        const out = canvas.toDataURL('image/jpeg', 0.82);
+        canvas.width = 0;
+        canvas.height = 0;
+        img.src = '';
+        resolve(out);
       };
-      img.onerror = () => resolve(dataUrl);
+      img.onerror = () => {
+        img.src = '';
+        resolve(dataUrl);
+      };
       img.src = dataUrl;
     };
     reader.onerror = () => resolve('');

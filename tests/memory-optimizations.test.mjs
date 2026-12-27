@@ -51,7 +51,10 @@ test('memory-policy boot switches apply expected Chromium memory budgets', () =>
   assert.ok(byName['disable-features'].includes('BackForwardCache'));
   assert.ok(byName['disable-features'].includes('SkiaGraphite'));
   assert.ok(byName['disable-features'].includes('CanvasOopRasterization'));
+  assert.ok(byName['disable-features'].includes('AudioServiceOutOfProcess'));
   assert.equal(MEMORY_SWITCHES.forceGpuMemAvailableMb, '32');
+  assert.ok(CACHE_LIMITS.appLogoCache <= 64);
+  assert.ok(CACHE_LIMITS.trackCoverCache <= 24);
 });
 
 test('setBoundedMapEntry and trimMapToSize enforce LRU eviction', () => {
@@ -218,6 +221,8 @@ test('system-watcher-launcher prefers native exe on win32 and falls back to ps1 
 test('renderer memoryHygiene guards idle hibernation and collapsed layer mounting', () => {
   assert.equal(EXPANDED_IDLE_HIBERNATE_MS, 45000);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'idle' }), true);
+  assert.equal(shouldHibernateExpandedLayer({ islandMode: 'idle-live' }), true);
+  assert.equal(shouldHibernateExpandedLayer({ islandMode: 'music-bar' }), true);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'expanded' }), false);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'idle', hasActiveOverlay: true }), false);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'idle', hasActiveTimer: true }), false);

@@ -474,6 +474,12 @@ class WakeWordListener:
                 continue
 
             paused_since = None
+            # Guard against transient mute/pause flip during startup so we never
+            # cold-load the heavy Whisper/CTranslate2 model when already muted.
+            if whisper_model is None and vosk_model is None:
+                time.sleep(0.35)
+                if not self._running or self._paused.is_set():
+                    continue
             if not _ensure_ready():
                 time.sleep(0.5)
                 continue

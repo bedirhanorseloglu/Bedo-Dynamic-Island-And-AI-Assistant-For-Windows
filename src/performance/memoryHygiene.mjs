@@ -1,8 +1,12 @@
 export const EXPANDED_IDLE_HIBERNATE_MS = 45000;
 
+export const HIBERNATABLE_COLLAPSED_MODES = Object.freeze(
+  new Set(['idle', 'idle-live', 'music-bar', 'mini-progress', 'focus-bar', 'focus-bar-media'])
+);
+
 /**
  * Returns true when the expanded island DOM subtree can safely unmount during
- * prolonged resting idle to release GPU backing layers and React fiber memory.
+ * prolonged resting collapsed states to release GPU backing layers and React fiber memory.
  */
 export function shouldHibernateExpandedLayer({
   islandMode = 'idle',
@@ -13,7 +17,7 @@ export function shouldHibernateExpandedLayer({
   tourActive = false,
   showIslandWelcome = false,
 } = {}) {
-  if (islandMode !== 'idle') return false;
+  if (!HIBERNATABLE_COLLAPSED_MODES.has(String(islandMode || ''))) return false;
   if (isHovered || hasActiveOverlay || hasActiveTimer) return false;
   if (notificationHistoryOpen || tourActive || showIslandWelcome) return false;
   return true;

@@ -2206,7 +2206,7 @@ async function applyMediaSnapshot(data, action = 'status') {
         if (cachedThumbnail && !staleSmtcSuspected && !allowLowResVideoUpgrade) return;
         if (coverUrl) {
           if (requestedTrackCoverKey) {
-            setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, 40);
+            setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, CACHE_LIMITS.trackCoverCache);
           }
           staleSmtcSuspected = false;
           if (lastMediaState.thumbnail !== coverUrl) {
@@ -2249,7 +2249,7 @@ async function applyMediaSnapshot(data, action = 'status') {
             cachedThumbnailIsKick = true;
             staleSmtcSuspected = false;
             if (requestedTrackCoverKey) {
-              setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, 40);
+              setBoundedCache(trackCoverCache, requestedTrackCoverKey, coverUrl, CACHE_LIMITS.trackCoverCache);
             }
             if (lastMediaState.thumbnail !== coverUrl) {
               lastMediaState.thumbnail = coverUrl;
@@ -2307,7 +2307,7 @@ async function applyMediaSnapshot(data, action = 'status') {
         }
       }
       if (coverDecision.shouldCacheForTrack && trackCoverKey) {
-        setBoundedCache(trackCoverCache, trackCoverKey, coverDecision.thumbnail, 40);
+        setBoundedCache(trackCoverCache, trackCoverKey, coverDecision.thumbnail, CACHE_LIMITS.trackCoverCache);
       }
 
       if (cachedThumbnail && cachedThumbnail.startsWith('data:image/') && !staleSmtcSuspected) {
@@ -6062,10 +6062,15 @@ const memoryHygiene = createMemoryHygieneController({
   getMainWindow: () => mainWindow,
   onTrimMainCaches: (reason) => {
     if (reason === 'settings-closed' || reason === 'power-pause' || reason === 'idle') {
-      if (reason !== 'idle' || !settingsWindow || settingsWindow.isDestroyed()) {
+      const settingsClosed = !settingsWindow || settingsWindow.isDestroyed();
+      if (reason !== 'idle' || settingsClosed) {
         installedAppsCache.clear();
+        startMenuLnkCache = null;
+        startMenuLnkCachedAt = 0;
       }
-      trimMapToSize(coverCacheMap, reason === 'power-pause' ? 8 : CACHE_LIMITS.coverCache);
+      trimMapToSize(coverCacheMap, reason === 'power-pause' ? 4 : 8);
+      trimMapToSize(trackCoverCache, reason === 'power-pause' ? 4 : 8);
+      trimMapToSize(appLogoCache, reason === 'power-pause' ? 12 : 24);
       trimMapToSize(dropIconCache, reason === 'power-pause' ? 8 : CACHE_LIMITS.dropIconCache);
       trimMapToSize(resolvedToastClsidCache, CACHE_LIMITS.resolvedToastClsidCache);
       trimMapToSize(notificationPayloadCache, CACHE_LIMITS.notificationPayloadCache);
@@ -7071,7 +7076,7 @@ ipcMain.handle('resolve-app-logo', async (_event, payload) => {
       if (directExePath && fs.existsSync(directExePath)) {
         const dataUri = await extractNativePathIconDataUri(directExePath);
         if (dataUri) {
-          appLogoCache.set(cacheKey, { dataUri, ts: Date.now() });
+          setBoundedMapEntry(appLogoCache, cacheKey, { dataUri, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
           return dataUri;
         }
       }
@@ -7102,19 +7107,19 @@ ipcMain.handle('resolve-app-logo', async (_event, payload) => {
       if (lnkMatch) {
         const dataUri = await extractNativePathIconDataUri(lnkMatch.path);
         if (dataUri) {
-          appLogoCache.set(cacheKey, { dataUri, ts: Date.now() });
+          setBoundedMapEntry(appLogoCache, cacheKey, { dataUri, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
           return dataUri;
         }
       }
 
       if (candidates.length === 0) {
-        appLogoCache.set(cacheKey, { dataUri: null, ts: Date.now() });
+        setBoundedMapEntry(appLogoCache, cacheKey, { dataUri: null, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
         return null;
       }
 
       // 2. Running process / UWP AppxManifest fallback
       const psResult = await resolveAppLogoViaPowerShell(appName, appId, candidates);
-      appLogoCache.set(cacheKey, { dataUri: psResult || null, ts: Date.now() });
+      setBoundedMapEntry(appLogoCache, cacheKey, { dataUri: psResult || null, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
       return psResult || null;
     })();
 

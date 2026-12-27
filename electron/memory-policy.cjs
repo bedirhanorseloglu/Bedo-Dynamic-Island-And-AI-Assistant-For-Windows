@@ -12,16 +12,26 @@ const MEMORY_SWITCHES = Object.freeze({
   mediaCacheSize: '4194304',
   enableFeatures: 'TrimOnMemoryPressure',
   disableFeatures:
-    'SpareRendererForSitePerProcess,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater,MetricsReporting,OptimizationHints,MediaRouter,BackForwardCache,SkiaGraphite,CanvasOopRasterization',
+    'SpareRendererForSitePerProcess,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater,MetricsReporting,OptimizationHints,MediaRouter,BackForwardCache,SkiaGraphite,CanvasOopRasterization,AudioServiceOutOfProcess',
 });
 
 const CACHE_LIMITS = Object.freeze({
-  coverCache: 24,
+  coverCache: 16,
+  trackCoverCache: 16,
+  appLogoCache: 48,
   dropIconCache: 32,
   resolvedToastClsidCache: 64,
   notificationPayloadCache: 150,
   installedAppsTtlMs: 180000,
 });
+
+const RESTING_COLLAPSED_MODES = Object.freeze(
+  new Set(['idle', 'idle-live', 'music-bar', 'focus-bar', 'focus-bar-media', 'mini-progress'])
+);
+
+function isRestingCollapsedMode(modeKey) {
+  return RESTING_COLLAPSED_MODES.has(String(modeKey || ''));
+}
 
 /**
  * Safely applies Chromium memory-budget command-line switches before app.whenReady().
@@ -199,7 +209,7 @@ function createMemoryHygieneController({
 
   const notifyIslandMode = (modeKey) => {
     if (disposed) return;
-    if (modeKey === 'idle') {
+    if (isRestingCollapsedMode(modeKey)) {
       if (idleTimer !== null) return;
       idleTimer = setTimeoutFn(() => {
         idleTimer = null;
@@ -290,6 +300,8 @@ function collectMemoryDiagnostics({ app, processObj = process } = {}) {
 module.exports = {
   MEMORY_SWITCHES,
   CACHE_LIMITS,
+  RESTING_COLLAPSED_MODES,
+  isRestingCollapsedMode,
   applyBootMemorySwitches,
   setBoundedMapEntry,
   trimMapToSize,

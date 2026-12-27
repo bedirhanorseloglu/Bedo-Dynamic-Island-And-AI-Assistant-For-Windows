@@ -1098,7 +1098,7 @@ internal static class SystemWatcherProgram {
 
     private static readonly Dictionary<string, string> ProcessLogoCache = new Dictionary<string, string>();
     private static readonly Queue<string> ProcessLogoOrder = new Queue<string>();
-    private const int MAX_LOGO_CACHE = 64;
+    private const int MAX_LOGO_CACHE = 32;
 
     private static int LastVol = -1;
     private static bool LastMuted = false;
@@ -1750,7 +1750,7 @@ internal static class SystemWatcherProgram {
     }
 
     private static void PruneSeenNotifications(IReadOnlyList<UserNotification> notifs, long nowMs) {
-        if (SeenNotifIds.Count <= 1500) return;
+        if (SeenNotifIds.Count <= 400) return;
         var nextSeen = new Dictionary<string, long>();
         for (int i = 0; i < notifs.Count; i++) {
             nextSeen[notifs[i].Id.ToString(CultureInfo.InvariantCulture)] = nowMs;
@@ -1761,7 +1761,7 @@ internal static class SystemWatcherProgram {
             if (nowMs - kv.Value < 86400000L) kept.Add(kv);
         }
         kept.Sort((a, b) => b.Value.CompareTo(a.Value));
-        int take = Math.Min(1000, kept.Count);
+        int take = Math.Min(250, kept.Count);
         for (int i = 0; i < take; i++) {
             nextSeen[kept[i].Key] = kept[i].Value;
         }
@@ -2035,6 +2035,7 @@ internal static class SystemWatcherProgram {
         DateTimeOffset lastGameModePoll = DateTimeOffset.MinValue;
         DateTimeOffset lastParentCheck = DateTimeOffset.MinValue;
         DateTimeOffset lastNotifPoll = DateTimeOffset.MinValue;
+        DateTimeOffset lastPeriodicGc = DateTimeOffset.Now;
 
         // One-shot startup compaction (never calls EmptyWorkingSet)
         GC.Collect(1, GCCollectionMode.Optimized);
@@ -2146,6 +2147,12 @@ internal static class SystemWatcherProgram {
                 PollNotifications(now, ref lastNotifPoll);
 
                 if (ghelperBridge.Active) ghelperBridge.Pump();
+
+                // Periodically reclaim accumulated WinRT COM RCWs without blocking or trimming working set
+                if (!GameModeActive && (now - lastPeriodicGc).TotalMilliseconds >= 60000) {
+                    lastPeriodicGc = now;
+                    GC.Collect(2, GCCollectionMode.Optimized, false);
+                }
 
                 int sleepMs = GameModeActive ? 150 : 110;
                 WakeEvent.WaitOne(sleepMs);
