@@ -9935,17 +9935,45 @@ body .layer-idle .robo-eyes-wrap:not([class*="reaction-"]) .robo-prop-focus-viso
   border-color: rgba(255, 255, 255, 0.09);
 }
 
+.agenda-tab-view .agenda-date-cell.today:not(.selected),
+.agenda-tab-view .agenda-month-day.today:not(.selected) {
+  background: linear-gradient(145deg, rgba(var(--music-accent-rgb, 110, 142, 185), 0.32) 0%, rgba(var(--music-accent-rgb, 110, 142, 185), 0.12) 100%);
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.agenda-tab-view .agenda-date-cell.today span {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.agenda-tab-view .agenda-date-cell.today strong {
+  color: #fff;
+}
+
+.agenda-tab-view .agenda-date-cell.today:hover:not(.selected),
+.agenda-tab-view .agenda-month-day.today:hover:not(.selected) {
+  background: linear-gradient(145deg, rgba(var(--music-accent-rgb, 110, 142, 185), 0.36) 0%, rgba(var(--music-accent-rgb, 110, 142, 185), 0.16) 100%);
+  border-color: rgba(var(--music-accent-rgb, 110, 142, 185), 0.28);
+}
+
 .agenda-tab-view .agenda-date-cell.selected,
 .agenda-tab-view .agenda-month-day.selected {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(var(--music-accent-rgb, 110, 142, 185), 0.48);
+  color: #f4f8fb;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(var(--music-accent-rgb, 110, 142, 185), 0.16);
+}
+
+.agenda-tab-view .agenda-month-day.selected {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.agenda-tab-view .agenda-date-cell.today.selected,
+.agenda-tab-view .agenda-month-day.today.selected {
   background: linear-gradient(145deg, rgba(var(--music-accent-rgb, 110, 142, 185), 0.32) 0%, rgba(var(--music-accent-rgb, 110, 142, 185), 0.12) 100%);
   border-color: rgba(var(--music-accent-rgb, 110, 142, 185), 0.48);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 14px rgba(var(--music-accent-rgb, 110, 142, 185), 0.18);
-}
-
-.agenda-tab-view .agenda-month-day.today:not(.selected) {
-  border-color: rgba(var(--music-accent-rgb, 110, 142, 185), 0.28);
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(var(--music-accent-rgb, 110, 142, 185), 0.1);
 }
 
 .agenda-tab-view .agenda-date-cell i,
