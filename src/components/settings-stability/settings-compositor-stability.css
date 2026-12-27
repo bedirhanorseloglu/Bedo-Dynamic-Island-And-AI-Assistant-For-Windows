@@ -1,0 +1,98 @@
+/* ==========================================================================
+   BEDO SETTINGS — COMPOSITOR & FLICKER STABILITY LAYER
+   Prevents Windows DWM transparent swap-chain flickering, 32 MB GPU texture
+   cache thrashing from stacked backdrop-filter passes, hover hit-box
+   oscillation, and scrollbar-induced layout jitter in the Settings window.
+   ========================================================================== */
+
+/* 1. Root & descendant backdrop-filter neutralization:
+   CSS backdrop-filter cannot blur the OS desktop behind a transparent
+   Electron window on Windows; stacking 10+ nested backdrop-filter passes
+   inside a 32 MB GPU budget causes frame-by-frame texture eviction & flicker. */
+.twocode-settings-window,
+.twocode-settings-window.is-see-through,
+:root[data-theme="light"] .twocode-settings-window,
+:root[data-theme="light"] .twocode-settings-window.is-see-through,
+.twocode-settings-window *,
+.twocode-settings-window *::before,
+.twocode-settings-window *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 2. Stable root compositing boundary without per-frame background transitions */
+.twocode-settings-window {
+  isolation: isolate;
+  contain: layout style paint;
+  transition: none;
+}
+
+/* 3. Eliminate decorative full-card Gaussian blur passes over radial gradients
+   (radial gradients are already soft; extra filter: blur() allocates large
+   offscreen GPU textures that thrash the 32 MB VRAM cache). */
+.twocode-settings-window .home-lg-hero-glow,
+.twocode-settings-window .notif-preview-stage::after,
+.twocode-settings-window [class*="-hero-glow"] {
+  filter: none !important;
+}
+
+/* 4. Stable scroll container & gutter to stop horizontal/vertical reflow jitter */
+.twocode-settings-window .settings-page-body {
+  scrollbar-gutter: stable;
+  contain: layout style;
+}
+
+.twocode-settings-window .sidebar-scroll-nav {
+  scrollbar-gutter: stable;
+  contain: layout style;
+}
+
+/* 5. Prevent hover hit-box oscillation & layer-promotion flicker on sidebar
+   and glass cards (moving an element under the pointer causes 60fps
+   hover/unhover jitter at element edges on Windows transparent surfaces). */
+.twocode-settings-window .sidebar-nav-btn,
+.twocode-settings-window .sidebar-nav-btn:hover,
+:root[data-theme="light"] .twocode-settings-window .sidebar-nav-btn:hover {
+  transform: none !important;
+}
+
+.twocode-settings-window .home-lg-stat-card:hover,
+.twocode-settings-window .home-lg-agent-pill:hover,
+.twocode-settings-window .ai-status-pill:hover,
+.twocode-settings-window .stat-box-card:hover,
+.twocode-settings-window .agent-connection-card:hover,
+.twocode-settings-window .typography-font-option:hover {
+  transform: none !important;
+}
+
+/* 6. Slightly richer translucent card surfaces to preserve Liquid Glass depth
+   without relying on GPU-heavy nested backdrop-filter passes. */
+.twocode-settings-window .home-lg-hero,
+.twocode-settings-window .home-lg-stat-card,
+.twocode-settings-window .home-lg-glass-card,
+.twocode-settings-window .settings-card {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(16, 20, 30, 0.52) 100%
+  );
+}
+
+:root[data-theme="light"] .twocode-settings-window .home-lg-hero,
+:root[data-theme="light"] .twocode-settings-window .home-lg-stat-card,
+:root[data-theme="light"] .twocode-settings-window .home-lg-glass-card,
+:root[data-theme="light"] .twocode-settings-window .settings-card {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(241, 245, 252, 0.56) 100%
+  );
+}
+
+.twocode-settings-window .bedo-welcome-backdrop {
+  background: rgba(5, 7, 12, 0.72);
+}
+
+:root[data-theme="light"] .twocode-settings-window .bedo-welcome-backdrop {
+  background: rgba(15, 23, 42, 0.38);
+}

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$SourceApp = "",
     [string]$AppName = "",
     [string]$ProcessHint = "",
@@ -8,10 +8,13 @@ param(
     [int]$TargetPid = 0,
     [switch]$NotificationMode,
     [switch]$FocusOnly,
+    [switch]$IsPlaying,
     [switch]$CheckOnly
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+Import-Module (Join-Path $PSScriptRoot 'win-focus-tab-policy.psm1') -Force
 
 Add-Type -TypeDefinition @'
 using System;
@@ -36,6 +39,7 @@ public static class WinFocusHelper {
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hWnd, int dwAttribute, out int pvAttribute, int cbAttribute);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
@@ -44,11 +48,170 @@ public static class WinFocusHelper {
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT Point);
+    [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
+    [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
     private const int SW_SHOWMAXIMIZED = 3;
     private const int SW_SHOW = 5;
     private const int SW_RESTORE = 9;
     private const int WPF_RESTORETOMAXIMIZED = 0x0002;
+    private const uint INPUT_MOUSE = 0;
+    private const uint INPUT_KEYBOARD = 1;
+    private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+    private const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
+    private const uint KEYEVENTF_KEYUP = 0x0002;
+    private const ushort VK_CONTROL = 0x11;
+    private const uint GA_ROOT = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MOUSEINPUT {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KEYBDINPUT {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct HARDWAREINPUT {
+        public uint uMsg;
+        public ushort wParamL;
+        public ushort wParamH;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct InputUnion {
+        [FieldOffset(0)] public MOUSEINPUT mi;
+        [FieldOffset(0)] public KEYBDINPUT ki;
+        [FieldOffset(0)] public HARDWAREINPUT hi;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct INPUT {
+        public uint type;
+        public InputUnion u;
+    }
+
+    public static void EnableDpiAwareness() {
+        try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch {}
+    }
+
+    public static string GetWindowTitle(IntPtr hWnd) {
+        if (hWnd == IntPtr.Zero) return string.Empty;
+        int len = GetWindowTextLength(hWnd);
+        if (len <= 0) return string.Empty;
+        var sb = new StringBuilder(len + 1);
+        GetWindowText(hWnd, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    private static INPUT MakeKeyInput(ushort vk, bool keyUp, bool isExtended) {
+        uint flags = 0;
+        if (isExtended) flags |= KEYEVENTF_EXTENDEDKEY;
+        if (keyUp) flags |= KEYEVENTF_KEYUP;
+        return new INPUT {
+            type = INPUT_KEYBOARD,
+            u = new InputUnion {
+                ki = new KEYBDINPUT {
+                    wVk = vk,
+                    wScan = (ushort)MapVirtualKey(vk, 0),
+                    dwFlags = flags,
+                    time = 0,
+                    dwExtraInfo = IntPtr.Zero
+                }
+            }
+        };
+    }
+
+    public static bool SendCtrlKey(ushort vk, bool isExtended) {
+        int cbSize = Marshal.SizeOf(typeof(INPUT));
+        bool sentCtrlDown = false;
+        try {
+            var ctrlDown = new INPUT[] { MakeKeyInput(VK_CONTROL, false, false) };
+            sentCtrlDown = SendInput(1, ctrlDown, cbSize) == 1;
+            System.Threading.Thread.Sleep(12);
+            var keyDown = new INPUT[] { MakeKeyInput(vk, false, isExtended) };
+            bool sentKeyDown = SendInput(1, keyDown, cbSize) == 1;
+            System.Threading.Thread.Sleep(12);
+            var keyUp = new INPUT[] { MakeKeyInput(vk, true, isExtended) };
+            SendInput(1, keyUp, cbSize);
+            System.Threading.Thread.Sleep(12);
+            return sentCtrlDown && sentKeyDown;
+        } finally {
+            var ctrlUp = new INPUT[] { MakeKeyInput(VK_CONTROL, true, false) };
+            SendInput(1, ctrlUp, cbSize);
+        }
+    }
+
+    public static bool SafeClickPointForWindow(IntPtr targetHwnd, uint targetPid, int x, int y) {
+        if (targetHwnd == IntPtr.Zero) return false;
+        IntPtr hit = WindowFromPoint(new POINT { X = x, Y = y });
+        if (hit == IntPtr.Zero) return false;
+        uint hitPid = 0;
+        GetWindowThreadProcessId(hit, out hitPid);
+        IntPtr rootHit = GetAncestor(hit, GA_ROOT);
+        if (rootHit != targetHwnd && (targetPid == 0 || hitPid != targetPid)) {
+            return false;
+        }
+
+        POINT orig;
+        bool hasOrig = GetCursorPos(out orig);
+        int cbSize = Marshal.SizeOf(typeof(INPUT));
+        try {
+            if (!SetCursorPos(x, y)) return false;
+            System.Threading.Thread.Sleep(8);
+            var clicks = new INPUT[] {
+                new INPUT {
+                    type = INPUT_MOUSE,
+                    u = new InputUnion {
+                        mi = new MOUSEINPUT {
+                            dx = 0,
+                            dy = 0,
+                            mouseData = 0,
+                            dwFlags = MOUSEEVENTF_LEFTDOWN,
+                            time = 0,
+                            dwExtraInfo = IntPtr.Zero
+                        }
+                    }
+                },
+                new INPUT {
+                    type = INPUT_MOUSE,
+                    u = new InputUnion {
+                        mi = new MOUSEINPUT {
+                            dx = 0,
+                            dy = 0,
+                            mouseData = 0,
+                            dwFlags = MOUSEEVENTF_LEFTUP,
+                            time = 0,
+                            dwExtraInfo = IntPtr.Zero
+                        }
+                    }
+                }
+            };
+            uint sent = SendInput((uint)clicks.Length, clicks, cbSize);
+            System.Threading.Thread.Sleep(15);
+            return sent == clicks.Length;
+        } finally {
+            if (hasOrig) {
+                try { SetCursorPos(orig.X, orig.Y); } catch {}
+            }
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT {
@@ -420,22 +583,16 @@ function Resolve-DynamicTargetPids(
 
 function Test-TitleMatch([string]$haystack, [string]$needleTitle, [string]$needleArtist) {
     if ([string]::IsNullOrWhiteSpace($haystack)) { return $false }
-    $h = $haystack.ToLowerInvariant()
-    if (-not [string]::IsNullOrWhiteSpace($needleTitle)) {
-        $t = $needleTitle.Trim().ToLowerInvariant()
-        if ($t.Length -ge 3 -and $h.Contains($t)) { return $true }
-        # Handle truncated or decorated titles (e.g. first 18 chars)
-        if ($t.Length -ge 12) {
-            $prefix = $t.Substring(0, [Math]::Min(18, $t.Length)).Trim()
-            if ($prefix.Length -ge 8 -and $h.Contains($prefix)) { return $true }
-        }
+    if (-not [string]::IsNullOrWhiteSpace($needleTitle) -and (Test-NormalizedPartMatch $haystack $needleTitle)) {
+        return $true
     }
-    if (-not [string]::IsNullOrWhiteSpace($needleArtist)) {
-        $a = $needleArtist.Trim().ToLowerInvariant()
-        if ($a.Length -ge 3 -and $h.Contains($a)) { return $true }
+    if (-not [string]::IsNullOrWhiteSpace($needleArtist) -and (Test-NormalizedPartMatch $haystack $needleArtist)) {
+        return $true
     }
     return $false
 }
+
+[WinFocusHelper]::EnableDpiAwareness()
 
 $allWindows = [WinFocusHelper]::GetVisibleWindows()
 $fgHwnd = [WinFocusHelper]::GetForegroundWindow()
@@ -497,9 +654,17 @@ function Test-IsWindowActive([IntPtr]$hwnd) {
     return ($hwnd -eq $fgHwnd) -or ($topNormalHwnd -ne [IntPtr]::Zero -and $hwnd -eq $topNormalHwnd)
 }
 
-# 1. Exact window title match among candidate app windows
+# 1. Exact window title match among candidate app windows.
+#    When Title is provided, only match Title here so an active artist/channel tab
+#    does not shadow the actual Title tab sitting in the background or another window.
+$hasTitleNeedle = -not [string]::IsNullOrWhiteSpace($Title)
 foreach ($w in $appWindows) {
-    if (Test-TitleMatch $w.Title $Title $Artist) {
+    $matched = if ($hasTitleNeedle) {
+        Test-NormalizedPartMatch $w.Title $Title
+    } else {
+        (-not [string]::IsNullOrWhiteSpace($Artist)) -and (Test-NormalizedPartMatch $w.Title $Artist)
+    }
+    if ($matched) {
         if ($CheckOnly) {
             Write-Output '{"exists":true,"reason":"window-title"}'
             exit 0
@@ -513,128 +678,394 @@ foreach ($w in $appWindows) {
     }
 }
 
-# 2. Search browser tabs via UI Automation in candidate app windows (skipping web page DOM)
-# Skip UIA tab selection for Comet because UIA SelectionItemPattern.Select() can crash Comet's browser process;
-# also skip when -FocusOnly is set (COM / protocol activation already navigated to the exact tab/chat).
-$skipUiaTabWalk = $FocusOnly -or ((-not $CheckOnly) -and ($SourceApp -match 'comet'))
+# 2. Search browser tabs via UI Automation in candidate app windows (skipping web page DOM).
+#    Read-only UIA traversal is safe on Comet; Comet only avoids SelectionItemPattern.Select()
+#    and uses safe keyboard/occluded-checked click switching instead.
+$skipUiaTabWalk = [bool]$FocusOnly
 if ($appWindows.Count -gt 0 -and -not $skipUiaTabWalk) {
     try {
         Add-Type -AssemblyName UIAutomationClient
         Add-Type -AssemblyName UIAutomationTypes
+        Add-Type -AssemblyName WindowsBase
 
         $uiaClientAsm = [System.Windows.Automation.AutomationElement].Assembly.Location
         $uiaTypesAsm = [System.Windows.Automation.ControlType].Assembly.Location
-        Add-Type -ReferencedAssemblies @($uiaClientAsm, $uiaTypesAsm) -TypeDefinition @'
+        $winBaseAsm = [System.Windows.Rect].Assembly.Location
+        Add-Type -ReferencedAssemblies @($uiaClientAsm, $uiaTypesAsm, $winBaseAsm) -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Windows.Automation;
 
+public class TabItemInfo {
+    public AutomationElement Element;
+    public string Name;
+    public bool IsSelected;
+    public int ContainerId;
+    public int IndexInContainer;
+    public int ContainerTabCount;
+    public int ContainerSelectedIndex;
+    public bool IsMainTabStrip;
+}
+
 public static class WinTabWalker {
-    public static List<AutomationElement> FindTabItems(IntPtr hwnd, int maxNodes) {
-        var result = new List<AutomationElement>();
+    private struct StackNode {
+        public AutomationElement Element;
+        public int ContainerId;
+        public string ContainerClass;
+    }
+
+    public static List<TabItemInfo> FindTabItems(IntPtr hwnd, int maxNodes) {
+        var result = new List<TabItemInfo>();
         var root = AutomationElement.FromHandle(hwnd);
         if (root == null) return result;
+
         var walker = TreeWalker.ControlViewWalker;
-        var queue = new Queue<AutomationElement>();
-        queue.Enqueue(root);
+        var stack = new Stack<StackNode>();
+        stack.Push(new StackNode { Element = root, ContainerId = -1, ContainerClass = "" });
+
+        int nextContainerId = 0;
+        var containerCounts = new Dictionary<int, int>();
+        var containerSelected = new Dictionary<int, int>();
+        var containerClassById = new Dictionary<int, string>();
         int visited = 0;
-        while (queue.Count > 0 && visited < maxNodes) {
-            var cur = queue.Dequeue();
+
+        while (stack.Count > 0 && visited < maxNodes) {
+            var node = stack.Pop();
             visited++;
             try {
-                var ct = cur.Current.ControlType;
-                if (ct == ControlType.Document) {
+                var ct = node.Element.Current.ControlType;
+                if (ct == ControlType.Document ||
+                    ct == ControlType.Menu ||
+                    ct == ControlType.MenuBar ||
+                    ct == ControlType.StatusBar ||
+                    ct == ControlType.ScrollBar) {
                     continue;
                 }
-                if (ct == ControlType.TabItem) {
-                    result.Add(cur);
+
+                int cid = node.ContainerId;
+                string ccls = node.ContainerClass;
+
+                if (ct == ControlType.Tab) {
+                    cid = nextContainerId++;
+                    ccls = node.Element.Current.ClassName ?? "";
+                    containerCounts[cid] = 0;
+                    containerSelected[cid] = -1;
+                    containerClassById[cid] = ccls;
+                } else if (ct == ControlType.TabItem) {
+                    int useCid = cid >= 0 ? cid : -1;
+                    if (!containerCounts.ContainsKey(useCid)) {
+                        containerCounts[useCid] = 0;
+                        containerSelected[useCid] = -1;
+                        containerClassById[useCid] = ccls ?? "";
+                    }
+                    int idx = containerCounts[useCid];
+                    containerCounts[useCid] = idx + 1;
+
+                    bool isSelected = false;
+                    try {
+                        object spObj;
+                        if (node.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out spObj) && spObj != null) {
+                            isSelected = ((SelectionItemPattern)spObj).Current.IsSelected;
+                        }
+                    } catch {}
+
+                    if (isSelected) {
+                        containerSelected[useCid] = idx;
+                    }
+
+                    result.Add(new TabItemInfo {
+                        Element = node.Element,
+                        Name = node.Element.Current.Name ?? "",
+                        IsSelected = isSelected,
+                        ContainerId = useCid,
+                        IndexInContainer = idx,
+                        ContainerTabCount = 0,
+                        ContainerSelectedIndex = -1,
+                        IsMainTabStrip = false
+                    });
                     continue;
                 }
-                var child = walker.GetFirstChild(cur);
+
+                var children = new List<AutomationElement>();
+                var child = walker.GetFirstChild(node.Element);
                 while (child != null) {
-                    queue.Enqueue(child);
+                    children.Add(child);
                     child = walker.GetNextSibling(child);
+                }
+                for (int i = children.Count - 1; i >= 0; i--) {
+                    stack.Push(new StackNode {
+                        Element = children[i],
+                        ContainerId = cid,
+                        ContainerClass = ccls
+                    });
                 }
             } catch {
                 // Ignore transient UIA elements
             }
         }
+
+        // Determine main tab strip container: prefer class matching TabContainer|TabStrip, else largest count.
+        int mainCid = -1;
+        int bestCount = -1;
+        bool foundNamedStrip = false;
+        foreach (var kv in containerCounts) {
+            if (kv.Value <= 0) continue;
+            string cls = containerClassById.ContainsKey(kv.Key) ? containerClassById[kv.Key] : "";
+            bool isNamed = cls.IndexOf("TabContainer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           cls.IndexOf("TabStrip", StringComparison.OrdinalIgnoreCase) >= 0;
+            if ((isNamed && !foundNamedStrip) || (isNamed == foundNamedStrip && kv.Value > bestCount)) {
+                mainCid = kv.Key;
+                bestCount = kv.Value;
+                foundNamedStrip = isNamed;
+            }
+        }
+
+        foreach (var item in result) {
+            int cnt;
+            if (containerCounts.TryGetValue(item.ContainerId, out cnt)) {
+                item.ContainerTabCount = cnt;
+            }
+            int selIdx;
+            if (containerSelected.TryGetValue(item.ContainerId, out selIdx)) {
+                item.ContainerSelectedIndex = selIdx;
+            }
+            item.IsMainTabStrip = (item.ContainerId == mainCid);
+        }
+
         return result;
+    }
+
+    public static int GetCurrentSelectedIndex(List<TabItemInfo> containerTabs) {
+        if (containerTabs == null) return -1;
+        for (int i = 0; i < containerTabs.Count; i++) {
+            var item = containerTabs[i];
+            try {
+                object spObj;
+                if (item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out spObj) && spObj != null) {
+                    if (((SelectionItemPattern)spObj).Current.IsSelected) {
+                        return item.IndexInContainer;
+                    }
+                }
+            } catch {}
+        }
+        return -1;
     }
 }
 '@
 
-        function Select-TabAndFocus($tab, $hwnd, [string]$tabName, [string]$method) {
-            $switched = $false
-            $isSelected = $false
+        function Test-TabNowSelected($tabElement, [IntPtr]$hwnd, [string]$targetTitle) {
             try {
                 $selPattern = $null
-                if ($tab.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selPattern) -and $null -ne $selPattern) {
-                    if ($selPattern.Current.IsSelected) {
-                        $isSelected = $true
-                    } else {
-                        $selPattern.Select()
-                        $switched = $true
-                    }
+                if ($tabElement.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selPattern) -and $null -ne $selPattern) {
+                    if ($selPattern.Current.IsSelected) { return $true }
                 }
             } catch {}
-            $alreadyActive = (Test-IsWindowActive $hwnd) -and $isSelected
-            if (-not $alreadyActive) {
-                $null = [WinFocusHelper]::FocusWindow($hwnd)
+            if (-not [string]::IsNullOrWhiteSpace($targetTitle)) {
+                $winTitle = [WinFocusHelper]::GetWindowTitle($hwnd)
+                if (Test-NormalizedPartMatch $winTitle $targetTitle) { return $true }
             }
-            Write-Output (@{ ok = $true; alreadyActive = $alreadyActive; method = $method; tabSwitched = $switched; tab = $tabName } | ConvertTo-Json -Compress)
+            return $false
+        }
+
+        function Select-TabAndFocus($entry, [string]$method, $containerTabs) {
+            $isComet = Test-IsCometBrowser $SourceApp $entry.ProcessName
+
+            if ($entry.IsSelected) {
+                $alreadyActive = Test-IsWindowActive $entry.Hwnd
+                if (-not $alreadyActive) {
+                    $null = [WinFocusHelper]::FocusWindow($entry.Hwnd)
+                }
+                Write-Output (@{ ok = $true; alreadyActive = $alreadyActive; method = $method; tabSwitched = $false; tab = $entry.Name } | ConvertTo-Json -Compress)
+                exit 0
+            }
+
+            $switched = $false
+            $strategy = 'none'
+
+            # Path A: Non-Comet ONLY — NEVER invoke SelectionItemPattern.Select() on Comet.
+            if (-not $isComet) {
+                try {
+                    $selPattern = $null
+                    if ($entry.Element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selPattern) -and $null -ne $selPattern) {
+                        $selPattern.Select()
+                    } else {
+                        $invPattern = $null
+                        if ($entry.Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invPattern) -and $null -ne $invPattern) {
+                            $invPattern.Invoke()
+                        }
+                    }
+                } catch {}
+                $null = [WinFocusHelper]::FocusWindow($entry.Hwnd)
+                Start-Sleep -Milliseconds 45
+                if (Test-TabNowSelected $entry.Element $entry.Hwnd $Title) {
+                    $switched = $true
+                    $strategy = 'uia-select'
+                } else {
+                    try {
+                        $selPattern = $null
+                        if ($entry.Element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selPattern) -and $null -ne $selPattern) {
+                            $selPattern.Select()
+                        }
+                    } catch {}
+                    Start-Sleep -Milliseconds 45
+                    if (Test-TabNowSelected $entry.Element $entry.Hwnd $Title) {
+                        $switched = $true
+                        $strategy = 'uia-select'
+                    }
+                }
+            }
+
+            # Path B: Primary path for Comet, fallback for non-Comet when Path A did not switch.
+            if (-not $switched) {
+                $wasMin = [WinFocusHelper]::IsIconic($entry.Hwnd)
+                $null = [WinFocusHelper]::FocusWindow($entry.Hwnd)
+                Start-Sleep -Milliseconds $(if ($wasMin) { 100 } else { 45 })
+                if ([WinFocusHelper]::GetForegroundWindow() -ne $entry.Hwnd) {
+                    $null = [WinFocusHelper]::FocusWindow($entry.Hwnd)
+                    Start-Sleep -Milliseconds 45
+                }
+
+                # Strategy B1: Ctrl+1..8 / Ctrl+9 shortcut
+                if ([WinFocusHelper]::GetForegroundWindow() -eq $entry.Hwnd) {
+                    $vk = Get-TabSwitchShortcut $entry.IndexInContainer $entry.ContainerTabCount $entry.IsMainTabStrip
+                    if ($vk -gt 0) {
+                        $null = [WinFocusHelper]::SendCtrlKey([uint16]$vk, $false)
+                        Start-Sleep -Milliseconds 65
+                        if (Test-TabNowSelected $entry.Element $entry.Hwnd $Title) {
+                            $switched = $true
+                            $strategy = 'ctrl-digit'
+                        }
+                    }
+                }
+
+                # Strategy B2: Occlusion-checked safe mouse click inside tab rect
+                if (-not $switched) {
+                    try {
+                        $rect = $entry.Element.Current.BoundingRectangle
+                        $winRect = New-Object WinFocusHelper+RECT
+                        $hasWinRect = [WinFocusHelper]::GetWindowRect($entry.Hwnd, [ref]$winRect)
+                        if ($hasWinRect -and
+                            -not [double]::IsNaN($rect.Left) -and -not [double]::IsInfinity($rect.Left) -and
+                            -not [double]::IsNaN($rect.Top) -and -not [double]::IsInfinity($rect.Top) -and
+                            -not [double]::IsNaN($rect.Width) -and -not [double]::IsInfinity($rect.Width) -and
+                            -not [double]::IsNaN($rect.Height) -and -not [double]::IsInfinity($rect.Height) -and
+                            $rect.Width -ge 12 -and $rect.Height -ge 12) {
+                            $insideWin = (
+                                $rect.Left -ge ($winRect.Left - 8) -and
+                                $rect.Top -ge ($winRect.Top - 8) -and
+                                ($rect.Left + $rect.Width) -le ($winRect.Right + 8) -and
+                                ($rect.Top + $rect.Height) -le ($winRect.Bottom + 8)
+                            )
+                            if ($insideWin) {
+                                $clickPts = Get-SafeTabClickPoints $rect.Left $rect.Top $rect.Width $rect.Height
+                                foreach ($pt in $clickPts) {
+                                    if ([WinFocusHelper]::SafeClickPointForWindow($entry.Hwnd, $entry.Pid, [int]$pt.X, [int]$pt.Y)) {
+                                        Start-Sleep -Milliseconds 65
+                                        if (Test-TabNowSelected $entry.Element $entry.Hwnd $Title) {
+                                            $switched = $true
+                                            $strategy = 'safe-click'
+                                        }
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    } catch {}
+                }
+
+                # Strategy B3: Ctrl+PageDown / Ctrl+PageUp stepping
+                if (-not $switched -and $entry.IsMainTabStrip -and [WinFocusHelper]::GetForegroundWindow() -eq $entry.Hwnd) {
+                    $curIdx = [WinTabWalker]::GetCurrentSelectedIndex($containerTabs)
+                    if ($curIdx -lt 0) { $curIdx = $entry.ContainerSelectedIndex }
+                    $delta = $entry.IndexInContainer - $curIdx
+                    if ($curIdx -ge 0 -and $delta -ne 0 -and [Math]::Abs($delta) -le 20) {
+                        $stepVk = if ($delta -gt 0) { [uint16]0x22 } else { [uint16]0x21 } # VK_NEXT / VK_PRIOR
+                        $steps = [Math]::Abs($delta)
+                        for ($i = 0; $i -lt $steps; $i++) {
+                            $null = [WinFocusHelper]::SendCtrlKey($stepVk, $true)
+                            Start-Sleep -Milliseconds 30
+                            if (Test-TabNowSelected $entry.Element $entry.Hwnd $Title) {
+                                $switched = $true
+                                $strategy = 'ctrl-page'
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+
+            Write-Output (@{
+                ok             = $true
+                alreadyActive  = $false
+                method         = $method
+                tabSwitched    = $switched
+                switchStrategy = $strategy
+                tab            = $entry.Name
+            } | ConvertTo-Json -Compress)
             exit 0
         }
 
-        $windowTabs = @()
+        $windowTabs = [System.Collections.Generic.List[object]]::new()
+        $containerTabsMap = @{}
         $totalTabs = 0
+
         foreach ($w in $appWindows) {
             try {
-                $tabs = [WinTabWalker]::FindTabItems($w.Hwnd, 800)
+                $procName = ''
+                try {
+                    $pObj = Get-Process -Id $w.Pid -ErrorAction SilentlyContinue
+                    if ($pObj) { $procName = [string]$pObj.ProcessName }
+                } catch {}
+
+                $tabs = [WinTabWalker]::FindTabItems($w.Hwnd, 2500)
                 $totalTabs += $tabs.Count
                 foreach ($tab in $tabs) {
-                    $tabName = $tab.Current.Name
-                    if (-not [string]::IsNullOrWhiteSpace($Title) -and (Test-TitleMatch $tabName $Title $Artist)) {
-                        if ($CheckOnly) {
-                            Write-Output '{"exists":true,"reason":"tab-match"}'
-                            exit 0
-                        }
-                        Select-TabAndFocus $tab $w.Hwnd $tabName 'uia-tab'
+                    $ckey = "$($w.Hwnd):$($tab.ContainerId)"
+                    if (-not $containerTabsMap.ContainsKey($ckey)) {
+                        $containerTabsMap[$ckey] = [System.Collections.Generic.List[TabItemInfo]]::new()
                     }
-                    $windowTabs += [pscustomobject]@{ Tab = $tab; Hwnd = $w.Hwnd; Name = $tabName }
+                    $containerTabsMap[$ckey].Add($tab)
+
+                    $windowTabs.Add([pscustomobject]@{
+                        Element                = $tab.Element
+                        Hwnd                   = $w.Hwnd
+                        Pid                    = $w.Pid
+                        ProcessName            = $procName
+                        Name                   = $tab.Name
+                        IsSelected             = $tab.IsSelected
+                        ContainerId            = $tab.ContainerId
+                        ContainerKey           = $ckey
+                        IndexInContainer       = $tab.IndexInContainer
+                        ContainerTabCount      = $tab.ContainerTabCount
+                        ContainerSelectedIndex = $tab.ContainerSelectedIndex
+                        IsMainTabStrip         = $tab.IsMainTabStrip
+                    })
                 }
             } catch {}
         }
 
-        # Secondary pass:
-        # - In NotificationMode: match browser tabs against the notification's SiteHint (e.g. Gmail, GitHub, WhatsApp, X)
-        #   so we jump to the right site tab instead of hijacking to a YouTube Music / Spotify tab!
-        # - In Media mode (default): match paused web music players whose tab title reverted to the service name.
-        if ($NotificationMode) {
-            if (-not [string]::IsNullOrWhiteSpace($SiteHint)) {
-                $hintLower = $SiteHint.Trim().ToLowerInvariant()
-                foreach ($entry in $windowTabs) {
-                    $n = if ($entry.Name) { $entry.Name.ToLowerInvariant() } else { '' }
-                    if ($hintLower.Length -ge 2 -and $n.Contains($hintLower)) {
-                        if ($CheckOnly) {
-                            Write-Output '{"exists":true,"reason":"tab-site-hint"}'
-                            exit 0
-                        }
-                        Select-TabAndFocus $entry.Tab $entry.Hwnd $entry.Name 'uia-tab-site-hint'
-                    }
+        $bestMatch = Select-BestTabCandidate `
+            -Tabs $windowTabs.ToArray() `
+            -Title $Title `
+            -Artist $Artist `
+            -SiteHint $SiteHint `
+            -NotificationMode ([bool]$NotificationMode) `
+            -IsPlaying ([bool]$IsPlaying)
+
+        if ($null -ne $bestMatch) {
+            $chosen = $bestMatch.Entry
+            $method = $bestMatch.Method
+            if ($CheckOnly) {
+                $reason = switch ($method) {
+                    'uia-tab-site-hint' { 'tab-site-hint' }
+                    'uia-tab-service'   { 'tab-service' }
+                    default             { 'tab-match' }
                 }
+                Write-Output (@{ exists = $true; reason = $reason } | ConvertTo-Json -Compress)
+                exit 0
             }
-        } else {
-            foreach ($entry in $windowTabs) {
-                $n = if ($entry.Name) { $entry.Name.ToLowerInvariant() } else { '' }
-                if ($n -match 'youtube music|spotify|soundcloud|apple music|deezer|tidal|bandcamp') {
-                    if ($CheckOnly) {
-                        Write-Output '{"exists":true,"reason":"tab-service"}'
-                        exit 0
-                    }
-                    Select-TabAndFocus $entry.Tab $entry.Hwnd $entry.Name 'uia-tab-service'
-                }
-            }
+            $containerList = $containerTabsMap[$chosen.ContainerKey]
+            Select-TabAndFocus $chosen $method $containerList
         }
 
         if ($CheckOnly) {
@@ -653,9 +1084,17 @@ if ($CheckOnly) {
     exit 0
 }
 
-# 3. Fallback: focus the first visible window of the candidate app (e.g. Spotify, Apple Music, browser)
+# 3. Fallback: prefer an app window whose title matches Artist, else first visible window
 if ($appWindows.Count -gt 0) {
     $w = $appWindows[0]
+    if (-not [string]::IsNullOrWhiteSpace($Artist)) {
+        foreach ($cand in $appWindows) {
+            if (Test-NormalizedPartMatch $cand.Title $Artist) {
+                $w = $cand
+                break
+            }
+        }
+    }
     $alreadyActive = Test-IsWindowActive $w.Hwnd
     if (-not $alreadyActive) {
         $null = [WinFocusHelper]::FocusWindow($w.Hwnd)

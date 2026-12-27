@@ -9,3 +9,5 @@ build/release-stage/
 .DS_Store
 Thumbs.db
 Bedo - Başlat.lnk
+.growth-queue/
+

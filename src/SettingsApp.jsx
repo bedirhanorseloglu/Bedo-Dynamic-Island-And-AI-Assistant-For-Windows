@@ -59,6 +59,7 @@ import {
   Zap,
 } from 'lucide-react';
 import './settings.css';
+import './components/settings-stability/settings-compositor-stability.css';
 import { playRoboSound, playNotifSound } from './sounds';
 import {
   applyTypographyTokens,
@@ -83,6 +84,7 @@ import WardrobeView from './components/wardrobe/WardrobeView.jsx';
 import { BedoWardrobeAvatar } from './components/wardrobe/OutfitVector.jsx';
 import { resolveEffectiveOutfit } from './wardrobe/holidayCatalog.mjs';
 import ThemeSelector, { SidebarThemeToggleButton } from './components/theme/ThemeSelector';
+import BedoLogoMark from './components/BedoLogoMark';
 
 function ProviderSymbol({ provider, size = 16 }) {
   if (provider === 'claude') {
@@ -186,6 +188,7 @@ const DEFAULT_SETTINGS = {
   language: 'English',
   windowsNotifications: true,
   suppressWindowsBanners: false,
+  suppressWindowsOsd: false,
   lastSeenReleaseVersion: '',
   doNotDisturb: false,
   notifShowWhere: 'In the island',
@@ -474,6 +477,9 @@ export default function SettingsApp() {
   const [bedoStatus, setBedoStatus] = useState({ running: false, ready: false, paused: true, available: true, jarvisState: 'INITIALISING', lastError: null });
   const [bedoBusy, setBedoBusy] = useState(false);
   const [winBannerStatus, setWinBannerStatus] = useState({ supported: true, active: false, suppressedCount: 0 });
+  const [winOsdStatus, setWinOsdStatus] = useState({ supported: true, active: false, hiddenCount: 0 });
+  const [winOsdBusy, setWinOsdBusy] = useState(false);
+  const [winOsdError, setWinOsdError] = useState('');
   const [winBannerBusy, setWinBannerBusy] = useState(false);
   const [winBannerError, setWinBannerError] = useState('');
   const [appVersion, setAppVersion] = useState('');
@@ -616,6 +622,14 @@ export default function SettingsApp() {
       if (status) setWinBannerStatus(status);
     });
 
+    window.twocode.getWindowsOsdStatus?.().then((status) => {
+      if (status) setWinOsdStatus(status);
+    });
+
+    const unsubWinOsd = window.twocode.onWindowsOsdStatusUpdate?.((status) => {
+      if (status) setWinOsdStatus(status);
+    });
+
     const unsubAi = window.twocode.onAiHistoryUpdate?.((hist) => {
       if (hist) setAiHistory(hist);
     });
@@ -752,6 +766,7 @@ export default function SettingsApp() {
       if (unsubMemoryPurge) unsubMemoryPurge();
       if (unsubNavigate) unsubNavigate();
       if (unsubWinBanner) unsubWinBanner();
+      if (unsubWinOsd) unsubWinOsd();
       if (unsubAi) unsubAi();
       if (unsubMedia) unsubMedia();
       if (unsubBedo) unsubBedo();
@@ -863,6 +878,31 @@ export default function SettingsApp() {
       setWinBannerError(err?.message || String(err));
     } finally {
       setWinBannerBusy(false);
+    }
+  };
+
+  const toggleWindowsOsdSuppression = async () => {
+    if (winOsdBusy) return;
+    const nextEnabled = !settings.suppressWindowsOsd;
+    setWinOsdBusy(true);
+    setWinOsdError('');
+    setSettings((prev) => ({ ...prev, suppressWindowsOsd: nextEnabled }));
+    try {
+      if (window.twocode?.setWindowsOsdSuppression) {
+        const res = await window.twocode.setWindowsOsdSuppression(nextEnabled);
+        if (res) {
+          setWinOsdStatus(res);
+          if (res.ok === false && res.error) {
+            setWinOsdError(res.error);
+          }
+        }
+      } else {
+        updateSetting({ suppressWindowsOsd: nextEnabled });
+      }
+    } catch (err) {
+      setWinOsdError(err?.message || String(err));
+    } finally {
+      setWinOsdBusy(false);
     }
   };
 
@@ -1099,8 +1139,7 @@ export default function SettingsApp() {
         <div className="sidebar-brand-row">
           <div className="brand-logo-wrap">
             <div className="brand-robo-icon">
-              <span />
-              <span />
+              <BedoLogoMark size={32} variant="brand" />
               <i className="brand-gear-badge">⚙</i>
             </div>
             <div className="brand-text-col">
@@ -4346,6 +4385,44 @@ export default function SettingsApp() {
                     className={`settings-switch ${settings.suppressWindowsBanners ? 'on' : ''}`}
                     onClick={toggleWindowsBannerSuppression}
                     disabled={winBannerBusy}
+                  >
+                    <i />
+                  </button>
+                </div>
+
+                <div className="settings-row">
+                  <div className="row-text-col">
+                    <div className="notif-lg-bridge-title">
+                      <strong>
+                        {langCode === 'tr'
+                          ? "Windows Ses ve Parlaklık HUD'unu Gizle"
+                          : 'Hide Windows Volume & Brightness HUD'}
+                      </strong>
+                      {winOsdBusy ? (
+                        <span className="status-badge amber">
+                          {langCode === 'tr' ? 'Uygulanıyor…' : 'Applying…'}
+                        </span>
+                      ) : settings.suppressWindowsOsd && winOsdStatus.active ? (
+                        <span className="status-badge green">
+                          <span className="dot" />
+                          {langCode === 'tr' ? 'Aktif' : 'Active'}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span>
+                      {langCode === 'tr'
+                        ? "Ses (klavye ve touchpad) ile parlaklık ayarlanırken Windows'un varsayılan göstergesini gizler; yalnızca Ada'nın göstergesi görünür. Kapatıldığında veya uygulamadan çıkıldığında otomatik olarak geri yüklenir."
+                        : 'Hides the default Windows volume (keyboard & touchpad) and brightness flyout so only the Island HUD appears. Automatically restored when turned off or when the app exits.'}
+                    </span>
+                    {winOsdError && (
+                      <em className="notif-lg-bridge-msg is-error">{winOsdError}</em>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className={`settings-switch ${settings.suppressWindowsOsd ? 'on' : ''}`}
+                    onClick={toggleWindowsOsdSuppression}
+                    disabled={winOsdBusy}
                   >
                     <i />
                   </button>

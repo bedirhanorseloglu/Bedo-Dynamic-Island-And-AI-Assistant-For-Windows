@@ -4,40 +4,81 @@ import { useI18n } from '../i18n';
 
 const MAX_POINTS = 22;
 
-function Sparkline({ data, color, id }) {
+function getTempToneClass(tempC) {
+  if (tempC == null) return '';
+  if (tempC >= 85) return 'is-temp-hot';
+  if (tempC >= 75) return 'is-temp-warm';
+  return '';
+}
+
+function TempValue({ tempC }) {
+  if (tempC == null) return null;
+  const tone = getTempToneClass(tempC);
+  return <span className={`perf-temp ${tone}`.trim()}>{tempC}°C</span>;
+}
+
+function Sparkline({ data, color, id, muted = false, showLiveDot = true }) {
   const width = 120;
   const height = 28;
+  const padTop = 3;
+  const padBottom = 2;
+  const usableHeight = height - padTop - padBottom;
   const points = data.length > 1 ? data : [0, data[0] ?? 0];
   const step = width / (points.length - 1);
 
-  const coords = points.map((v, i) => {
+  const rawCoords = points.map((v, i) => {
     const x = Math.round(i * step * 10) / 10;
     const clamped = Math.max(0, Math.min(100, v));
-    const y = Math.round((height - 2 - (clamped / 100) * (height - 5)) * 10) / 10;
-    return `${x},${y}`;
+    const y = Math.round((height - padBottom - (clamped / 100) * usableHeight) * 10) / 10;
+    return { x, y };
   });
 
-  const polyline = coords.join(' ');
+  const polyline = rawCoords.map((p) => `${p.x},${p.y}`).join(' ');
   const area = `0,${height} ${polyline} ${width},${height}`;
+  const midY = Math.round((height - padBottom - 0.5 * usableHeight) * 10) / 10;
+  const last = rawCoords[rawCoords.length - 1];
+  const lastTopPct = Math.round((last.y / height) * 1000) / 10;
 
   return (
-    <svg className="perf-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.34" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <polygon points={area} fill={`url(#${id})`} />
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={polyline}
-      />
-    </svg>
+    <div className={`perf-sparkline-wrap ${muted ? 'is-muted' : ''}`}>
+      <svg className="perf-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={muted ? '0.1' : '0.32'} />
+            <stop offset="100%" stopColor={color} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+        <line
+          className="perf-spark-guide"
+          x1="0"
+          y1={midY}
+          x2={width}
+          y2={midY}
+          strokeWidth="0.75"
+          strokeDasharray="2.5 3"
+        />
+        <polygon points={area} fill={`url(#${id})`} />
+        <polyline
+          fill="none"
+          stroke={color}
+          strokeWidth={muted ? '1.25' : '1.75'}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={muted ? '3 3' : undefined}
+          points={polyline}
+        />
+      </svg>
+      {showLiveDot && !muted && (
+        <span
+          className="perf-live-dot"
+          style={{
+            top: `${lastTopPct}%`,
+            backgroundColor: color,
+            color,
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -104,7 +145,12 @@ export default function PerfMonitorTab() {
             <span className="perf-label"><Cpu size={12} /> CPU</span>
             <span className="perf-sub mono">
               {stats.cpuGHz ? `${stats.cpuGHz.toFixed(2)} GHz` : '—'}
-              {stats.tempC != null ? ` • ${stats.tempC}°C` : ''}
+              {stats.tempC != null && (
+                <>
+                  {' • '}
+                  <TempValue tempC={stats.tempC} />
+                </>
+              )}
             </span>
           </div>
           <div className="perf-value mono">{stats.cpuPct}%</div>
@@ -131,7 +177,15 @@ export default function PerfMonitorTab() {
         >
           <div className="perf-card-head">
             <span className="perf-label"><Monitor size={12} /> iGPU</span>
-            <span className="perf-sub mono">{stats.tempC != null ? `610M • ${stats.tempC}°C` : '610M'}</span>
+            <span className="perf-sub mono">
+              610M
+              {stats.tempC != null && (
+                <>
+                  {' • '}
+                  <TempValue tempC={stats.tempC} />
+                </>
+              )}
+            </span>
           </div>
           <div className="perf-value mono">{stats.igpuPct}%</div>
           <Sparkline data={history.igpu} color="#f472b6" id="perfGradGpu" />
@@ -146,7 +200,13 @@ export default function PerfMonitorTab() {
             <span className="perf-label"><Flame size={12} /> dGPU</span>
             <span className="perf-sub mono">
               {stats.dgpuActive
-                ? `${stats.dgpuTemp != null ? `${stats.dgpuTemp}°C` : ''}${stats.dgpuVram ? ` • ${stats.dgpuVram}` : ''}`
+                ? (
+                  <>
+                    {stats.dgpuTemp != null && <TempValue tempC={stats.dgpuTemp} />}
+                    {stats.dgpuTemp != null && stats.dgpuVram ? ' • ' : ''}
+                    {stats.dgpuVram || ''}
+                  </>
+                )
                 : stats.dgpuSleeping
                 ? t('perf.sleepSub')
                 : t('perf.eco')}
@@ -159,6 +219,8 @@ export default function PerfMonitorTab() {
             data={history.dgpu}
             color={stats.dgpuActive ? '#fb923c' : stats.dgpuSleeping ? '#818cf8' : '#52525b'}
             id="perfGradDgpu"
+            muted={!stats.dgpuActive}
+            showLiveDot={stats.dgpuActive}
           />
         </div>
       </div>

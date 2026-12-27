@@ -55,6 +55,7 @@ import {
 } from './home-layouts/homeLayoutState.mjs';
 import MusicAmbientDock from './components/music-tab/MusicAmbientDock.jsx';
 import DockShortcutsPill from './components/dock/DockShortcutsPill.jsx';
+import NotesCanvasView from './components/notes/NotesCanvasView.jsx';
 import {
   applyOptimisticMediaAction,
   reconcileIncomingMediaState,
@@ -498,7 +499,7 @@ function resolveNotificationPresentation(banner, lang = 'tr') {
   const kind = call ? (videoCall || banner?.callKind === 'video' ? 'video' : 'audio') : chatApp ? 'message' : 'notification';
   const titleText = hasPerson ? sender : title;
   const subtitle = call
-    ? `${kind === 'video' ? 'Görüntülü arama' : 'Sesli arama'} · ${app}`
+    ? `${kind === 'video' ? (lang === 'tr' ? 'Görüntülü arama' : 'Video call') : (lang === 'tr' ? 'Sesli arama' : 'Voice call')} · ${app}`
     : body;
 
   return { app, title: titleText, subtitle, sender, hasPerson, kind };
@@ -1023,27 +1024,7 @@ const MAIL_FOLDERS = [
 function AiProviderLogo({ provider, size = 18 }) {
   const normalized = String(provider || '').toLowerCase();
   if (normalized === 'bedo') {
-    return (
-      <span
-        className="ai-provider-logo bedo-logo"
-        style={{
-          width: size,
-          height: size,
-          borderRadius: '50%',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'radial-gradient(circle at 35% 35%, #38bdf8, #0284c7)',
-          color: '#04121d',
-          fontWeight: 800,
-          fontSize: Math.max(9, Math.round(size * 0.56)),
-          lineHeight: 1,
-        }}
-        aria-hidden="true"
-      >
-        B
-      </span>
-    );
+    return <BedoLogoMark size={size} variant="brand" className="ai-provider-logo bedo-logo" />;
   }
   if (normalized === 'gemini') {
     return <RealAppIcon sc={{ id: 'gemini-provider-mark', type: 'gemini' }} size={size} />;
@@ -1326,16 +1307,18 @@ export default function App() {
       const target = e.target?.closest?.('[title], [data-tooltip], [data-modern-tooltip]');
       if (!target || target.closest('[data-no-tooltip]')) return;
 
-      let text = target.getAttribute('data-modern-tooltip') || target.getAttribute('data-tooltip');
-      if (!text && target.hasAttribute('title')) {
+      let text = '';
+      if (target.hasAttribute('title')) {
         text = target.getAttribute('title');
         target.setAttribute('data-modern-tooltip', text);
         target.removeAttribute('title');
+      } else {
+        text = target.getAttribute('data-tooltip') || target.getAttribute('data-modern-tooltip');
       }
 
       if (!text || !text.trim()) return;
 
-      if (activeTooltipElRef.current === target && tooltipState.visible) {
+      if (activeTooltipElRef.current === target && tooltipState.visible && tooltipState.text === text) {
         return;
       }
 
@@ -1399,7 +1382,7 @@ export default function App() {
       clearTimeout(tooltipTimerRef.current);
       clearTimeout(tooltipWarmTimerRef.current);
     };
-  }, [tooltipState.visible]);
+  }, [tooltipState.visible, tooltipState.text]);
 
   useEffect(() => {
     localStorage.setItem('twocode-clock-preferences', JSON.stringify({
@@ -1569,17 +1552,18 @@ export default function App() {
 
   useEffect(() => {
     if (bedoStatus?.paused || bedoStatus?.jarvisState !== 'THINKING') return undefined;
+    const isTrLang = () => normalizeLanguage(islandSettingsRef.current?.language) === 'tr';
     const t1 = setTimeout(() => {
-      setBedoThinkingHint((prev) => prev || 'Hâlâ araştırıyorum...');
+      setBedoThinkingHint((prev) => prev || (isTrLang() ? 'Hâlâ araştırıyorum...' : 'Still looking into it...'));
     }, 3500);
     const t2 = setTimeout(() => {
-      setBedoThinkingHint('Biraz uzun sürdü, hâlâ kontrol ediyorum...');
+      setBedoThinkingHint(isTrLang() ? 'Biraz uzun sürdü, hâlâ kontrol ediyorum...' : 'Taking a bit longer, still checking...');
     }, 8500);
     const t3 = setTimeout(() => {
       setBedoThinkingHint('');
       setRoboLoading(false);
       setRoboMood('listening');
-      setRoboReply('Yanıt gecikti, tekrar deneyebilirsiniz.');
+      setRoboReply(isTrLang() ? 'Yanıt gecikti, tekrar deneyebilirsiniz.' : 'Response timed out, please try again.');
       setBedoStatus((prev) => ({ ...prev, jarvisState: 'LISTENING' }));
     }, 28000);
     return () => {
@@ -2172,16 +2156,17 @@ export default function App() {
     setRadioBusy(kind);
     setRadioError('');
     playRoboSound('tap', islandSettings.soundEffects !== false);
+    const isTrLang = normalizeLanguage(islandSettings.language) === 'tr';
     try {
       const result = await window.twocode?.toggleRadio?.(kind);
       if (!result?.success) {
-        setRadioError(result?.error || 'Ayar değiştirilemedi.');
+        setRadioError(result?.error || (isTrLang ? 'Ayar değiştirilemedi.' : 'Could not change setting.'));
       } else {
         const key = kind === 'Wifi' ? 'wifiState' : 'bluetoothState';
         setNetworkInfo((current) => ({ ...current, [key]: result.state }));
       }
     } catch (err) {
-      setRadioError(err?.message || 'Ayar değiştirilemedi.');
+      setRadioError(err?.message || (isTrLang ? 'Ayar değiştirilemedi.' : 'Could not change setting.'));
     } finally {
       setRadioBusy('');
     }
@@ -2191,6 +2176,7 @@ export default function App() {
     setRadioPanel('wifi');
     setRadioScanBusy(true);
     setRadioError('');
+    const isTrLang = normalizeLanguage(islandSettings.language) === 'tr';
     try {
       const result = await window.twocode?.scanWifiNetworks?.();
       if (result?.success) {
@@ -2200,11 +2186,11 @@ export default function App() {
         }
       } else {
         setWifiNetworks([]);
-        setRadioError(result?.error || 'Wi-Fi ağları taranamadı.');
+        setRadioError(result?.error || (isTrLang ? 'Wi-Fi ağları taranamadı.' : 'Could not scan Wi-Fi networks.'));
       }
     } catch (err) {
       setWifiNetworks([]);
-      setRadioError(err?.message || 'Wi-Fi ağları taranamadı.');
+      setRadioError(err?.message || (isTrLang ? 'Wi-Fi ağları taranamadı.' : 'Could not scan Wi-Fi networks.'));
     } finally {
       setRadioScanBusy(false);
     }
@@ -2214,16 +2200,17 @@ export default function App() {
     setRadioPanel('bluetooth');
     setRadioScanBusy(true);
     setRadioError('');
+    const isTrLang = normalizeLanguage(islandSettings.language) === 'tr';
     try {
       const result = await window.twocode?.scanBluetoothDevices?.();
       if (result?.success) setBluetoothDevices(result.devices || []);
       else {
         setBluetoothDevices([]);
-        setRadioError(result?.error || 'Bluetooth aygıtları bulunamadı.');
+        setRadioError(result?.error || (isTrLang ? 'Bluetooth aygıtları bulunamadı.' : 'No Bluetooth devices found.'));
       }
     } catch (err) {
       setBluetoothDevices([]);
-      setRadioError(err?.message || 'Bluetooth aygıtları bulunamadı.');
+      setRadioError(err?.message || (isTrLang ? 'Bluetooth aygıtları bulunamadı.' : 'No Bluetooth devices found.'));
     } finally {
       setRadioScanBusy(false);
     }
@@ -2233,15 +2220,16 @@ export default function App() {
     if (radioBusy) return;
     setRadioBusy(device.id);
     setRadioError('');
+    const isTrLang = normalizeLanguage(islandSettings.language) === 'tr';
     try {
       const result = await window.twocode?.pairBluetoothDevice?.(device.id);
-      if (!result?.success) setRadioError(result?.error || `“${device.name}” eşleştirilemedi.`);
+      if (!result?.success) setRadioError(result?.error || (isTrLang ? `“${device.name}” eşleştirilemedi.` : `Could not pair “${device.name}”.`));
       else {
         setRadioError('');
         scanBluetoothDevices();
       }
     } catch (err) {
-      setRadioError(err?.message || 'Bluetooth eşleştirme başarısız oldu.');
+      setRadioError(err?.message || (isTrLang ? 'Bluetooth eşleştirme başarısız oldu.' : 'Bluetooth pairing failed.'));
     } finally {
       setRadioBusy('');
     }
@@ -2321,17 +2309,26 @@ export default function App() {
     setTimeout(() => noteTextareaRef.current?.focus(), 40);
   };
 
-  const deleteActiveNotePocket = () => {
+  const deleteNotePocketAt = (targetIndex) => {
+    const idxToDelete = Number.isInteger(targetIndex) ? targetIndex : activeNoteIndex;
     setNotePreviewAtt(null);
     if (notesList.length <= 1) {
       updateActiveNote((n) => ({ ...n, text: '', attachments: [] }));
       setNoteSummaryOpen(false);
       return;
     }
-    setNotesList((prev) => prev.filter((_, idx) => idx !== activeNoteIndex));
-    setActiveNoteIndex((idx) => Math.max(0, idx - 1));
-    setNoteSummaryOpen(false);
+    setNotesList((prev) => prev.filter((_, idx) => idx !== idxToDelete));
+    setActiveNoteIndex((curr) => {
+      if (idxToDelete < curr) return curr - 1;
+      if (idxToDelete === curr) return Math.max(0, curr - 1);
+      return curr;
+    });
+    if (idxToDelete === activeNoteIndex) {
+      setNoteSummaryOpen(false);
+    }
   };
+
+  const deleteActiveNotePocket = () => deleteNotePocketAt(activeNoteIndex);
 
   const buildImageThumbnail = (file) => new Promise((resolve) => {
     const reader = new FileReader();
@@ -5307,6 +5304,7 @@ export default function App() {
       sourceApp: currentMedia.sourceApp || '',
       title: currentMedia.title || '',
       artist: currentMedia.artist || '',
+      isPlaying: Boolean(currentMedia.isPlaying),
     });
     if (islandMode === 'expanded' && !result?.alreadyActive) {
       setShowMenu(false);
@@ -5646,7 +5644,11 @@ export default function App() {
         if (!res?.ok) {
           setRoboLoading(false);
           setRoboMood('sad');
-          setRoboReply('Bedo şu anda hazır değil. Lütfen birkaç saniye sonra tekrar deneyin.');
+          setRoboReply(
+            langCode === 'tr'
+              ? 'Bedo şu anda hazır değil. Lütfen birkaç saniye sonra tekrar deneyin.'
+              : 'Bedo is not ready right now. Please try again in a few seconds.'
+          );
           setRoboReplyProvider('Bedo');
         }
         return;
@@ -5673,7 +5675,7 @@ export default function App() {
           provider: fallbackProvider,
           mode: explicitMode,
         });
-        if (!res) throw new Error('AI servisine ulaşılamadı.');
+        if (!res) throw new Error(langCode === 'tr' ? 'AI servisine ulaşılamadı.' : 'Could not reach the AI service.');
         if (res.error) throw new Error(res.error);
         lastBedoTurnActivityRef.current = Date.now();
         setRoboLoading(false);
@@ -5681,14 +5683,14 @@ export default function App() {
         triggerRoboReaction('success', 3, 1450);
         playRoboSound('happy', islandSettings.soundEffects !== false);
         setJobsToday((j) => j + 1);
-        setRoboReply(res?.text || 'Cevap hazırlandı.');
+        setRoboReply(res?.text || (langCode === 'tr' ? 'Cevap hazırlandı.' : 'Response ready.'));
         setRoboReplyProvider(res?.provider || fallbackProvider);
         setRoboQuestion('');
       } catch (err) {
         setRoboLoading(false);
         setRoboMood('sad');
         triggerRoboReaction('error', 3, 1450);
-        setRoboReply(err?.message || 'Yanıt alınamadı.');
+        setRoboReply(err?.message || (langCode === 'tr' ? 'Yanıt alınamadı.' : 'Could not get a response.'));
         setRoboReplyProvider(fallbackProvider);
       }
       return;
@@ -5699,7 +5701,7 @@ export default function App() {
         provider: selectedAiProvider,
         mode: explicitMode,
       });
-      if (!res) throw new Error('AI servisine ulaşılamadı. Uygulamayı yeniden başlatıp tekrar deneyin.');
+      if (!res) throw new Error(langCode === 'tr' ? 'AI servisine ulaşılamadı. Uygulamayı yeniden başlatıp tekrar deneyin.' : 'Could not reach the AI service. Please restart the app and try again.');
       if (res.error) throw new Error(res.error);
       lastBedoTurnActivityRef.current = Date.now();
       setRoboLoading(false);
@@ -5707,7 +5709,7 @@ export default function App() {
       triggerRoboReaction('success', 3, 1450);
       playRoboSound('happy', islandSettings.soundEffects !== false);
       setJobsToday((j) => j + 1);
-      setRoboReply(res?.text || 'Cevap hazırlandı.');
+      setRoboReply(res?.text || (langCode === 'tr' ? 'Cevap hazırlandı.' : 'Response ready.'));
       setRoboReplyProvider(res?.provider || selectedAiProvider);
       setAgentActivity((items) =>
         items.map((item) =>
@@ -5722,7 +5724,7 @@ export default function App() {
       setRoboMood('sad');
       triggerRoboReaction('error', 3, 1450);
       playRoboSound('sad', islandSettings.soundEffects !== false);
-      setRoboReply(err?.message || 'Bir hata oluştu. Lütfen tekrar deneyin.');
+      setRoboReply(err?.message || (langCode === 'tr' ? 'Bir hata oluştu. Lütfen tekrar deneyin.' : 'An error occurred. Please try again.'));
       setRoboReplyProvider(selectedAiProvider);
       setAgentActivity((items) =>
         items.map((item) =>
@@ -8695,260 +8697,43 @@ export default function App() {
                         9. NOTE TAB (Minimal Glassmorphism Pockets)
                         ============================================================ */}
                     {activeTab === 'notes' && (
-                      <div
-                        className={`note-glass-stage ${noteDragOver ? 'is-drag-over' : ''}`}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setNoteDragOver(true);
-                        }}
-                        onDragLeave={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setNoteDragOver(false);
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setNoteDragOver(false);
-                          if (e.dataTransfer?.files?.length) {
-                            handleNoteFiles(e.dataTransfer.files);
+                      <NotesCanvasView
+                        notesList={notesList}
+                        activeNote={activeNote}
+                        activeNoteIndex={activeNoteIndex}
+                        setActiveNoteIndex={setActiveNoteIndex}
+                        onAddNote={addNotePocket}
+                        onDeleteNote={deleteActiveNotePocket}
+                        onDeleteNoteAt={deleteNotePocketAt}
+                        onUpdateActiveNote={updateActiveNote}
+                        onHandleFiles={handleNoteFiles}
+                        onHandlePaste={handleNotePaste}
+                        onRemoveAttachment={removeNoteAttachment}
+                        onCopyAttachment={copyNoteAttachment}
+                        noteSummaryOpen={noteSummaryOpen}
+                        setNoteSummaryOpen={setNoteSummaryOpen}
+                        notePreviewAtt={notePreviewAtt}
+                        setNotePreviewAtt={setNotePreviewAtt}
+                        noteDragOver={noteDragOver}
+                        setNoteDragOver={setNoteDragOver}
+                        noteCopied={noteCopied}
+                        onCopyText={(text) => {
+                          if (!text) return;
+                          if (window.twocode?.copyText) {
+                            window.twocode.copyText(text);
+                          } else {
+                            navigator.clipboard?.writeText?.(text).catch(() => {});
                           }
+                          setNoteCopied(true);
+                          setTimeout(() => setNoteCopied(false), 1200);
                         }}
-                      >
-                        <input
-                          ref={noteFileInputRef}
-                          type="file"
-                          multiple
-                          className="note-hidden-file-input"
-                          onChange={(e) => {
-                            handleNoteFiles(e.target.files);
-                            e.target.value = '';
-                          }}
-                        />
-                        <input
-                          ref={noteImageInputRef}
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className="note-hidden-file-input"
-                          onChange={(e) => {
-                            handleNoteFiles(e.target.files);
-                            e.target.value = '';
-                          }}
-                        />
-
-                        <div className="note-glass-topbar">
-                          <div className="note-glass-dots">
-                            {notesList.map((n, idx) => (
-                              <button
-                                key={n.id}
-                                type="button"
-                                className={`note-color-dot ${idx === activeNoteIndex ? 'is-active' : ''}`}
-                                style={{ '--dot-color': n.color }}
-                                onClick={() => {
-                                  setActiveNoteIndex(idx);
-                                  setNoteSummaryOpen(false);
-                                  setNotePreviewAtt(null);
-                                  setTimeout(() => noteTextareaRef.current?.focus(), 30);
-                                }}
-                                aria-label={`Not ${idx + 1}`}
-                              />
-                            ))}
-                            <button
-                              type="button"
-                              className="note-glass-orb"
-                              onClick={addNotePocket}
-                              title={t('notes.newNote')}
-                              aria-label={t('notes.newNote')}
-                            >
-                              <Plus size={13} />
-                            </button>
-                          </div>
-
-                          <div className="note-glass-actions">
-                            <button
-                              type="button"
-                              className="note-glass-orb"
-                              onClick={() => {
-                                suppressHoverCollapseUntilRef.current = Date.now() + 15000;
-                                noteImageInputRef.current?.click();
-                              }}
-                              title={t('notes.attachImage')}
-                              aria-label={t('notes.attachImage')}
-                            >
-                              <ImageIcon size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="note-glass-orb"
-                              onClick={() => {
-                                suppressHoverCollapseUntilRef.current = Date.now() + 15000;
-                                noteFileInputRef.current?.click();
-                              }}
-                              title={t('notes.attachFile')}
-                              aria-label={t('notes.attachFile')}
-                            >
-                              <Paperclip size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className={`note-glass-orb ${noteSummaryOpen ? 'is-active' : ''}`}
-                              onClick={() => setNoteSummaryOpen((v) => !v)}
-                              title={t('notes.summarize')}
-                              aria-label={t('notes.summarize')}
-                            >
-                              <AlignLeft size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="note-glass-orb"
-                              onClick={() => {
-                                if (!activeNote?.text) return;
-                                if (window.twocode?.copyText) {
-                                  window.twocode.copyText(activeNote.text);
-                                } else {
-                                  navigator.clipboard?.writeText?.(activeNote.text).catch(() => {});
-                                }
-                                setNoteCopied(true);
-                                setTimeout(() => setNoteCopied(false), 1200);
-                              }}
-                              title={t('notes.copy')}
-                              aria-label={t('notes.copy')}
-                            >
-                              {noteCopied ? <Check size={13} /> : <Copy size={12} />}
-                            </button>
-                            {(activeNote?.text || (activeNote?.attachments?.length || 0) > 0 || notesList.length > 1) && (
-                              <button
-                                type="button"
-                                className="note-glass-orb is-danger"
-                                onClick={deleteActiveNotePocket}
-                                title={t('common.delete')}
-                                aria-label={t('notes.deleteNote')}
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="note-glass-card">
-                          {notePreviewAtt ? (
-                            <div className="note-glass-lightbox">
-                              <img
-                                src={notePreviewAtt.thumb}
-                                alt={notePreviewAtt.name}
-                                className="note-lightbox-img"
-                              />
-                              <div className="note-lightbox-bar">
-                                <span className="note-lightbox-name">{notePreviewAtt.name}</span>
-                                <div className="note-lightbox-btns">
-                                  <button
-                                    type="button"
-                                    className="note-glass-orb"
-                                    onClick={() => copyNoteAttachment(notePreviewAtt)}
-                                    title={t('clips.copyImage')}
-                                    aria-label={t('clips.copyImage')}
-                                  >
-                                    {noteAttCopiedId === notePreviewAtt.id ? <Check size={12} /> : <Copy size={12} />}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="note-glass-orb"
-                                    onClick={() => window.twocode?.openNoteAttachment?.({ path: notePreviewAtt.path || '', thumb: notePreviewAtt.thumb || '' })}
-                                    title={t('notes.openExternal')}
-                                    aria-label={t('notes.openExternal')}
-                                  >
-                                    <ExternalLink size={12} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="note-glass-orb"
-                                    onClick={() => setNotePreviewAtt(null)}
-                                    title={t('common.close')}
-                                    aria-label={t('clips.closePreview')}
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          ) : noteSummaryOpen ? (
-                            <div className="note-glass-summary">
-                              {noteSummaryLines.length > 0 ? (
-                                noteSummaryLines.map((line, i) => (
-                                  <div key={i} className="note-summary-line">
-                                    <span className="note-summary-bullet" style={{ background: activeNote?.color || '#38BDF8' }} />
-                                    <span><NotificationText text={line} /></span>
-                                  </div>
-                                ))
-                              ) : (
-                                <span className="note-glass-empty">{t('notes.noTextToSummarize')}</span>
-                              )}
-                            </div>
-                          ) : (
-                            <textarea
-                              ref={noteTextareaRef}
-                              className="note-glass-textarea"
-                              placeholder={t('notes.placeholder')}
-                              value={activeNote?.text || ''}
-                              onPaste={handleNotePaste}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                updateActiveNote((n) => ({ ...n, text: val }));
-                              }}
-                              aria-label={t('notes.contentAria')}
-                            />
-                          )}
-
-                          {!notePreviewAtt && (activeNote?.attachments?.length || 0) > 0 && (
-                            <div className="note-glass-attachments">
-                              {activeNote.attachments.map((att) => (
-                                <div key={att.id} className={`note-att-chip ${att.isImage && att.thumb ? 'is-image-chip' : ''}`}>
-                                  <button
-                                    type="button"
-                                    className="note-att-open"
-                                    onClick={() => {
-                                      if (att.isImage && att.thumb) {
-                                        setNotePreviewAtt(att);
-                                      } else {
-                                        window.twocode?.openNoteAttachment?.({ path: att.path || '', thumb: att.thumb || '' });
-                                      }
-                                    }}
-                                    title={att.isImage ? t('clips.enlarge') : t('notes.open')}
-                                  >
-                                    {att.thumb ? (
-                                      <img src={att.thumb} alt="" className="note-att-thumb" />
-                                    ) : (
-                                      <span className="note-att-emoji">
-                                        <NotificationText text={att.isImage ? '🖼️' : '📄'} />
-                                      </span>
-                                    )}
-                                    <span className="note-att-name">{att.name}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="note-att-action"
-                                    onClick={() => copyNoteAttachment(att)}
-                                    title={att.isImage ? t('clips.copyImage') : t('notes.copyPath')}
-                                    aria-label={t('notes.copyAttachment')}
-                                  >
-                                    {noteAttCopiedId === att.id ? <Check size={10} /> : <Copy size={10} />}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="note-att-remove"
-                                    onClick={() => removeNoteAttachment(att.id)}
-                                    aria-label={t('notes.removeAttachment')}
-                                  >
-                                    <X size={10} />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                        noteAttCopiedId={noteAttCopiedId}
+                        noteTextareaRef={noteTextareaRef}
+                        noteFileInputRef={noteFileInputRef}
+                        noteImageInputRef={noteImageInputRef}
+                        suppressHoverCollapseUntilRef={suppressHoverCollapseUntilRef}
+                        t={t}
+                      />
                     )}
 
                     {/* ============================================================

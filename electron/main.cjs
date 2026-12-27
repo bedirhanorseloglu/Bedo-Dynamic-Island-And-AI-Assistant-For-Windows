@@ -71,6 +71,10 @@ const {
   applyBootGpuFlags,
   syncWindowsUserGpuPreference,
 } = require('./gpu-policy.cjs');
+const {
+  buildSettingsWindowOptions,
+  attachSettingsWindowReveal,
+} = require('./settings-window-policy.cjs');
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 try { app.commandLine.appendSwitch('disable-ipv6'); } catch {}
 if (process.platform === 'win32') {
@@ -113,6 +117,7 @@ const { isKickStream, fetchKickStreamerCover } = require('./kick-cover.cjs');
 const { fetchYouTubeHdThumbnail } = require('./youtube-cover.cjs');
 const { queryWindowsBatteryEta } = require('./battery-eta.cjs');
 const { createWindowsBannerSuppressor } = require('./win-banner-suppressor.cjs');
+const { createWindowsOsdSuppressor } = require('./win-osd-suppressor.cjs');
 const { syncWindowsStartup } = require('./startup-policy.cjs');
 const { createPeekWatcher } = require('./peek-watcher.cjs');
 const { createFxService } = require('./peek-fx-service.cjs');
@@ -137,6 +142,7 @@ const {
   isGeminiAuthError,
   isGeminiModelUnavailableError,
 } = require('./gemini-models.cjs');
+const { transformNoteWithAi } = require('./note-ai.cjs');
 const perfMonitor = createPerfMonitor();
 let bedoService = null;
 // [Bedo Operator]
@@ -144,6 +150,7 @@ let operatorBridge = null;
 // [/Bedo Operator]
 let windowsBannerSuppressor = null;
 let modeBannerSuppressionOverride = false;
+let windowsOsdSuppressor = null;
 let notificationDedupeGuard = null;
 
 function getNotificationDedupeGuard() {
@@ -193,6 +200,81 @@ function syncWindowsBannerSuppressorBackground() {
       .catch((err) => {
         console.warn('[win-banner-suppressor] sync failed:', err?.message || err);
         broadcastWindowsBannerStatus();
+        return { ok: false, error: err?.message || String(err) };
+      });
+  } catch (err) {
+    return Promise.resolve({ ok: false, error: err?.message || String(err) });
+  }
+}
+
+function handleInterceptedOsdKeyAction(action) {
+  if (!systemWatcherProc || !systemWatcherProc.stdin || systemWatcherProc.stdin.destroyed) {
+    return;
+  }
+  try {
+    if (action === 'volume_mute') {
+      const currentVol =
+        lastSystemAudioState.initialized && typeof lastSystemAudioState.value === 'number'
+          ? lastSystemAudioState.value
+          : 50;
+      const nextMuted = !lastSystemAudioState.muted;
+      lastSystemAudioState = { value: currentVol, muted: nextMuted, initialized: true };
+      systemWatcherProc.stdin.write('toggle-mute\n');
+      if (mainWindow && !mainWindow.isDestroyed() && isGameOptHudAllowed()) {
+        ensureWindowVisibleForHud();
+        mainWindow.webContents.send('system-hud', {
+          type: 'volume',
+          value: currentVol,
+          muted: nextMuted,
+          isInit: false,
+        });
+      }
+      return;
+    }
+    if (action === 'volume_up' || action === 'volume_down') {
+      const current =
+        lastSystemAudioState.initialized && typeof lastSystemAudioState.value === 'number'
+          ? lastSystemAudioState.value
+          : 50;
+      const delta = action === 'volume_up' ? 2 : -2;
+      const nextVol = Math.max(0, Math.min(100, Math.round(current + delta)));
+      const nextMuted = nextVol <= 0;
+      lastSystemAudioState = { value: nextVol, muted: nextMuted, initialized: true };
+      systemWatcherProc.stdin.write(`set-volume:${nextVol}\n`);
+      if (mainWindow && !mainWindow.isDestroyed() && isGameOptHudAllowed()) {
+        ensureWindowVisibleForHud();
+        mainWindow.webContents.send('system-hud', {
+          type: 'volume',
+          value: nextVol,
+          muted: nextMuted,
+          isInit: false,
+        });
+      }
+    }
+  } catch {}
+}
+
+function getWindowsOsdSuppressor() {
+  if (!windowsOsdSuppressor) {
+    windowsOsdSuppressor = createWindowsOsdSuppressor({
+      onKeyAction: handleInterceptedOsdKeyAction,
+      onStatusChange: (status) => {
+        if (!settingsWindow || settingsWindow.isDestroyed()) return;
+        try {
+          settingsWindow.webContents.send('windows-osd-status-update', status);
+        } catch {}
+      },
+    });
+  }
+  return windowsOsdSuppressor;
+}
+
+function syncWindowsOsdSuppressorBackground() {
+  try {
+    return getWindowsOsdSuppressor()
+      .syncWithSettings(userSettings)
+      .catch((err) => {
+        console.warn('[win-osd-suppressor] sync failed:', err?.message || err);
         return { ok: false, error: err?.message || String(err) };
       });
   } catch (err) {
@@ -1150,6 +1232,7 @@ let userSettings = {
   eyeColorName: 'White',
   eyeColorHex: '#ffffff',
   suppressWindowsBanners: false,
+  suppressWindowsOsd: false,
   lastSeenReleaseVersion: '',
   contextualPeekEnabled: true,
   gameOptEnabled: true,
@@ -2728,13 +2811,7 @@ function stopLocalAgentServers() {
 }
 
 function getAppWindowIcon() {
-  const candidates = [
-    path.join(__dirname, '..', 'build', 'icon.ico'),
-    path.join(__dirname, '..', 'build', 'icon.png'),
-    path.join(__dirname, '..', 'assets', 'icon.ico'),
-    path.join(__dirname, '..', 'assets', 'icon.png'),
-  ];
-  return candidates.find((p) => fs.existsSync(p));
+  return require('./tray-icon.cjs').resolveWindowIconPath();
 }
 
 function openSafeExternalBrowserTab(rawUrl) {
@@ -2785,30 +2862,20 @@ function openOrFocusSettingsWindow(tabId = 'home') {
   const centeredY = Math.round(workArea.y + (workArea.height - winHeight) / 2);
   const winY = Math.max(workArea.y + islandTopSafeArea, centeredY);
 
-  settingsWindow = new BrowserWindow({
-    width: winWidth,
-    height: winHeight,
-    x: winX,
-    y: winY,
-    minWidth: Math.min(940, maxWidth),
-    minHeight: Math.min(620, maxHeight),
-    show: true,
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    icon: getAppWindowIcon(),
-    title: 'Bedo',
-    minimizable: true,
-    skipTaskbar: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      spellcheck: false,
-      backgroundThrottling: true,
+  settingsWindow = new BrowserWindow(
+    buildSettingsWindowOptions({
+      width: winWidth,
+      height: winHeight,
+      x: winX,
+      y: winY,
+      minWidth: Math.min(940, maxWidth),
+      minHeight: Math.min(620, maxHeight),
+      icon: getAppWindowIcon(),
+      preloadPath: path.join(__dirname, 'preload.cjs'),
       devTools: !app.isPackaged,
-    },
-  });
+    })
+  );
+  attachSettingsWindowReveal(settingsWindow);
   settingsWindow.setSkipTaskbar(false);
   bindExternalLinkInterceptor(settingsWindow);
   settingsWindow.on('page-title-updated', (event) => {
@@ -4237,6 +4304,7 @@ function startSystemWatcher(options = {}) {
 
 app.on('will-quit', () => {
   isAppQuitting = true;
+  try { windowsOsdSuppressor?.stop?.(); } catch {}
   try { notificationDedupeGuard?.flush?.(); } catch {}
   if (systemWatcherRestartTimer) {
     clearTimeout(systemWatcherRestartTimer);
@@ -4396,6 +4464,11 @@ app.whenReady().then(() => {
     const initialBannerStatus = getWindowsBannerSuppressor().getStatusSync();
     if (userSettings.suppressWindowsBanners || initialBannerStatus.active) {
       syncWindowsBannerSuppressorBackground();
+    }
+  } catch {}
+  try {
+    if (userSettings.suppressWindowsOsd) {
+      syncWindowsOsdSuppressorBackground();
     }
   } catch {}
   try {
@@ -4597,6 +4670,18 @@ ipcMain.handle('get-ghelper-bridge-status', async () => {
 
 ipcMain.handle('get-windows-banner-status', async () => {
   return getWindowsBannerSuppressor().getStatus();
+});
+
+ipcMain.handle('get-windows-osd-status', async () => {
+  return getWindowsOsdSuppressor().getStatus();
+});
+
+ipcMain.handle('set-windows-osd-suppression', async (_event, enabled) => {
+  const wantEnabled = Boolean(enabled);
+  saveSettingsToDisk({ suppressWindowsOsd: wantEnabled }, { skipBannerSync: true });
+  const res = await syncWindowsOsdSuppressorBackground();
+  const status = getWindowsOsdSuppressor().getStatusSync();
+  return { ...status, ok: res?.ok !== false, error: status.error || res?.error || '' };
 });
 
 ipcMain.handle('set-windows-banner-suppression', async (_event, enabled, opts) => {
@@ -5699,20 +5784,27 @@ ipcMain.handle('focus-media-source', async (_event, media = {}) => {
     const sourceApp = typeof media.sourceApp === 'string' ? media.sourceApp.trim() : '';
     const title = typeof media.title === 'string' ? media.title.trim() : '';
     const artist = typeof media.artist === 'string' ? media.artist.trim() : '';
+    const isPlaying = typeof media.isPlaying === 'boolean'
+      ? media.isPlaying
+      : Boolean(lastMediaState.isPlaying);
 
     const scriptPath = resolveScriptPath('win-focus-media.ps1');
+    const psArgs = [
+      '-WindowStyle', 'Hidden',
+      '-NoProfile',
+      '-ExecutionPolicy', 'Bypass',
+      '-File', scriptPath,
+      '-SourceApp', sourceApp,
+      '-Title', title,
+      '-Artist', artist,
+    ];
+    if (isPlaying) {
+      psArgs.push('-IsPlaying');
+    }
     const result = await new Promise((resolve) => {
       execFile(
         'powershell.exe',
-        [
-          '-WindowStyle', 'Hidden',
-          '-NoProfile',
-          '-ExecutionPolicy', 'Bypass',
-          '-File', scriptPath,
-          '-SourceApp', sourceApp,
-          '-Title', title,
-          '-Artist', artist,
-        ],
+        psArgs,
         { windowsHide: true, timeout: 8000 },
         (_err, stdout) => {
           try {
@@ -9224,6 +9316,22 @@ ipcMain.handle('validate-api-key', async (_event, payload = {}) => {
   } catch (err) {
     return { ok: false, reason: 'network', detail: err?.message || '' };
   }
+});
+
+ipcMain.handle('notes:transform', async (_event, payload = {}) => {
+  const { text, mode, lang } = payload || {};
+  return transformNoteWithAi({
+    text,
+    mode,
+    lang: lang || userSettings.language || 'en',
+    userSettings,
+    env: process.env,
+    calls: {
+      gemini: callGeminiApi,
+      openai: callOpenAiApi,
+      claude: callClaudeApi,
+    },
+  });
 });
 
 ipcMain.handle('ask-robo', async (_event, payload = {}) => {

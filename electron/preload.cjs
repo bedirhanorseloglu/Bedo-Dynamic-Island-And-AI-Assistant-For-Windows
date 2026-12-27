@@ -82,11 +82,18 @@ contextBridge.exposeInMainWorld('twocode', {
   getGHelperBridgeStatus: () => ipcRenderer.invoke('get-ghelper-bridge-status'),
   getWindowsBannerStatus: () => ipcRenderer.invoke('get-windows-banner-status'),
   setWindowsBannerSuppression: (enabled, opts) => ipcRenderer.invoke('set-windows-banner-suppression', enabled, opts),
+  getWindowsOsdStatus: () => ipcRenderer.invoke('get-windows-osd-status'),
+  setWindowsOsdSuppression: (enabled) => ipcRenderer.invoke('set-windows-osd-suppression', enabled),
   openWindowsNotificationSettings: () => ipcRenderer.invoke('open-windows-notification-settings'),
   onWindowsBannerStatusUpdate: (cb) => {
     const listener = (_event, data) => cb(data);
     ipcRenderer.on('windows-banner-status-update', listener);
     return () => ipcRenderer.removeListener('windows-banner-status-update', listener);
+  },
+  onWindowsOsdStatusUpdate: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on('windows-osd-status-update', listener);
+    return () => ipcRenderer.removeListener('windows-osd-status-update', listener);
   },
   installGHelperBridge: () => ipcRenderer.invoke('install-ghelper-bridge'),
   startGHelperBridge: () => ipcRenderer.invoke('start-ghelper-bridge'),
@@ -130,6 +137,7 @@ contextBridge.exposeInMainWorld('twocode', {
   transcribeAudio: (payload) => ipcRenderer.invoke('transcribe-audio', payload),
   openNoteAttachment: (payload) => ipcRenderer.invoke('open-note-attachment', payload),
   copyNoteAttachment: (payload) => ipcRenderer.invoke('copy-note-attachment', payload),
+  transformNote: (payload) => ipcRenderer.invoke('notes:transform', payload),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   openApp: (target) => ipcRenderer.invoke('open-app', target),
   openNotificationTarget: (target) => ipcRenderer.invoke('open-notification-target', target),

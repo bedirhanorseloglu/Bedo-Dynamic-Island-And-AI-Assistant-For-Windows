@@ -1,0 +1,772 @@
+/* =========================================================
+   Apple-Style Canvas Notes View
+   Borderless, typography-first, progressive disclosure
+   ========================================================= */
+
+.note-canvas-stage {
+  --note-accent: #fb7185;
+  --note-accent-soft: rgba(251, 113, 133, 0.24);
+  --note-accent-tint: rgba(251, 113, 133, 0.1);
+  --note-accent-glow: rgba(251, 113, 133, 0.34);
+  --note-accent-border: rgba(251, 113, 133, 0.42);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 4px 6px 2px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.note-canvas-stage.is-drag-over .note-canvas-surface {
+  border-color: var(--note-accent-border);
+  background: linear-gradient(180deg, var(--note-accent-tint) 0%, transparent 100%);
+}
+
+/* Top Bar */
+.note-canvas-topbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  padding: 0 2px;
+}
+
+.note-canvas-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 3px;
+  margin: -2px -3px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+}
+
+.note-canvas-switcher::-webkit-scrollbar {
+  display: none;
+}
+
+/* Living Note Pill Switcher */
+.note-switcher-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    padding 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-switcher-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.note-switcher-item.is-active:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.note-switcher-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--dot-color, var(--note-accent));
+  opacity: 0.5;
+  flex-shrink: 0;
+  transition: opacity 0.2s ease, transform 0.24s ease, box-shadow 0.24s ease;
+}
+
+.note-switcher-item:hover .note-switcher-dot {
+  opacity: 0.9;
+}
+
+.note-switcher-item.is-active {
+  padding: 0 9px 0 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.note-switcher-item.is-active .note-switcher-dot {
+  opacity: 1;
+}
+
+.note-switcher-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.9);
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Quiet Toolbar Icons (no loud bordered circles by default) */
+.note-canvas-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.note-canvas-tool {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.52);
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.note-canvas-tool:hover {
+  color: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.note-canvas-tool:active {
+  transform: scale(0.92);
+}
+
+.note-canvas-add {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.note-canvas-tool.is-confirmed {
+  color: #86efac;
+}
+
+.note-canvas-tool.is-danger:hover {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.16);
+}
+
+/* Progressive disclosure reveal for Copy */
+.note-tool-reveal {
+  opacity: 0;
+  transform: scale(0.86);
+  pointer-events: none;
+  width: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  transition:
+    opacity 0.22s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-tool-reveal.is-visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  width: 25px;
+}
+
+/* Borderless Canvas Surface (no box-in-box) */
+.note-canvas-surface {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 6px 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid transparent;
+  border-left: 1px solid transparent;
+  border-right: 1px solid transparent;
+  border-radius: 12px;
+  animation: noteCanvasEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 0.22s ease, background 0.22s ease;
+}
+
+@keyframes noteCanvasEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Title + Body Single Unified Scroll Canvas */
+.note-canvas-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+  padding-bottom: 12px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.note-canvas-editor::-webkit-scrollbar {
+  width: 4px;
+}
+
+.note-canvas-editor::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.note-canvas-editor::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+
+.note-canvas-editor::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/* Soft edge fades so lines never look harshly sliced while scrolling */
+.note-canvas-editor.has-scroll-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+}
+
+.note-canvas-editor.has-scroll-top {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 100%);
+}
+
+.note-canvas-editor.has-scroll-top.has-scroll-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 84%, transparent 100%);
+}
+
+.note-canvas-title {
+  width: 100%;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.96);
+  caret-color: var(--note-accent);
+}
+
+.note-canvas-title::placeholder {
+  color: rgba(255, 255, 255, 0.32);
+  font-weight: 500;
+}
+
+.note-canvas-title::selection,
+.note-canvas-body::selection {
+  background: var(--note-accent-soft);
+  color: #ffffff;
+}
+
+.note-canvas-body {
+  width: 100%;
+  flex-shrink: 0;
+  min-height: 76px;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.52;
+  color: rgba(255, 255, 255, 0.86);
+  caret-color: var(--note-accent);
+}
+
+.note-canvas-body::placeholder {
+  color: rgba(255, 255, 255, 0.24);
+}
+
+/* Apple Writing Tools–style AI Summary / Rewrite / Tasks View */
+.note-canvas-summary-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-ai-modes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.note-ai-mode-btn {
+  height: 21px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.note-ai-mode-btn:hover {
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.note-ai-mode-btn.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.note-ai-provider {
+  margin-left: auto;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.32);
+  letter-spacing: 0.01em;
+}
+
+.note-canvas-summary {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 7px;
+  padding-right: 6px;
+  padding-bottom: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.note-ai-structured {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-ai-headline {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.38;
+  color: rgba(255, 255, 255, 0.96);
+  margin-bottom: 2px;
+}
+
+.note-ai-polish {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note-ai-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.note-ai-prose-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.note-ai-notice {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.48);
+  padding-bottom: 2px;
+}
+
+/* Calm shimmer skeleton while AI transforms note */
+.note-ai-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 4px;
+}
+
+.note-skeleton-line {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  background-size: 220% 100%;
+  animation: noteSkeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.note-skeleton-line.is-title {
+  height: 13px;
+  width: 68%;
+}
+
+.note-skeleton-line.is-short {
+  width: 52%;
+}
+
+@keyframes noteSkeletonShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+.note-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-summarize-pill.is-accent {
+  background: var(--note-accent-tint);
+  border-color: var(--note-accent-border);
+  color: #ffffff;
+}
+
+.note-summarize-pill.is-accent:hover {
+  background: var(--note-accent-soft);
+}
+
+.note-summary-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.42;
+  color: rgba(255, 255, 255, 0.92);
+  animation: noteSummaryIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--stagger, 0ms);
+}
+
+@keyframes noteSummaryIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.note-summary-marker {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--note-accent);
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.note-summary-copy {
+  min-width: 0;
+}
+
+/* Attachments Strip (Apple Notes–style clean thumbnails & file pills) */
+.note-canvas-attachments {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding-top: 8px;
+  padding-bottom: 4px;
+  margin-top: 2px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+}
+
+.note-canvas-attachments::-webkit-scrollbar {
+  display: none;
+}
+
+.note-media-thumb-card {
+  position: relative;
+  width: 92px;
+  height: 58px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.38);
+  flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.note-media-thumb-card:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.note-media-thumb-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.note-media-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.note-media-thumb-actions {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.note-media-thumb-card:hover .note-media-thumb-actions,
+.note-media-thumb-card:focus-within .note-media-thumb-actions {
+  opacity: 1;
+}
+
+.note-media-thumb-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 12, 14, 0.8);
+  color: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.note-media-thumb-btn:hover {
+  background: rgba(28, 28, 32, 0.95);
+  color: #ffffff;
+}
+
+.note-media-thumb-btn.is-danger:hover {
+  background: rgba(225, 29, 72, 0.88);
+  border-color: rgba(251, 113, 133, 0.6);
+}
+
+.note-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 7px 0 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+  max-width: 170px;
+  flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.note-file-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.note-file-pill-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.note-file-pill-icon {
+  color: rgba(255, 255, 255, 0.56);
+  flex-shrink: 0;
+}
+
+.note-file-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-file-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.note-file-pill-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.note-file-pill-btn.is-danger:hover {
+  color: #fda4af;
+}
+
+/* Quiet Micro-Footer */
+.note-canvas-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  padding-top: 5px;
+  margin-top: 2px;
+}
+
+.note-canvas-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.38);
+  letter-spacing: -0.005em;
+}
+
+.note-meta-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--note-accent);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.note-meta-text {
+  white-space: nowrap;
+}
+
+.note-meta-saved {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.44);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.note-meta-saved.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Progressive Summarize / Original Capsule Pill */
+.note-summarize-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.84);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  animation: notePillPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.note-summarize-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.note-summarize-pill.is-active {
+  background: var(--note-accent-tint);
+  border-color: var(--note-accent-border);
+  color: #ffffff;
+}
+
+.note-summarize-pill:active {
+  transform: scale(0.95);
+}
+
+@keyframes notePillPop {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

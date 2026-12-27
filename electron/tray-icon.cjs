@@ -86,11 +86,34 @@ function resolveTrayIconInput({
   return createTrayImage({ nativeImage, dir, exists, platform });
 }
 
+function resolveWindowIconPath({
+  dir = __dirname,
+  rootDir = path.resolve(__dirname, '..'),
+  exists = fs.existsSync,
+  platform = process.platform,
+} = {}) {
+  if (platform === 'win32') {
+    for (const candidateDir of getCandidateDirs(dir)) {
+      const icoPath = path.join(candidateDir, TRAY_ICON_ICO);
+      if (exists(icoPath)) return icoPath;
+    }
+  }
+  const fallbacks = [
+    path.join(rootDir, 'build', 'icon.ico'),
+    path.join(rootDir, 'build', 'icon.png'),
+    path.join(rootDir, 'assets', 'icon.ico'),
+    path.join(rootDir, 'assets', 'icon.png'),
+  ];
+  const found = fallbacks.find((p) => exists(p));
+  return found || resolveTrayIconPath({ dir, exists, platform }) || undefined;
+}
+
 module.exports = {
   TRAY_ICON_ICO,
   TRAY_ICON_FILE,
   resolveUnpackedDir,
   resolveTrayIconPath,
+  resolveWindowIconPath,
   buildFallbackTrayBitmap,
   createTrayImage,
   resolveTrayIconInput,

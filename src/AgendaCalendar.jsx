@@ -21,6 +21,7 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
   const { t, locale } = useI18n();
   const [viewMode, setViewMode] = useState('Day');
   const [selectedDate, setSelectedDate] = useState(() => toLocalDateKey(new Date()));
+  const [navDir, setNavDir] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [eventTitle, setEventTitle] = useState('');
   const [eventTime, setEventTime] = useState(makeDefaultEventTime);
@@ -107,6 +108,7 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
   }, [isAdding]);
 
   const todayKey = toLocalDateKey(new Date());
+  const isTodaySelected = selectedDate === todayKey;
   const selectedDateObject = new Date(`${selectedDate}T12:00:00`);
   const monthTitle = selectedDateObject.toLocaleDateString(locale, { month: 'long' });
   const monthYear = selectedDateObject.getFullYear();
@@ -139,11 +141,15 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
     .sort((a, b) => String(a?.time || '').localeCompare(String(b?.time || '')));
 
   const moveDate = (amount) => {
+    setNavDir(amount > 0 ? 'next' : 'prev');
     const next = new Date(selectedDateObject);
     if (viewMode === 'Month') next.setMonth(next.getMonth() + amount, 1);
-    else next.setDate(next.getDate() + amount);
+    else next.setDate(next.getDate() + amount * 7);
     setSelectedDate(toLocalDateKey(next));
   };
+
+  const weekKey = weekDays.length ? toLocalDateKey(weekDays[0]) : selectedDate;
+  const monthKey = `${selectedDateObject.getFullYear()}-${selectedDateObject.getMonth()}`;
 
   const addEvent = (event) => {
     event.preventDefault();
@@ -163,9 +169,22 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
           <span className="agenda-eyebrow">{t('agenda.eyebrow')}</span>
           <div className="agenda-month-heading">
             <h2>{monthTitle} <span className="clock-number-text">{monthYear}</span></h2>
-            <button type="button" className="agenda-nav-btn" onClick={() => moveDate(-1)} aria-label={t('agenda.prevPeriod')}><ChevronLeft size={15} /></button>
-            <button type="button" className="agenda-nav-btn" onClick={() => moveDate(1)} aria-label={t('agenda.nextPeriod')}><ChevronRight size={15} /></button>
-            <button type="button" className="agenda-today-btn" onClick={() => setSelectedDate(todayKey)}>{t('agenda.today')}</button>
+            <div className="agenda-nav-stepper" role="group">
+              <button type="button" className="agenda-nav-btn" onClick={() => moveDate(-1)} aria-label={t('agenda.prevPeriod')}><ChevronLeft size={14} /></button>
+              <button type="button" className="agenda-nav-btn" onClick={() => moveDate(1)} aria-label={t('agenda.nextPeriod')}><ChevronRight size={14} /></button>
+            </div>
+            <button
+              type="button"
+              className={`agenda-today-btn ${isTodaySelected ? 'is-today-selected' : ''}`}
+              onClick={() => {
+                setNavDir(todayKey > selectedDate ? 'next' : todayKey < selectedDate ? 'prev' : '');
+                setSelectedDate(todayKey);
+              }}
+              disabled={isTodaySelected}
+              aria-current={isTodaySelected ? 'date' : undefined}
+            >
+              {t('agenda.today')}
+            </button>
           </div>
         </div>
 
@@ -192,7 +211,10 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
 
       {viewMode === 'Day' ? (
         <>
-          <div className="agenda-week-strip">
+          <div
+            key={weekKey}
+            className={`agenda-week-strip ${navDir ? `is-slide-${navDir}` : ''}`}
+          >
             {weekDays.map((date) => {
               const key = toLocalDateKey(date);
               return (
@@ -304,14 +326,31 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
               );
             }) : (
               <div className="agenda-empty-state">
-                <span className="agenda-empty-icon"><Calendar size={19} strokeWidth={1.8} /></span>
+                <span className="agenda-empty-icon"><Calendar size={18} strokeWidth={1.4} /></span>
                 <span>{t('agenda.noEvents')}</span>
+                {!isAdding && (
+                  <button
+                    type="button"
+                    className="agenda-empty-action"
+                    onClick={() => {
+                      setEventTime(makeDefaultEventTime());
+                      setViewMode('Day');
+                      setIsAdding(true);
+                    }}
+                  >
+                    <Plus size={12} strokeWidth={2.4} /> {t('agenda.addEvent')}
+                  </button>
+                )}
               </div>
             )}
           </div>
         </>
       ) : (
-        <div className="agenda-month-grid" style={{ gridTemplateRows: `14px repeat(${monthDays.length / 7}, minmax(0, 1fr))` }}>
+        <div
+          key={monthKey}
+          className={`agenda-month-grid ${navDir ? `is-slide-${navDir}` : ''}`}
+          style={{ gridTemplateRows: `14px repeat(${monthDays.length / 7}, minmax(0, 1fr))` }}
+        >
           {t('agenda.weekdays').map((day, index) => <span className="agenda-weekday-label" key={`${day}-${index}`}>{day}</span>)}
           {monthDays.map((date) => {
             const key = toLocalDateKey(date);
@@ -323,8 +362,6 @@ export default function AgendaCalendar({ events = [], onAddEvent, onDeleteEvent,
           })}
         </div>
       )}
-
-      <div className="agenda-local-label">{t('agenda.localLabel')}</div>
     </div>
   );
 }

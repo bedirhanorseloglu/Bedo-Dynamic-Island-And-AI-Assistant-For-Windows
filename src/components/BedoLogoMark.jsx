@@ -1,18 +1,48 @@
 import React, { useId } from 'react';
 import { resolveRoboAppearance } from '../roboAppearance.mjs';
+import brandLogoUrl from '../../build/icon.png';
 
 /**
- * Dynamic Bedo Luminous Liquid Prism mark reflecting the user's personalized
- * Bedo (bodyColor, eyeColorHex, outfit), falling back to Night / White / None
- * only when unset.
+ * Unified Bedo logo mark. Renders the single-source-of-truth `build/icon.png`
+ * when `variant="brand"` or using the default Night / White / None appearance;
+ * switches to the customizable prism SVG when the user personalizes Bedo's
+ * bodyColor, eyeColorHex, or outfit.
  */
 export default function BedoLogoMark({
   size = 28,
   appearance,
   className = '',
+  variant = 'adaptive',
 }) {
   const uid = useId().replace(/:/g, '');
   const resolved = resolveRoboAppearance(appearance);
+  const isCustomized =
+    variant !== 'brand' &&
+    (resolved.outfit !== 'None' ||
+      resolved.bodyColor !== 'Night' ||
+      resolved.eyeColorHex.toLowerCase() !== '#ffffff');
+
+  if (!isCustomized) {
+    return (
+      <img
+        src={brandLogoUrl}
+        alt=""
+        width={size}
+        height={size}
+        draggable={false}
+        aria-hidden="true"
+        className={`bedo-logo-mark-img ${className}`.trim()}
+        style={{
+          width: size,
+          height: size,
+          display: 'block',
+          objectFit: 'contain',
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
+
   const clipId = `bedoClip_${uid}`;
   const bgGradId = `bedoBg_${uid}`;
   const arcGradId = `bedoArc_${uid}`;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, Image as ImageIcon, File as FileIcon, Plus, QrCode, Smartphone, Trash2, UploadCloud, X } from 'lucide-react';
 import { generateQrMatrix } from '../qrGenerator';
 import { useI18n } from '../i18n';
@@ -32,6 +32,7 @@ export default function DropShareTab() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [busyToggle, setBusyToggle] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
+  const dragDepthRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -69,6 +70,7 @@ export default function DropShareTab() {
   const handleDrop = async (e) => {
     e.preventDefault();
     e.stopPropagation();
+    dragDepthRef.current = 0;
     setIsDragOver(false);
     const paths = window.twocode?.getDroppedFilePaths?.(e.dataTransfer?.files) || [];
     if (paths.length) {
@@ -105,12 +107,22 @@ export default function DropShareTab() {
   return (
     <div
       className={`drop-share-view ${isDragOver ? 'is-drag-over' : ''}`}
-      onDragOver={(e) => {
+      onDragEnter={(e) => {
+        if (!e.dataTransfer?.types?.includes('Files')) return;
         e.preventDefault();
+        dragDepthRef.current += 1;
         setIsDragOver(true);
       }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer?.types?.includes('Files')) return;
+        e.preventDefault();
+        if (!isDragOver) setIsDragOver(true);
+      }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setIsDragOver(false);
+        if (!e.dataTransfer?.types?.includes('Files')) return;
+        e.preventDefault();
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setIsDragOver(false);
       }}
       onDrop={handleDrop}
     >
@@ -126,6 +138,7 @@ export default function DropShareTab() {
               <rect width={qrData.size} height={qrData.size} fill="#ffffff" />
               <path d={qrData.path} fill="#090b10" />
             </svg>
+            <span className="drop-qr-caption">{t('drop.scanToSend')}</span>
           </div>
         ) : (
           <div className="drop-zone-box">
@@ -162,9 +175,10 @@ export default function DropShareTab() {
             onClick={handlePickFiles}
           >
             <span className="drop-empty-pulse">
-              <UploadCloud size={20} strokeWidth={1.8} />
+              <UploadCloud size={24} strokeWidth={1.7} />
             </span>
-            <span>{t('drop.dragOrSelect')}</span>
+            <span className="drop-empty-title">{t('drop.dragOrSelect')}</span>
+            <span className="drop-empty-sub">{t('drop.dragHint')}</span>
           </button>
         ) : (
           <>

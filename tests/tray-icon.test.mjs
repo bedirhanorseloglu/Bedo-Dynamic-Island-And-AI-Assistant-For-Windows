@@ -11,6 +11,7 @@ const {
   TRAY_ICON_FILE,
   resolveUnpackedDir,
   resolveTrayIconPath,
+  resolveWindowIconPath,
   buildFallbackTrayBitmap,
   createTrayImage,
   resolveTrayIconInput,
@@ -144,4 +145,32 @@ test('packaged app.asar resolves tray-icon.ico from app.asar.unpacked and packag
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
   assert.ok(pkg.build.asarUnpack.includes('electron/*.ico'));
   assert.ok(pkg.build.asarUnpack.includes('electron/*.png'));
+});
+
+test('resolveWindowIconPath prefers unpacked tray-icon.ico on win32 and falls back to build/icon.ico', () => {
+  assert.equal(
+    resolveWindowIconPath({ dir: ELECTRON_DIR, rootDir: ROOT_DIR, platform: 'win32' }),
+    path.join(ELECTRON_DIR, TRAY_ICON_ICO)
+  );
+  const asarDir = 'C:\\App\\resources\\app.asar\\electron';
+  const expectedUnpacked = 'C:\\App\\resources\\app.asar.unpacked\\electron\\tray-icon.ico';
+  assert.equal(
+    resolveWindowIconPath({
+      dir: asarDir,
+      rootDir: 'C:\\App',
+      platform: 'win32',
+      exists: (p) => p === expectedUnpacked,
+    }),
+    expectedUnpacked
+  );
+  const buildIco = path.join(ROOT_DIR, 'build', 'icon.ico');
+  assert.equal(
+    resolveWindowIconPath({
+      dir: ELECTRON_DIR,
+      rootDir: ROOT_DIR,
+      platform: 'win32',
+      exists: (p) => p === buildIco,
+    }),
+    buildIco
+  );
 });

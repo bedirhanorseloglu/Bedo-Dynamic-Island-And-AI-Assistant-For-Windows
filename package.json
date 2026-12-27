@@ -11,6 +11,7 @@
     "build": "vite build",
     "start": "electron .",
     "postinstall": "node scripts/brand-dev-electron.cjs",
+    "sync-logo": "python scripts/sync-brand-logo.py",
     "dist": "npm run build && node scripts/prepare-release.cjs && electron-builder --win",
     "release": "node scripts/publish-release.cjs"
   },

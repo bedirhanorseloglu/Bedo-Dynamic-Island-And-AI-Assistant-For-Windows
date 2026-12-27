@@ -30,8 +30,8 @@
 }
 
 :root[data-theme="light"] .brand-robo-icon {
-  background: #0f172a;
-  border-color: rgba(15, 23, 42, 0.16);
+  background: transparent;
+  border: none;
 }
 
 :root[data-theme="light"] .brand-gear-badge {
