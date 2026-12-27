@@ -75,6 +75,7 @@ const {
   buildSettingsWindowOptions,
   attachSettingsWindowReveal,
 } = require('./settings-window-policy.cjs');
+const { createIslandTopmostGuard } = require('./island-topmost-guard.cjs');
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 try { app.commandLine.appendSwitch('disable-ipv6'); } catch {}
 if (process.platform === 'win32') {
@@ -2946,9 +2947,16 @@ function createTray() {
       if (!Array.isArray(changedMetrics) || changedMetrics.includes('scaleFactor')) {
         refreshTrayIcon();
       }
+      islandTopmostGuard.scheduleReassert([0, 250]);
     });
-    screen.on('display-added', refreshTrayIcon);
-    screen.on('display-removed', refreshTrayIcon);
+    screen.on('display-added', () => {
+      refreshTrayIcon();
+      islandTopmostGuard.scheduleReassert([0, 250]);
+    });
+    screen.on('display-removed', () => {
+      refreshTrayIcon();
+      islandTopmostGuard.scheduleReassert([0, 250]);
+    });
   }
   buildTrayContextMenu();
 }
@@ -3193,8 +3201,8 @@ function showIslandWindow({ focus = false, suppressExpandMs = 0 } = {}) {
     mainWindow.webContents.send('island-tucked-change', false);
     if (focus) mainWindow.show();
     else if (!mainWindow.isVisible()) mainWindow.showInactive();
-    mainWindow.setAlwaysOnTop(true, 'screen-saver');
-    mainWindow.moveTop();
+    islandTopmostGuard.assertOnTop({ forceReassert: true });
+    islandTopmostGuard.start();
   } catch {}
 }
 
@@ -3482,19 +3490,22 @@ function createWindow() {
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   requestOverlayFramelessEnforcement();
-
-  const ensureIslandOnTop = () => {
-    if (!mainWindow || mainWindow.isDestroyed() || gameModeActive || isIslandManuallyHidden || !mainWindow.isVisible()) return;
-    try {
-      if (!mainWindow.isAlwaysOnTop()) {
-        mainWindow.setAlwaysOnTop(true, 'screen-saver');
-      }
-      mainWindow.moveTop();
-    } catch {}
-  };
+  islandTopmostGuard.start();
 
   mainWindow.on('blur', () => {
-    setTimeout(ensureIslandOnTop, 60);
+    islandTopmostGuard.scheduleReassert([60, 220]);
+  });
+
+  mainWindow.on('show', () => {
+    islandTopmostGuard.assertOnTop({ forceReassert: true });
+  });
+
+  mainWindow.on('restore', () => {
+    islandTopmostGuard.assertOnTop({ forceReassert: true });
+  });
+
+  mainWindow.on('closed', () => {
+    islandTopmostGuard.dispose();
   });
 
   const revealIsland = () => {
@@ -3503,7 +3514,7 @@ function createWindow() {
     requestOverlayFramelessEnforcement();
     if (!mainWindow.isVisible()) {
       mainWindow.showInactive();
-      mainWindow.moveTop();
+      islandTopmostGuard.assertOnTop({ forceReassert: true });
       try { mainWindow.webContents.send('island-revealed'); } catch {}
     }
   };
@@ -3593,6 +3604,16 @@ let systemWatcherRestartAttempts = 0;
 let isAppQuitting = false;
 let gameModeActive = false;
 let isSystemLockedOrSuspended = false;
+const islandTopmostGuard = createIslandTopmostGuard({
+  getWindow: () => mainWindow,
+  shouldKeepOnTop: () =>
+    !isAppQuitting &&
+    !gameModeActive &&
+    !isIslandManuallyHidden &&
+    !isSystemLockedOrSuspended,
+  level: 'screen-saver',
+  intervalMs: 2000,
+});
 let gameModeSettingsWasVisible = false;
 let rawGameDetected = false;
 let gameModeHideTimer = null;
@@ -3828,6 +3849,7 @@ function setGameModeActive(active) {
   gameModeActive = nextActive;
 
   if (nextActive) {
+    islandTopmostGuard.stop();
     syncPeekWatcherState();
     gameModeSettingsWasVisible = Boolean(
       settingsWindow &&
@@ -3865,8 +3887,8 @@ function setGameModeActive(active) {
       if (!mainWindow.isVisible()) {
         mainWindow.showInactive();
       }
-      mainWindow.setAlwaysOnTop(true, 'screen-saver');
-      mainWindow.moveTop();
+      islandTopmostGuard.start();
+      islandTopmostGuard.scheduleReassert([0, 150]);
     } catch {}
     mainWindow.webContents.send('game-mode-change', false);
   }
@@ -4078,12 +4100,7 @@ function startSystemWatcher(options = {}) {
           if (ev.event === 'app-context') {
             if (mainWindow && !mainWindow.isDestroyed()) {
               if (!gameModeActive) {
-                try {
-                  if (!mainWindow.isAlwaysOnTop()) {
-                    mainWindow.setAlwaysOnTop(true, 'screen-saver');
-                  }
-                  mainWindow.moveTop();
-                } catch {}
+                islandTopmostGuard.scheduleReassert([0, 120]);
               }
               mainWindow.webContents.send('app-context', {
                 app: ev.app || '',
@@ -4304,6 +4321,7 @@ function startSystemWatcher(options = {}) {
 
 app.on('will-quit', () => {
   isAppQuitting = true;
+  islandTopmostGuard.dispose();
   try { windowsOsdSuppressor?.stop?.(); } catch {}
   try { notificationDedupeGuard?.flush?.(); } catch {}
   if (systemWatcherRestartTimer) {
@@ -4573,6 +4591,7 @@ ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
     // [/Bedo Operator]
     if (isSystemLockedOrSuspended) return;
     isSystemLockedOrSuspended = true;
+    islandTopmostGuard.stop();
     syncPeekWatcherState();
     stopBackgroundPolling();
     memoryHygiene.notifyPowerPause();
@@ -4581,7 +4600,11 @@ ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
     if (!isSystemLockedOrSuspended) return;
     isSystemLockedOrSuspended = false;
     syncPeekWatcherState();
-    if (!gameModeActive) startBackgroundPolling();
+    if (!gameModeActive) {
+      startBackgroundPolling();
+      islandTopmostGuard.start();
+      islandTopmostGuard.scheduleReassert([0, 200, 600], { revealIfHidden: true });
+    }
     seedNotificationDedupeBaseline(15000);
     if (!systemWatcherProc || systemWatcherProc.killed || systemWatcherProc.exitCode !== null) {
       startSystemWatcher();

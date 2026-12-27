@@ -1295,7 +1295,6 @@ export default function App() {
     resolveStoredClockSizePercent(readClockPreferences())
   );
   const [clock24Hour, setClock24Hour] = useState(() => readClockPreferences().clock24Hour !== false);
-  const [clockShowSeconds, setClockShowSeconds] = useState(() => readClockPreferences().showSeconds === true);
   const [textFontIndex, setTextFontIndex] = useState(() => readTypographyPreferences().textFontIndex);
 
   // Modern Sleek Global Tooltip State
@@ -1402,9 +1401,8 @@ export default function App() {
       sizePercent: clockSizePercent,
       scale: percentToLegacyScale(clockSizePercent),
       clock24Hour,
-      showSeconds: clockShowSeconds,
     }));
-  }, [clockFontIndex, clockColor, userPickedClockColor, clockSizePercent, clock24Hour, clockShowSeconds]);
+  }, [clockFontIndex, clockColor, userPickedClockColor, clockSizePercent, clock24Hour]);
 
   useEffect(() => {
     applyTypographyTokens({ textFontIndex, numberFontIndex: clockFontIndex });
@@ -5032,7 +5030,7 @@ export default function App() {
         ? false
         : clock24Hour;
     const displayHour = use24Hour ? hour : hour % 12 || 12;
-    const time = `${String(displayHour).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}${clockShowSeconds ? `:${String(d.getSeconds()).padStart(2, '0')}` : ''}`;
+    const time = `${String(displayHour).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     return { time, suffix: use24Hour ? '' : hour < 12 ? 'AM' : 'PM' };
   };
 
@@ -7844,8 +7842,6 @@ export default function App() {
                             }}
                             clock24Hour={clock24Hour}
                             onChangeClock24Hour={setClock24Hour}
-                            clockShowSeconds={clockShowSeconds}
-                            onToggleShowSeconds={() => setClockShowSeconds((value) => !value)}
                             onResetAll={() => {
                               setClockFontIndex(CLOCK_DEFAULT_PREFERENCES.fontIndex);
                               handleSelectTextFont(CLOCK_DEFAULT_PREFERENCES.textFontIndex);
@@ -7853,7 +7849,6 @@ export default function App() {
                               setUserPickedClockColor(false);
                               setClockColor('#7ea6d8');
                               setClock24Hour(CLOCK_DEFAULT_PREFERENCES.clock24Hour);
-                              setClockShowSeconds(CLOCK_DEFAULT_PREFERENCES.clockShowSeconds);
                             }}
                             onDone={() => setIsCustomizingClock(false)}
                             t={t}

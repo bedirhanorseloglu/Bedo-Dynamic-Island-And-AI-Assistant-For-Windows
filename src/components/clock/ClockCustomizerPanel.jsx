@@ -41,8 +41,6 @@ export default function ClockCustomizerPanel({
   onSelectCustomColor,
   clock24Hour,
   onChangeClock24Hour,
-  clockShowSeconds,
-  onToggleShowSeconds,
   onResetAll,
   onDone,
   t,
@@ -70,7 +68,6 @@ export default function ClockCustomizerPanel({
     clockSizePercent,
     userPickedClockColor,
     clock24Hour,
-    clockShowSeconds,
   });
 
   const summaryText = formatActiveTabSummary({
@@ -80,7 +77,6 @@ export default function ClockCustomizerPanel({
     sizePercent: clockSizePercent,
     colorSelection,
     clock24Hour,
-    clockShowSeconds,
     t,
   });
 
@@ -360,47 +356,40 @@ export default function ClockCustomizerPanel({
               exit={{ opacity: 0, y: -3 }}
               transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="cc-format-group">
-                <span className="cc-field-label">{t('customizer.clockFormat')}</span>
-                <div
-                  className="cc-segmented"
-                  role="radiogroup"
-                  aria-label={t('customizer.clockFormat')}
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={clock24Hour}
-                    className={clock24Hour ? 'is-selected' : ''}
-                    onClick={() => onChangeClock24Hour?.(true)}
-                  >
-                    {t('customizer.24h')}
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={!clock24Hour}
-                    className={!clock24Hour ? 'is-selected' : ''}
-                    onClick={() => onChangeClock24Hour?.(false)}
-                  >
-                    {t('customizer.12h')}
-                  </button>
-                </div>
-              </div>
-
-              <span className="cc-divider" aria-hidden="true" />
-
-              <div className="cc-seconds-group">
-                <span className="cc-field-label">{t('customizer.showSeconds')}</span>
+              <div
+                className="cc-format-grid"
+                role="radiogroup"
+                aria-label={t('customizer.clockFormat')}
+              >
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={clockShowSeconds}
-                  aria-label={t('customizer.showSeconds')}
-                  className={`cc-apple-switch ${clockShowSeconds ? 'is-on' : ''}`}
-                  onClick={onToggleShowSeconds}
+                  role="radio"
+                  aria-checked={clock24Hour}
+                  className={`cc-format-tile ${clock24Hour ? 'is-selected' : ''}`}
+                  onClick={() => onChangeClock24Hour?.(true)}
                 >
-                  <span className="cc-apple-switch-thumb" aria-hidden="true" />
+                  <span className="cc-format-tile-label">{t('customizer.24h')}</span>
+                  <span
+                    className="cc-format-tile-preview"
+                    style={{ fontFamily: activeFont.fontFamily }}
+                  >
+                    18:30
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!clock24Hour}
+                  className={`cc-format-tile ${!clock24Hour ? 'is-selected' : ''}`}
+                  onClick={() => onChangeClock24Hour?.(false)}
+                >
+                  <span className="cc-format-tile-label">{t('customizer.12h')}</span>
+                  <span
+                    className="cc-format-tile-preview"
+                    style={{ fontFamily: activeFont.fontFamily }}
+                  >
+                    6:30 PM
+                  </span>
                 </button>
               </div>
             </motion.div>

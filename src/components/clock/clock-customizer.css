@@ -535,59 +535,77 @@
 
 /* --- Format Pane --- */
 .cc-pane-format {
-  justify-content: space-between;
-  gap: 14px;
-  padding: 0 4px;
+  width: 100%;
+  padding: 0;
 }
 
-.cc-format-group,
-.cc-seconds-group {
+.cc-format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.cc-format-tile {
+  height: 36px;
+  min-width: 0;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  color: rgba(255, 255, 255, 0.8);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cc-field-label {
-  font-size: 11px;
-  font-weight: 550;
-  color: rgba(255, 255, 255, 0.68);
-  white-space: nowrap;
+.cc-format-tile:hover:not(.is-selected) {
+  background: rgba(255, 255, 255, 0.095);
+  color: #ffffff;
 }
 
-.cc-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 28px;
-  padding: 2px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-sizing: border-box;
+.cc-format-tile:active {
+  transform: scale(0.975);
 }
 
-.cc-segmented button {
-  height: 24px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 11px;
+.cc-format-tile.is-selected {
+  background: #f5f7fb;
+  color: #101218;
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+
+.cc-format-tile:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 1px;
+}
+
+.cc-format-tile-label {
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.cc-segmented button:hover:not(.is-selected) {
-  color: #ffffff;
+.cc-format-tile-preview {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  opacity: 0.62;
+  white-space: nowrap;
 }
 
-.cc-segmented button.is-selected {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1.5px 4px rgba(0, 0, 0, 0.2);
+.cc-format-tile.is-selected .cc-format-tile-preview {
+  opacity: 0.76;
 }
 
 .cc-apple-switch {
@@ -856,27 +874,26 @@
   box-shadow: inset 0 0 0 0.5px rgba(15, 23, 42, 0.18);
 }
 
-:root[data-theme="light"] .cc-field-label {
-  color: rgba(15, 23, 42, 0.72);
+:root[data-theme="light"] .cc-format-tile {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.075);
+  color: rgba(15, 23, 42, 0.78);
 }
 
-:root[data-theme="light"] .cc-segmented {
-  background: rgba(15, 23, 42, 0.06);
-  border-color: rgba(15, 23, 42, 0.06);
-}
-
-:root[data-theme="light"] .cc-segmented button {
-  color: rgba(15, 23, 42, 0.62);
-}
-
-:root[data-theme="light"] .cc-segmented button:hover:not(.is-selected) {
+:root[data-theme="light"] .cc-format-tile:hover:not(.is-selected) {
+  background: rgba(15, 23, 42, 0.09);
   color: #0f172a;
 }
 
-:root[data-theme="light"] .cc-segmented button.is-selected {
-  background: rgba(255, 255, 255, 0.94);
-  color: #0f172a;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1), inset 0 1px 0 #ffffff;
+:root[data-theme="light"] .cc-format-tile.is-selected {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme="light"] .cc-format-tile:focus-visible {
+  outline-color: rgba(15, 23, 42, 0.55);
 }
 
 :root[data-theme="light"] .cc-apple-switch {

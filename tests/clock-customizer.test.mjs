@@ -53,7 +53,6 @@ test('isClockCustomized returns false on defaults and true when any single field
     clockSizePercent: CLOCK_DEFAULT_PREFERENCES.sizePercent,
     userPickedClockColor: CLOCK_DEFAULT_PREFERENCES.userPickedClockColor,
     clock24Hour: CLOCK_DEFAULT_PREFERENCES.clock24Hour,
-    clockShowSeconds: CLOCK_DEFAULT_PREFERENCES.clockShowSeconds,
   };
 
   assert.equal(isClockCustomized(base), false);
@@ -62,7 +61,6 @@ test('isClockCustomized returns false on defaults and true when any single field
   assert.equal(isClockCustomized({ ...base, clockSizePercent: 80 }), true);
   assert.equal(isClockCustomized({ ...base, userPickedClockColor: true }), true);
   assert.equal(isClockCustomized({ ...base, clock24Hour: false }), true);
-  assert.equal(isClockCustomized({ ...base, clockShowSeconds: true }), true);
 });
 
 test('getNextClockFontIndex wraps cleanly in both directions', () => {
@@ -84,7 +82,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 85,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tTr,
     }),
     'SF Pro · 85%'
@@ -98,7 +95,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tTr,
     }),
     'Plus Jakarta Sans'
@@ -111,7 +107,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tTr,
     }),
     'Dinamik'
@@ -124,7 +119,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tEn,
     }),
     'Auto'
@@ -137,7 +131,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'preset', presetId: 'lavender', hex: '#c2a5f9' },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tTr,
     }),
     'Lavanta'
@@ -150,7 +143,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'custom', presetId: null, hex: '#12ab34' },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tEn,
     }),
     'Custom · #12AB34'
@@ -163,7 +155,6 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: true,
-      clockShowSeconds: false,
       t: tTr,
     }),
     '24 saat'
@@ -176,10 +167,9 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: false,
-      clockShowSeconds: true,
       t: tTr,
     }),
-    '12 saat · Saniye'
+    '12 saat'
   );
 
   assert.equal(
@@ -189,9 +179,8 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
       sizePercent: 100,
       colorSelection: { mode: 'adaptive', presetId: null, hex: null },
       clock24Hour: false,
-      clockShowSeconds: true,
       t: tEn,
     }),
-    '12-hour · Seconds'
+    '12-hour'
   );
 });

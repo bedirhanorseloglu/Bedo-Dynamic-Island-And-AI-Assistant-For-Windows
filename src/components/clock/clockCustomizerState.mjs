@@ -22,7 +22,6 @@ export const CLOCK_DEFAULT_PREFERENCES = Object.freeze({
   color: '#ffffff',
   userPickedClockColor: false,
   clock24Hour: true,
-  clockShowSeconds: false,
 });
 
 export function normalizeCustomizerTab(tab) {
@@ -47,15 +46,13 @@ export function isClockCustomized({
   clockSizePercent,
   userPickedClockColor,
   clock24Hour,
-  clockShowSeconds,
 } = {}) {
   return (
     Number(clockFontIndex) !== CLOCK_DEFAULT_PREFERENCES.fontIndex ||
     Number(textFontIndex) !== CLOCK_DEFAULT_PREFERENCES.textFontIndex ||
     Number(clockSizePercent) !== CLOCK_DEFAULT_PREFERENCES.sizePercent ||
     Boolean(userPickedClockColor) !== CLOCK_DEFAULT_PREFERENCES.userPickedClockColor ||
-    Boolean(clock24Hour) !== CLOCK_DEFAULT_PREFERENCES.clock24Hour ||
-    Boolean(clockShowSeconds) !== CLOCK_DEFAULT_PREFERENCES.clockShowSeconds
+    Boolean(clock24Hour) !== CLOCK_DEFAULT_PREFERENCES.clock24Hour
   );
 }
 
@@ -74,7 +71,6 @@ export function formatActiveTabSummary({
   sizePercent,
   colorSelection,
   clock24Hour,
-  clockShowSeconds,
   t,
 }) {
   const tab = normalizeCustomizerTab(activeTab);
@@ -93,6 +89,5 @@ export function formatActiveTabSummary({
     }
     return `${t('customizer.customShort')} · ${(colorSelection.hex || '').toUpperCase()}`;
   }
-  const base = clock24Hour ? t('customizer.24h') : t('customizer.12h');
-  return clockShowSeconds ? `${base} · ${t('customizer.seconds')}` : base;
+  return clock24Hour ? t('customizer.24h') : t('customizer.12h');
 }
