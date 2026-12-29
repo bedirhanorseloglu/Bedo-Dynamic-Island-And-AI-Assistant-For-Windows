@@ -537,6 +537,8 @@
 :root[data-theme="light"] .mini-card-cover.placeholder-cover,
 :root[data-theme="light"] .notch-morph-shell.state-expanded.mode-home .mini-card-cover.crimson-placeholder-cover {
   background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
   color: rgba(15, 23, 42, 0.54);
 }
 

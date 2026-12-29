@@ -2607,13 +2607,12 @@
 /* Home Tab: Bedo Quick Card (Apple Control Center neutral glass) */
 .home-card.bedo-home-card {
   gap: 11px !important;
-  padding-right: 12px !important;
   justify-content: space-between;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease !important;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease !important;
 }
 
 .home-card.bedo-home-card:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .bedo-home-orb {
@@ -2652,20 +2651,6 @@
   letter-spacing: -0.005em;
   color: rgba(255, 255, 255, 0.54) !important;
   margin-top: 2px;
-}
-
-.bedo-home-chevron {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.32);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
-  flex-shrink: 0;
-}
-
-.home-card.bedo-home-card:hover .bedo-home-chevron {
-  transform: translateX(2px);
-  color: rgba(255, 255, 255, 0.72);
 }
 
 .home-card.bedo-home-card.is-waking {

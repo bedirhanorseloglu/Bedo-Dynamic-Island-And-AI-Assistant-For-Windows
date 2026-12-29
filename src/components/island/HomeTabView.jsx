@@ -214,9 +214,19 @@ export default function HomeTabView({ activeTab, agendaItems, appContext, bedoMi
                                     })()}
                                   </span>
                                 </div>
-                                <span className="bedo-home-chevron" aria-hidden="true">
-                                  <ChevronRight size={14} strokeWidth={2.1} />
-                                </span>
+                                <button
+                                  type="button"
+                                  className="circle-white-btn"
+                                  aria-label="Bedo"
+                                >
+                                  <Play
+                                    size={13}
+                                    fill="currentColor"
+                                    color="currentColor"
+                                    strokeWidth={2.2}
+                                    style={{ marginLeft: 1 }}
+                                  />
+                                </button>
                               </div>
 
                               {/* Middle Card: Live Windows Media with crimson placeholder & ambient color */}
@@ -298,15 +308,23 @@ export default function HomeTabView({ activeTab, agendaItems, appContext, bedoMi
                                         onClick={currentMedia.hasSession ? handleOpenMediaSource : undefined}
                                         title={currentMedia.hasSession ? t('home.openMediaSource') : undefined}
                                         style={currentMedia.hasSession ? { cursor: 'pointer' } : undefined}
-                                      />
+                                      >
+                                        <Music size={16} strokeWidth={1.9} />
+                                      </div>
                                     )}
                                     <div className="home-card-meta truncate">
                                       <strong className="home-card-title">
                                         {currentMedia.title}
                                       </strong>
-                                      {currentMedia.hasSession && currentMedia.artist && (
+                                      {currentMedia.hasSession ? (
+                                        currentMedia.artist && (
+                                          <span className="home-card-sub">
+                                            {currentMedia.artist}
+                                          </span>
+                                        )
+                                      ) : (
                                         <span className="home-card-sub">
-                                          {currentMedia.artist}
+                                          {t('music.openMusic')}
                                         </span>
                                       )}
                                     </div>

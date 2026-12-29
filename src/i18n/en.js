@@ -340,6 +340,7 @@ export default {
   'music.albumArtAlt': '{title} album art',
   'music.nowPlaying': 'Now playing',
   'music.nothingPlaying': 'Nothing playing',
+  'music.openMusic': 'Open music',
   'music.playingOnPc': 'Playing on this PC',
   'music.playPrompt': 'Play music or a video',
   'music.prevTrack': 'Previous track',

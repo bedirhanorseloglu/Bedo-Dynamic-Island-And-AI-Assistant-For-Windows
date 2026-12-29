@@ -339,7 +339,8 @@ export default {
   // App.jsx — Music Tab
   'music.albumArtAlt': '{title} albüm kapağı',
   'music.nowPlaying': 'Şu an çalıyor',
-  'music.nothingPlaying': 'Hiçbir şey çalmıyor',
+  'music.nothingPlaying': 'Çalmıyor',
+  'music.openMusic': 'Müzik aç',
   'music.playingOnPc': 'Bu bilgisayarda çalıyor',
   'music.playPrompt': 'Müzik veya video oynatın',
   'music.prevTrack': 'Önceki parça',

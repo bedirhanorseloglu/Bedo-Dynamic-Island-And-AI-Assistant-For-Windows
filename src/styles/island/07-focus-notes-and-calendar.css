@@ -1152,8 +1152,19 @@
 }
 
 .notch-morph-shell.state-expanded.mode-home .mini-card-cover.crimson-placeholder-cover {
-  background: #25252b;
-  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.46);
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.notch-morph-shell.state-expanded.mode-home .media-mini-card:hover .mini-card-cover.crimson-placeholder-cover {
+  color: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .notch-morph-shell.state-expanded.mode-home .circle-white-btn {

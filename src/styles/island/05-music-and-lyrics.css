@@ -279,14 +279,11 @@
   transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* In resting "Nothing playing" state, match Image 1 (only crimson square + "Nothing playing"),
-   and reveal the Play button smoothly when hovering the card */
-.media-mini-card.is-nothing-playing .nothing-play-btn {
-  display: none;
-}
-
-.media-mini-card.is-nothing-playing:hover .nothing-play-btn {
-  display: flex;
+/* In resting "Nothing playing" state, soften the title weight slightly while keeping
+   the Play button identical to the Focus card's .circle-white-btn for visual unity */
+.media-mini-card.is-nothing-playing .home-card-title {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .circle-white-btn:hover {
@@ -294,10 +291,12 @@
 }
 
 /* Animated Spotify & YouTube Music service launcher inside "Nothing playing" card */
-.media-mini-card.service-picker-open {
-  padding: 6px 8px;
+.media-mini-card.service-picker-open,
+.notch-morph-shell.state-expanded.mode-home .media-mini-card.service-picker-open {
+  padding: 5px;
+  gap: 0;
   overflow: hidden;
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.18);
   background: rgba(22, 22, 26, 0.96);
 }
 
@@ -305,7 +304,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -323,8 +322,7 @@
   flex: 1 1 0;
   min-width: 0;
   height: 100%;
-  max-height: 40px;
-  border-radius: 11px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.07);
   color: #ffffff;
@@ -332,10 +330,10 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 6px;
-  font-size: 11px;
+  padding: 0 8px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
