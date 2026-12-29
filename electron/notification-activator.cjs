@@ -263,6 +263,34 @@ function extractSiteHints({ url = '', appId = '', app = '', title = '', body = '
   return '';
 }
 
+function decodeToastPayloadBuffer(val) {
+  if (!val) return '';
+  if (typeof val === 'string') return val.replace(/^\uFEFF/, '');
+  if (Buffer.isBuffer(val) || val instanceof Uint8Array) {
+    const buf = Buffer.from(val);
+    if (buf.length >= 2) {
+      // UTF-16LE BOM (FF FE) or heuristic null-byte check for UTF-16LE XML ("<\0t\0o\0a\0s\0t\0")
+      if (
+        (buf[0] === 0xff && buf[1] === 0xfe) ||
+        (buf.length >= 4 && buf[0] === 0x3c && buf[1] === 0x00 && buf[3] === 0x00)
+      ) {
+        return buf.toString('utf16le').replace(/^\uFEFF/, '');
+      }
+      if (buf[0] === 0xfe && buf[1] === 0xff) {
+        // UTF-16BE BOM
+        const swapped = Buffer.allocUnsafe(buf.length - 2);
+        for (let i = 2; i + 1 < buf.length; i += 2) {
+          swapped[i - 2] = buf[i + 1];
+          swapped[i - 1] = buf[i];
+        }
+        return swapped.toString('utf16le').replace(/^\uFEFF/, '');
+      }
+    }
+    return buf.toString('utf8').replace(/^\uFEFF/, '');
+  }
+  return String(val);
+}
+
 function parseToastPayloadXml(xmlText) {
   if (!xmlText || typeof xmlText !== 'string') {
     return { launch: '', activationType: '', protocolUrl: '', localFilePath: '', fallbackUrl: '' };
@@ -294,14 +322,43 @@ function parseToastPayloadXml(xmlText) {
     localFilePath = launch;
   }
 
-  // Some apps put the deep-link inside the primary <action activationType="protocol" arguments="..."/>
+  // Some apps put the deep-link inside <header arguments="..."/> (e.g., conversation/group header)
+  if (!launch && !protocolUrl && !localFilePath) {
+    const headerMatch = /<header\b([^>]*)>/i.exec(xmlText);
+    if (headerMatch) {
+      const hdrAttrs = headerMatch[1];
+      const hdrType = pickAttr(hdrAttrs, 'activationType').toLowerCase();
+      const hdrArgs = pickAttr(hdrAttrs, 'arguments');
+      if (hdrArgs) {
+        if (hdrType === 'protocol' || isSafeLaunchUri(hdrArgs)) {
+          if (isSafeLaunchUri(hdrArgs)) {
+            protocolUrl = hdrArgs;
+            launch = hdrArgs;
+            activationType = 'protocol';
+          } else if (hdrType === 'protocol' && isSafeLocalDocumentPath(hdrArgs)) {
+            localFilePath = hdrArgs;
+            launch = hdrArgs;
+            activationType = 'protocol';
+          }
+        } else if (!hdrType || hdrType === 'foreground') {
+          launch = hdrArgs;
+          activationType = 'foreground';
+        }
+      }
+    }
+  }
+
+  // Some apps put the deep-link inside the primary <action activationType="protocol|foreground" arguments="..."/>
   if (!protocolUrl && !localFilePath) {
     const actionRe = /<action\b([^>]*)>/gi;
     let actMatch;
+    let firstForegroundArgs = '';
     while ((actMatch = actionRe.exec(xmlText)) !== null) {
       const attrs = actMatch[1];
       const actType = pickAttr(attrs, 'activationType').toLowerCase();
       const actArgs = pickAttr(attrs, 'arguments');
+      const placement = pickAttr(attrs, 'placement').toLowerCase();
+      if (!actArgs || placement === 'contextmenu') continue;
       if (actType === 'protocol' && isSafeLaunchUri(actArgs)) {
         protocolUrl = actArgs;
         if (!launch) {
@@ -317,6 +374,29 @@ function parseToastPayloadXml(xmlText) {
           activationType = 'protocol';
         }
         break;
+      }
+      // Default activationType for <action> in Windows Toast XML schema is "foreground".
+      // Ignore dismiss/snooze/system/background actions.
+      if (
+        !firstForegroundArgs &&
+        (!actType || actType === 'foreground') &&
+        !/^(dismiss|snooze|close|cancel|ignore|mute|markasread|mark_as_read)$/i.test(actArgs)
+      ) {
+        firstForegroundArgs = actArgs;
+      }
+    }
+    if (!launch && firstForegroundArgs) {
+      if (isSafeLaunchUri(firstForegroundArgs)) {
+        protocolUrl = firstForegroundArgs;
+        launch = firstForegroundArgs;
+        activationType = 'protocol';
+      } else if (isSafeLocalDocumentPath(firstForegroundArgs)) {
+        localFilePath = firstForegroundArgs;
+        launch = firstForegroundArgs;
+        activationType = 'protocol';
+      } else {
+        launch = firstForegroundArgs;
+        activationType = 'foreground';
       }
     }
   }
@@ -458,8 +538,68 @@ function resolveNotificationActivationPlan({
   };
 }
 
+/**
+ * Determines whether we should attempt native Windows COM / UWP activation
+ * (`win-activate-notification.ps1`).
+ *
+ * Notice we intentionally allow non-browser Win32 / System AUMIDs even when
+ * Start Menu `.lnk` scanning found no CLSID and `invokedArgs` is empty, because
+ * Registry `CustomActivator` (e.g. Outlook, PowerToys, Windows Defender, System
+ * Toasts) and MSIX `AppxManifest.xml` `ToastActivatorCLSID` are resolved inside
+ * the native activator script itself.
+ */
+function shouldTryNativeComActivation({
+  appId = '',
+  invokedArgs = '',
+  isPackaged = false,
+  shortcutClsid = '',
+  isBrowserApp = false,
+} = {}) {
+  const cleanAppId = String(appId || '').trim();
+  if (!cleanAppId || /[\r\n\0"<>|&^;]/.test(cleanAppId)) return false;
+  if (invokedArgs) return true;
+  if (isPackaged) return true;
+  if (shortcutClsid && !isBrowserApp) return true;
+  // System toasts and Win32 apps registered in HKLM/HKCU AppUserModelId
+  if (!isBrowserApp && /^(?:Windows\.|Microsoft\.|App\.|.*\\.*\.exe$|.*\/.*\.exe$)/i.test(cleanAppId)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Determines whether we should attempt native Windows Action Center notification
+ * invocation via UI Automation.
+ *
+ * This is the universal path for apps that use in-process WinRT
+ * `ToastNotification.Activated` events with an empty `<toast>` XML payload
+ * (e.g., Electron apps like Antigravity, VS Code, Cursor, Discord, Slack,
+ * Spotify, Notion; Telegram Desktop; and any third-party Win32/UWP app whose
+ * click handler lives inside the running process).
+ *
+ * Only eligible when:
+ * - The notification is still live in Windows Action Center (`existsInActionCenter`), AND
+ * - We have at least a title or body to unambiguously identify the card.
+ */
+function shouldTryActionCenterInvoke({
+  existsInActionCenter = false,
+  title = '',
+  body = '',
+  appId = '',
+} = {}) {
+  if (!existsInActionCenter) return false;
+  const cleanAppId = String(appId || '').trim().toLowerCase();
+  if (!cleanAppId || cleanAppId === 'twocode.calendar' || cleanAppId === 'com.google.gmail' || cleanAppId === 'ghelper') {
+    return false;
+  }
+  const cleanTitle = String(title || '').trim();
+  const cleanBody = String(body || '').trim();
+  return cleanTitle.length >= 2 || cleanBody.length >= 3;
+}
+
 module.exports = {
   decodeXmlAttrEntities,
+  decodeToastPayloadBuffer,
   isSafeLaunchUri,
   isSafeLocalDocumentPath,
   isPackagedAumid,
@@ -472,4 +612,6 @@ module.exports = {
   parseToastPayloadXml,
   toastXmlMatchesNotification,
   resolveNotificationActivationPlan,
+  shouldTryNativeComActivation,
+  shouldTryActionCenterInvoke,
 };

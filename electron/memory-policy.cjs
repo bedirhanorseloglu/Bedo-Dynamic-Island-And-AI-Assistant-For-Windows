@@ -7,6 +7,9 @@ const MEMORY_SWITCHES = Object.freeze({
   gpuProgramCacheSizeKb: '2048',
   gpuRasterizationMsaaSampleCount: '0',
   numRasterThreads: '1',
+  defaultTileWidth: '256',
+  defaultTileHeight: '256',
+  disable2dCanvasImageChromium: true,
   jsFlags: '--expose-gc --max-old-space-size=128',
   diskCacheSize: '8388608',
   mediaCacheSize: '4194304',
@@ -55,6 +58,14 @@ function applyBootMemorySwitches(app, overrides = {}) {
   append('gpu-program-cache-size-kb', cfg.gpuProgramCacheSizeKb);
   append('gpu-rasterization-msaa-sample-count', cfg.gpuRasterizationMsaaSampleCount);
   append('num-raster-threads', cfg.numRasterThreads);
+  append('default-tile-width', cfg.defaultTileWidth);
+  append('default-tile-height', cfg.defaultTileHeight);
+  if (cfg.disable2dCanvasImageChromium) {
+    try {
+      app.commandLine.appendSwitch('disable-2d-canvas-image-chromium');
+      applied.push(['disable-2d-canvas-image-chromium', 'true']);
+    } catch {}
+  }
   append('js-flags', cfg.jsFlags);
   append('disk-cache-size', cfg.diskCacheSize);
   append('media-cache-size', cfg.mediaCacheSize);

@@ -25,6 +25,18 @@ const os = require('os');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { executeLocalRagSearch } = require('./local-rag-bridge.cjs');
+const { buildNotchShapeRects: buildNotchShapeRectsCore } = require('./notch-shape.cjs');
+const { createWarmSpeechWorker } = require('./speech-worker.cjs');
+const { createWebRagEngine } = require('./web-rag-engine.cjs');
+const { createLlmClient } = require('./llm-client.cjs');
+const { createAiHistoryLoader } = require('./ai-history-loader.cjs');
+const { loadWindowRenderer, createDistAutoReloader } = require('./renderer-loader.cjs');
+const {
+  EMPTY_MEDIA_STATE,
+  getDataUrlDimensions: getDataUrlDimensionsCore,
+  isBrowserMediaSource,
+  createAlbumCoverFetcher,
+} = require('./media-cover-fetcher.cjs');
 const { createLyricsService } = require('./lyrics-service.cjs');
 const { shouldSuppressTransientMediaSwap } = require('./media-session-policy.cjs');
 const {
@@ -40,6 +52,7 @@ const {
 const lyricsService = createLyricsService();
 const { analyzeScreenImage } = require('./robo-vision.cjs');
 const {
+  decodeToastPayloadBuffer,
   isSafeLaunchUri,
   extractGmailEntryLink,
   extractExecutableNameFromShortcut,
@@ -48,6 +61,8 @@ const {
   parseToastPayloadXml,
   toastXmlMatchesNotification,
   resolveNotificationActivationPlan,
+  shouldTryNativeComActivation,
+  shouldTryActionCenterInvoke,
 } = require('./notification-activator.cjs');
 const {
   createNotificationDedupeGuard,
@@ -255,6 +270,30 @@ function handleInterceptedOsdKeyAction(action) {
   } catch {}
 }
 
+let systemWatcherUnified = false;
+const unifiedOsdState = { supported: process.platform === 'win32', active: false, interceptedCount: 0, error: '' };
+
+function isUnifiedHelperRunning() {
+  return Boolean(
+    systemWatcherUnified &&
+    systemWatcherProc &&
+    !systemWatcherProc.killed &&
+    systemWatcherProc.exitCode === null &&
+    systemWatcherProc.stdin &&
+    systemWatcherProc.stdin.writable
+  );
+}
+
+function sendUnifiedHelperCommand(cmd) {
+  if (!isUnifiedHelperRunning()) return false;
+  try {
+    systemWatcherProc.stdin.write(`${cmd}\n`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getWindowsOsdSuppressor() {
   if (!windowsOsdSuppressor) {
     windowsOsdSuppressor = createWindowsOsdSuppressor({
@@ -272,6 +311,16 @@ function getWindowsOsdSuppressor() {
 
 function syncWindowsOsdSuppressorBackground() {
   try {
+    if (isUnifiedHelperRunning()) {
+      try { windowsOsdSuppressor?.stop?.(); } catch {}
+      const want = Boolean(userSettings.suppressWindowsOsd);
+      sendUnifiedHelperCommand(want ? 'osd-start' : 'osd-stop');
+      unifiedOsdState.active = want;
+      if (settingsWindow && !settingsWindow.isDestroyed()) {
+        try { settingsWindow.webContents.send('windows-osd-status-update', { ...unifiedOsdState }); } catch {}
+      }
+      return Promise.resolve({ ...unifiedOsdState });
+    }
     return getWindowsOsdSuppressor()
       .syncWithSettings(userSettings)
       .catch((err) => {
@@ -761,7 +810,9 @@ const earlyGpuSettings = (() => {
   }
 })();
 
-app.commandLine.appendSwitch('no-sandbox');
+if (process.env.BEDO_NO_SANDBOX === '1') {
+  app.commandLine.appendSwitch('no-sandbox');
+}
 applyBootGpuFlags(app, earlyGpuSettings);
 app.commandLine.appendSwitch('force-gpu-mem-available-mb', MEMORY_SWITCHES.forceGpuMemAvailableMb);
 applyBootMemorySwitches(app, { skipForceGpuMemAvailable: true });
@@ -884,11 +935,13 @@ function syncPeekWatcherState() {
   peekWatcher.syncActiveState({
     enabled: userSettings.contextualPeekEnabled !== false,
     blocked: Boolean(gameModeActive || isSystemLockedOrSuspended || isIslandManuallyHidden),
+    sendExternalCommand: isUnifiedHelperRunning() ? sendUnifiedHelperCommand : null,
   });
 }
 
 let mainWindow = null;
 let settingsWindow = null;
+let distAutoReloader = null;
 let tray = null;
 let trayContextMenu = null;
 let notificationTargetFocusTimer = null;
@@ -938,198 +991,18 @@ function setBoundedCache(cache, key, value, limit) {
 }
 
 function getDataUrlDimensions(dataUrl) {
-  try {
-    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
-      return { width: 0, height: 0, minSide: 0 };
-    }
-    const commaIdx = dataUrl.indexOf(',');
-    if (commaIdx === -1) return { width: 0, height: 0, minSide: 0 };
-    const buf = Buffer.from(dataUrl.slice(commaIdx + 1), 'base64');
-    if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
-      const w = buf.readUInt32BE(16);
-      const h = buf.readUInt32BE(20);
-      if (w > 0 && h > 0) return { width: w, height: h, minSide: Math.min(w, h) };
-    }
-    const img = nativeImage.createFromBuffer(buf);
-    if (!img || img.isEmpty()) return { width: 0, height: 0, minSide: 0 };
-    const size = img.getSize();
-    const w = size.width || 0;
-    const h = size.height || 0;
-    return { width: w, height: h, minSide: Math.min(w, h) };
-  } catch {
-    return { width: 0, height: 0, minSide: 0 };
-  }
+  return getDataUrlDimensionsCore(dataUrl, nativeImage);
 }
 
-function normalizeMatchText(str) {
-  return String(str || '')
-    .replace(/[İIı]/g, 'i')
-    .toLowerCase()
-    .normalize('NFKC')
-    .replace(/\p{M}+/gu, '')
-    .replace(/\(.*?\)|\[.*?\]/g, ' ')
-    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function isCoverMetadataMatch(queryTitle, queryArtist, candTitle, candArtist) {
-  const qt = normalizeMatchText(queryTitle);
-  const qa = normalizeMatchText(queryArtist);
-  const ct = normalizeMatchText(candTitle);
-  const ca = normalizeMatchText(candArtist);
-  if (!qt || !ct) return false;
-  const titleMatch = ct === qt || ct.includes(qt) || qt.includes(ct);
-  if (!titleMatch) return false;
-  if (!qa) return true;
-  if (!ca) return false;
-  return ca === qa || ca.includes(qa) || qa.includes(ca);
-}
-
-async function fetchAlbumCover(title, artist, album, options = {}) {
-  const { requireExactMatch = false } = options;
-  if (!title) return '';
-  if (isKickStream(title, artist, album)) {
-    const kickCacheKey = `kick__${artist || ''}__${title}`.toLowerCase();
-    if (coverCacheMap.has(kickCacheKey)) {
-      return coverCacheMap.get(kickCacheKey);
-    }
-    const kickCover = await fetchKickStreamerCover(title, artist, album);
-    if (kickCover) {
-      setBoundedCache(coverCacheMap, kickCacheKey, kickCover, CACHE_LIMITS.coverCache);
-    }
-    return kickCover;
-  }
-
-  const cleanTitle = (title || '')
-    .replace(/\(.*?\)|\[.*?\]/g, ' ')
-    .replace(/\b(official|music|video|audio|lyric|lyrics|live|performance|hd|4k|klip|akustik)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const cleanArtist = (artist || '')
-    .replace(/\s*-\s*Topic$/i, '')
-    .replace(/VEVO$/i, '')
-    .trim();
-
-  const cacheKey = `${requireExactMatch ? 'exact__' : ''}${cleanArtist}__${cleanTitle}`.toLowerCase();
-  if (coverCacheMap.has(cacheKey)) {
-    return coverCacheMap.get(cacheKey);
-  }
-
-  const queryTerms = [
-    cleanArtist && cleanTitle ? `${cleanArtist} ${cleanTitle}` : cleanTitle,
-    cleanTitle,
-  ];
-
-  for (const q of queryTerms) {
-    if (!q) continue;
-    // 1. Try iTunes Search API (very fast, high quality 600x600 cover)
-    try {
-      const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=1`;
-      const coverUrl = await new Promise((resolve) => {
-        const req = https.get(
-          itunesUrl,
-          { headers: { 'User-Agent': 'TwoCode-DynamicIsland/1.0' }, timeout: 3500 },
-          (res) => {
-            let body = '';
-            res.on('data', (c) => (body += c));
-            res.on('end', () => {
-              try {
-                const parsed = JSON.parse(body);
-                const first = parsed.results && parsed.results[0];
-                if (first && first.artworkUrl100) {
-                  if (
-                    requireExactMatch &&
-                    !isCoverMetadataMatch(cleanTitle, cleanArtist, first.trackName, first.artistName)
-                  ) {
-                    return resolve('');
-                  }
-                  return resolve(first.artworkUrl100.replace('100x100bb', '600x600bb'));
-                }
-              } catch {}
-              resolve('');
-            });
-          }
-        );
-        req.on('error', () => resolve(''));
-        req.on('timeout', () => {
-          req.destroy();
-          resolve('');
-        });
-      });
-      if (coverUrl) {
-        setBoundedCache(coverCacheMap, cacheKey, coverUrl, CACHE_LIMITS.coverCache);
-        return coverUrl;
-      }
-    } catch {}
-
-    // 2. Fallback Deezer
-    try {
-      const deezerUrl = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=1`;
-      const coverUrl = await new Promise((resolve) => {
-        const req = https.get(
-          deezerUrl,
-          { headers: { 'User-Agent': 'TwoCode-DynamicIsland/1.0' }, timeout: 3500 },
-          (res) => {
-            let body = '';
-            res.on('data', (c) => (body += c));
-            res.on('end', () => {
-              try {
-                const parsed = JSON.parse(body);
-                const first = parsed.data && parsed.data[0];
-                const hiResCover = first && first.album && (first.album.cover_xl || first.album.cover_big);
-                if (hiResCover) {
-                  if (
-                    requireExactMatch &&
-                    !isCoverMetadataMatch(cleanTitle, cleanArtist, first.title, first.artist && first.artist.name)
-                  ) {
-                    return resolve('');
-                  }
-                  return resolve(hiResCover);
-                }
-              } catch {}
-              resolve('');
-            });
-          }
-        );
-        req.on('error', () => resolve(''));
-        req.on('timeout', () => {
-          req.destroy();
-          resolve('');
-        });
-      });
-      if (coverUrl) {
-        setBoundedCache(coverCacheMap, cacheKey, coverUrl, CACHE_LIMITS.coverCache);
-        return coverUrl;
-      }
-    } catch {}
-  }
-
-  return '';
-}
-const EMPTY_MEDIA_STATE = {
-  hasSession: false,
-  title: '',
-  artist: '',
-  album: '',
-  isPlaying: false,
-  position: 0,
-  duration: 0,
-  positionUpdatedAt: 0,
-  sourceApp: '',
-  thumbnail: '',
-  lyrics: [],
-};
+const fetchAlbumCover = createAlbumCoverFetcher({
+  coverCacheMap,
+  setBoundedCache,
+  cacheLimit: CACHE_LIMITS.coverCache,
+  isKickStream,
+  fetchKickStreamerCover,
+});
 
 let lastMediaState = { ...EMPTY_MEDIA_STATE };
-
-function isBrowserMediaSource(sourceApp) {
-  if (typeof sourceApp !== 'string' || !sourceApp.trim()) return false;
-  return (
-    /(?:chrome|msedge|microsoftedge|brave|opera|vivaldi|\barc\b|firefox|308046b0af4a39cb|0d797b6d|comet|zen|floorp|waterfox|librewolf|thorium|chromium|yandex)/i.test(sourceApp) &&
-    !/_crx_/i.test(sourceApp)
-  );
-}
 
 function resolveScriptPath(filename) {
   const unpackedDir = __dirname.replace(/app\.asar([\\/]|$)/i, 'app.asar.unpacked$1');
@@ -1747,247 +1620,18 @@ function saveGoogleSessionToDisk(nextState) {
   return localGoogleState;
 }
 
-function formatHHMMFromDate(d) {
-  if (!d || isNaN(d.getTime())) return '02:49';
-  return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function readLastBytesSync(filePath, maxBytes = 49152) {
-  try {
-    const fd = fs.openSync(filePath, 'r');
-    const stat = fs.fstatSync(fd);
-    const length = Math.min(stat.size, maxBytes);
-    const position = Math.max(0, stat.size - length);
-    const buf = Buffer.alloc(length);
-    fs.readSync(fd, buf, 0, length, position);
-    fs.closeSync(fd);
-    return buf.toString('utf8');
-  } catch {
-    return '';
-  }
-}
-
-let lastAiHistorySignature = '';
-
-function computeAiHistorySignature() {
-  const parts = [];
-  const checkFile = (p) => {
-    try {
-      const st = fs.statSync(p);
-      parts.push(`${p}:${st.mtimeMs}:${st.size}`);
-    } catch {
-      parts.push(`${p}:0`);
+const { loadLocalAiHistory } = createAiHistoryLoader({
+  getLocalAgentHistory: () => localAgentHistory,
+  setLocalAgentHistory: (next) => { localAgentHistory = next; },
+  onHistoryUpdate: (history) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('ai-history-update', history);
     }
-  };
-  checkFile(path.join(os.homedir(), '.codex', '.codex-global-state.json'));
-  checkFile(path.join(os.homedir(), '.codex', 'session_index.jsonl'));
-  checkFile(path.join(os.homedir(), '.claude', 'history.jsonl'));
-  return parts.join('|');
-}
-
-function loadLocalAiHistory({ force = false } = {}) {
-  const sig = computeAiHistorySignature();
-  if (!force && sig === lastAiHistorySignature && localAgentHistory.jobsToday > 0) {
-    return localAgentHistory;
-  }
-  lastAiHistorySignature = sig;
-
-  const codexJobs = [];
-  const claudeJobs = [];
-  const geminiJobs = [];
-  const antigravityJobs = [];
-  let todayCount = 0;
-  const todayStr = new Date().toDateString();
-
-  // 1. Read ~/.codex/.codex-global-state.json for exact recent prompts
-  try {
-    const codexStatePath = path.join(os.homedir(), '.codex', '.codex-global-state.json');
-    if (fs.existsSync(codexStatePath)) {
-      const raw = JSON.parse(fs.readFileSync(codexStatePath, 'utf8'));
-      const atomState = raw['electron-persisted-atom-state'] || {};
-      const promptHist = atomState['prompt-history'] || {};
-      const activityTimes = atomState['thread-user-activity-times-v1'] || {};
-
-      const seenPrompts = new Set();
-      const threadEntries = Object.entries(promptHist).filter(([k]) => k !== 'global');
-      for (const [threadId, items] of threadEntries.reverse()) {
-        if (!Array.isArray(items)) continue;
-        const tsKey = Object.keys(activityTimes).find((k) => k.includes(threadId));
-        const tsMs = tsKey ? activityTimes[tsKey] : Date.now();
-        const timeStr = formatHHMMFromDate(new Date(tsMs));
-        for (let i = items.length - 1; i >= 0; i--) {
-          const text = (items[i]?.markdown || '').trim();
-          if (text && !seenPrompts.has(text)) {
-            seenPrompts.add(text);
-            codexJobs.push({
-              id: `codex_${threadId}_${i}`,
-              threadId,
-              agent: 'Codex',
-              title: text,
-              time: timeStr,
-              timestamp: tsMs,
-              status: 'done',
-            });
-          }
-        }
-      }
+    if (settingsWindow && !settingsWindow.isDestroyed()) {
+      settingsWindow.webContents.send('ai-history-update', history);
     }
-  } catch {}
-
-  // 2. Also read ~/.codex/session_index.jsonl (fast tail read)
-  try {
-    const sessionIdxPath = path.join(os.homedir(), '.codex', 'session_index.jsonl');
-    if (fs.existsSync(sessionIdxPath)) {
-      const lines = readLastBytesSync(sessionIdxPath, 16384)
-        .split(/\r?\n/)
-        .filter(Boolean);
-      for (let i = lines.length - 1; i >= 0; i--) {
-        try {
-          const item = JSON.parse(lines[i]);
-          const dt = item.updated_at ? new Date(item.updated_at) : new Date();
-          if (dt.toDateString() === todayStr) todayCount++;
-          if (item.thread_name && codexJobs.length < 8) {
-            const exists = codexJobs.some((j) => j.title === item.thread_name);
-            if (!exists) {
-              codexJobs.push({
-                id: `codex_idx_${item.id || i}`,
-                agent: 'Codex',
-                title: item.thread_name,
-                time: formatHHMMFromDate(dt),
-                timestamp: dt.getTime(),
-                status: 'done',
-              });
-            }
-          }
-        } catch {}
-      }
-    }
-  } catch {}
-
-  // 3. Read ~/.claude/history.jsonl for real Claude Code prompts (fast tail read)
-  try {
-    const claudeHistPath = path.join(os.homedir(), '.claude', 'history.jsonl');
-    if (fs.existsSync(claudeHistPath)) {
-      const lines = readLastBytesSync(claudeHistPath, 32768)
-        .split(/\r?\n/)
-        .filter(Boolean);
-      const seenClaude = new Set();
-      for (let i = lines.length - 1; i >= 0; i--) {
-        try {
-          const entry = JSON.parse(lines[i]);
-          const text = (entry.display || '').trim();
-          if (!text || text.startsWith('/')) continue;
-          const dt = entry.timestamp ? new Date(entry.timestamp) : new Date();
-          if (dt.toDateString() === todayStr) todayCount++;
-          if (!seenClaude.has(text) && claudeJobs.length < 10) {
-            seenClaude.add(text);
-            claudeJobs.push({
-              id: `claude_${entry.timestamp || i}`,
-              agent: 'Claude',
-              title: text,
-              time: formatHHMMFromDate(dt),
-              timestamp: dt.getTime(),
-              status: 'done',
-            });
-          }
-        } catch {}
-      }
-    }
-  } catch {}
-
-  // 4. Read Antigravity App and standalone IDE transcripts.
-  try {
-    const brainDirs = [
-      { path: path.join(os.homedir(), '.gemini', 'antigravity', 'brain'), agent: 'Antigravity' },
-      { path: path.join(os.homedir(), '.gemini', 'antigravity-ide', 'brain'), agent: 'Antigravity IDE' },
-    ];
-    const seenAg = new Set();
-    for (const brain of brainDirs) {
-      if (!fs.existsSync(brain.path)) continue;
-      const dirs = fs.readdirSync(brain.path, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => ({ ...entry, mtime: fs.statSync(path.join(brain.path, entry.name)).mtimeMs }))
-        .sort((a, b) => b.mtime - a.mtime)
-        .slice(0, 8);
-      for (const d of dirs) {
-        const tPath = path.join(brain.path, d.name, '.system_generated', 'logs', 'transcript.jsonl');
-        if (fs.existsSync(tPath)) {
-          try {
-            const lines = readLastBytesSync(tPath, 131072).split(/\r?\n/).filter(Boolean);
-            for (let i = lines.length - 1; i >= 0; i--) {
-              const line = lines[i];
-              if (line.includes('USER_REQUEST') || line.includes('"USER_INPUT"')) {
-                const parsed = JSON.parse(line);
-                const content = parsed.content || '';
-                const m = content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/);
-                const reqText = (m ? m[1] : content).trim().replace(/\r?\n/g, ' ').slice(0, 120);
-                if (reqText && !seenAg.has(reqText)) {
-                  seenAg.add(reqText);
-                  const dt = parsed.created_at ? new Date(parsed.created_at) : new Date(d.mtime || Date.now());
-                  if (dt.toDateString() === todayStr) todayCount++;
-                  antigravityJobs.push({
-                    id: `ag_${d.name}_${antigravityJobs.length}`,
-                    conversationId: d.name,
-                    agent: brain.agent,
-                    title: reqText,
-                    time: formatHHMMFromDate(dt),
-                    timestamp: dt.getTime(),
-                    status: 'done',
-                  });
-                  break;
-                }
-              }
-            }
-          } catch {}
-        }
-      }
-    }
-  } catch {}
-
-  // 5. Read Gemini CLI history / sessions
-  try {
-    const geminiHistDir = path.join(os.homedir(), '.gemini', 'history');
-    if (fs.existsSync(geminiHistDir)) {
-      const entries = fs.readdirSync(geminiHistDir, { withFileTypes: true })
-        .filter(e => e.isDirectory())
-        .map(e => ({
-          name: e.name,
-          time: fs.statSync(path.join(geminiHistDir, e.name)).mtimeMs,
-        }))
-        .sort((a, b) => b.time - a.time)
-        .slice(0, 8);
-
-      for (const e of entries) {
-        const dt = new Date(e.time);
-        if (dt.toDateString() === todayStr) todayCount++;
-        geminiJobs.push({
-          id: `gemini_${e.name}`,
-          agent: 'Gemini',
-          title: `Gemini CLI Session: ${e.name.length > 16 ? e.name.slice(0, 14) + '...' : e.name}`,
-          time: formatHHMMFromDate(dt),
-          timestamp: dt.getTime(),
-          status: 'done',
-        });
-      }
-    }
-  } catch {}
-
-  localAgentHistory = {
-    codexJobs: codexJobs.slice(0, 10),
-    claudeJobs: claudeJobs.slice(0, 10),
-    geminiJobs: geminiJobs.slice(0, 10),
-    antigravityJobs: antigravityJobs.slice(0, 10),
-    jobsToday: todayCount || (codexJobs.length + claudeJobs.length + geminiJobs.length + antigravityJobs.length),
-  };
-
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('ai-history-update', localAgentHistory);
-  }
-  if (settingsWindow && !settingsWindow.isDestroyed()) {
-    settingsWindow.webContents.send('ai-history-update', localAgentHistory);
-  }
-  return localAgentHistory;
-}
+  },
+});
 
 function resolveCurrentMainMediaPosition(state, nowMs = Date.now()) {
   if (!state || !state.hasSession) return 0;
@@ -2895,13 +2539,12 @@ function openOrFocusSettingsWindow(tabId = 'home') {
 
   const initialTab = String(tabId || 'home');
   const distHtml = path.join(__dirname, '../dist/index.html');
-  if (process.env.VITE_DEV_SERVER_URL) {
-    settingsWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}?window=settings&tab=${encodeURIComponent(initialTab)}`);
-  } else if (fs.existsSync(distHtml)) {
-    settingsWindow.loadFile(distHtml, { query: { window: 'settings', tab: initialTab } });
-  } else {
-    settingsWindow.loadURL(`http://localhost:5173/?window=settings&tab=${encodeURIComponent(initialTab)}`);
-  }
+  loadWindowRenderer(settingsWindow, {
+    isPackaged: app.isPackaged,
+    envUrl: process.env.VITE_DEV_SERVER_URL,
+    distHtmlPath: distHtml,
+    query: { window: 'settings', tab: initialTab },
+  }).catch(() => {});
 
   settingsWindow.webContents.on('did-finish-load', () => {
     if (tabId) {
@@ -2947,15 +2590,15 @@ function createTray() {
       if (!Array.isArray(changedMetrics) || changedMetrics.includes('scaleFactor')) {
         refreshTrayIcon();
       }
-      islandTopmostGuard.scheduleReassert([0, 250]);
+      islandTopmostGuard.scheduleReassert([0, 250], { forceReassert: true });
     });
     screen.on('display-added', () => {
       refreshTrayIcon();
-      islandTopmostGuard.scheduleReassert([0, 250]);
+      islandTopmostGuard.scheduleReassert([0, 250], { forceReassert: true });
     });
     screen.on('display-removed', () => {
       refreshTrayIcon();
-      islandTopmostGuard.scheduleReassert([0, 250]);
+      islandTopmostGuard.scheduleReassert([0, 250], { forceReassert: true });
     });
   }
   buildTrayContextMenu();
@@ -3080,63 +2723,8 @@ function buildTrayContextMenu() {
   tray.setContextMenu(contextMenu);
 }
 
-function addSingleNotchRects(rects, offsetX, bodyWidth, height, earRadius, bottomRadius) {
-  const bW = Math.round(bodyWidth);
-  const h = Math.round(height);
-  const eR = Math.round(earRadius);
-  const bR = Math.round(bottomRadius);
-  const totalWidth = bW + eR * 2;
-  const rTop = Math.min(eR, Math.floor(h / 2));
-  const rBot = Math.min(bR, Math.floor(bW / 2), Math.floor(h / 2));
-
-  for (let y = 0; y < rTop; y++) {
-    const dy = rTop - (y + 0.5);
-    const leftX = Math.round(Math.sqrt(Math.max(0, rTop * rTop - dy * dy)));
-    const rowWidth = Math.max(0, totalWidth - leftX * 2);
-    if (rowWidth > 0) {
-      rects.push({ x: offsetX + leftX, y, width: rowWidth, height: 1 });
-    }
-  }
-
-  const midHeight = h - rBot - rTop;
-  if (midHeight > 0) {
-    rects.push({ x: offsetX + eR, y: rTop, width: bW, height: midHeight });
-  }
-
-  for (let dy = 0; dy < rBot; dy++) {
-    const y = h - rBot + dy;
-    const distY = dy + 0.5;
-    const inset = Math.round(rBot - Math.sqrt(Math.max(0, rBot * rBot - distY * distY)));
-    const leftX = offsetX + eR + inset;
-    const rowWidth = Math.max(0, bW - inset * 2);
-    if (rowWidth > 0) {
-      rects.push({ x: leftX, y, width: rowWidth, height: 1 });
-    }
-  }
-}
-
 function buildNotchShapeRects(bodyWidth, height, earRadius, bottomRadius, droplet = 0) {
-  const bW = Math.round(bodyWidth);
-  const h = Math.round(height);
-  const eR = Math.round(earRadius);
-  const bR = Math.round(bottomRadius);
-  const totalWidth = bW + eR * 2;
-  const offsetX = Math.round((CANVAS_WIDTH - totalWidth) / 2);
-  const rects = [];
-
-  addSingleNotchRects(rects, offsetX, bW, h, eR, bR);
-
-  // Detached top-bezel circular media droplet to the right when Focus timer + Media are both active
-  if (droplet > 0.05) {
-    const dBW = Math.round(32 * droplet);
-    const dH = Math.round(26 * droplet);
-    const dER = Math.round(8 * droplet);
-    const dBR = Math.round(13 * droplet);
-    const dropletOffsetX = offsetX + totalWidth + 8;
-    addSingleNotchRects(rects, dropletOffsetX, dBW, dH, dER, dBR);
-  }
-
-  return { rects, totalWidth, height: h, offsetX };
+  return buildNotchShapeRectsCore(bodyWidth, height, earRadius, bottomRadius, droplet, CANVAS_WIDTH);
 }
 
 function updateWindowMouseIgnore(shouldIgnore) {
@@ -3198,10 +2786,11 @@ function showIslandWindow({ focus = false, suppressExpandMs = 0 } = {}) {
   }
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
+    const wasVisible = mainWindow.isVisible();
     mainWindow.webContents.send('island-tucked-change', false);
     if (focus) mainWindow.show();
-    else if (!mainWindow.isVisible()) mainWindow.showInactive();
-    islandTopmostGuard.assertOnTop({ forceReassert: true });
+    else if (!wasVisible) mainWindow.showInactive();
+    islandTopmostGuard.assertOnTop({ forceReassert: !wasVisible });
     islandTopmostGuard.start();
   } catch {}
 }
@@ -3493,15 +3082,15 @@ function createWindow() {
   islandTopmostGuard.start();
 
   mainWindow.on('blur', () => {
-    islandTopmostGuard.scheduleReassert([60, 220]);
+    islandTopmostGuard.scheduleReassert([60], { forceReassert: false });
   });
 
   mainWindow.on('show', () => {
-    islandTopmostGuard.assertOnTop({ forceReassert: true });
+    islandTopmostGuard.assertOnTop({ forceReassert: false });
   });
 
   mainWindow.on('restore', () => {
-    islandTopmostGuard.assertOnTop({ forceReassert: true });
+    islandTopmostGuard.assertOnTop({ forceReassert: false });
   });
 
   mainWindow.on('closed', () => {
@@ -3514,7 +3103,7 @@ function createWindow() {
     requestOverlayFramelessEnforcement();
     if (!mainWindow.isVisible()) {
       mainWindow.showInactive();
-      islandTopmostGuard.assertOnTop({ forceReassert: true });
+      islandTopmostGuard.assertOnTop({ forceReassert: false });
       try { mainWindow.webContents.send('island-revealed'); } catch {}
     }
   };
@@ -3538,12 +3127,22 @@ function createWindow() {
   });
 
   const distHtml = path.join(__dirname, '../dist/index.html');
-  if (process.env.VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
-  } else if (fs.existsSync(distHtml)) {
-    mainWindow.loadFile(distHtml);
-  } else {
-    mainWindow.loadURL('http://localhost:5173');
+  loadWindowRenderer(mainWindow, {
+    isPackaged: app.isPackaged,
+    envUrl: process.env.VITE_DEV_SERVER_URL,
+    distHtmlPath: distHtml,
+  }).catch(() => {});
+
+  if (!app.isPackaged && !distAutoReloader) {
+    distAutoReloader = createDistAutoReloader({
+      isPackaged: app.isPackaged,
+      distHtmlPath: distHtml,
+      getWindows: () => [mainWindow, settingsWindow],
+      onReload: (count) => {
+        console.log(`↻ dist/index.html güncellendi — ${count} pencere otomatik yenilendi.`);
+      },
+    });
+    distAutoReloader.start();
   }
 }
 
@@ -3612,7 +3211,7 @@ const islandTopmostGuard = createIslandTopmostGuard({
     !isIslandManuallyHidden &&
     !isSystemLockedOrSuspended,
   level: 'screen-saver',
-  intervalMs: 2000,
+  intervalMs: 5000,
 });
 let gameModeSettingsWasVisible = false;
 let rawGameDetected = false;
@@ -3718,7 +3317,9 @@ function startBackgroundPolling() {
     isMediaPlaying: Boolean(lastMediaState && lastMediaState.hasSession && lastMediaState.isPlaying),
   });
   if (!agentHistoryPollTimer) {
-    loadLocalAiHistory();
+    setTimeout(() => {
+      try { loadLocalAiHistory(); } catch {}
+    }, 900);
     agentHistoryPollTimer = setInterval(() => loadLocalAiHistory(), pollCadence.agentHistoryDelayMs);
   }
   scheduleNextMediaPoll(100);
@@ -3888,7 +3489,7 @@ function setGameModeActive(active) {
         mainWindow.showInactive();
       }
       islandTopmostGuard.start();
-      islandTopmostGuard.scheduleReassert([0, 150]);
+      islandTopmostGuard.scheduleReassert([0, 150], { forceReassert: true });
     } catch {}
     mainWindow.webContents.send('game-mode-change', false);
   }
@@ -3940,6 +3541,7 @@ function finalizeSystemNotification(ev, toastMeta = {}) {
       .catch(() => {});
   }
   const isEmail = /gmail|outlook|mail|posta/i.test(`${ev.app || ''} ${ev.appId || ''} ${ev.title || ''}`);
+  const isExplicitGmail = /gmail/i.test(`${ev.app || ''} ${ev.appId || ''}`);
   if (isEmail && localGoogleState.connected) {
     localGoogleState.mailCounts.primary = (localGoogleState.mailCounts.primary || 0) + 1;
     localGoogleState.mailCounts.unreadTotal = (localGoogleState.mailCounts.unreadTotal || 0) + 1;
@@ -3964,31 +3566,44 @@ function finalizeSystemNotification(ev, toastMeta = {}) {
     const retryTitle = String(ev.title || '');
     const retryBody = String(ev.body || '');
     const retryApp = String(ev.app || '');
-    setTimeout(() => {
-      try {
-        const lateMeta = lookupWindowsToastLaunchPayload({
-          id: retryId,
-          appId: retryAppId,
-          title: retryTitle,
-          body: retryBody,
-        });
-        if (lateMeta.launch || lateMeta.protocolUrl || lateMeta.localFilePath) {
-          rememberNotificationPayload(retryId, lateMeta);
-          if (lateMeta.matchedByExactId) {
-            getNotificationDedupeGuard().rememberLateMetadata({
-              id: retryId,
-              app: retryApp,
-              appId: retryAppId,
-              toastLaunch: lateMeta.launch || '',
-            });
+    const runLateLookup = (delayMs, nextDelayMs = 0) => {
+      setTimeout(() => {
+        try {
+          const lateMeta = lookupWindowsToastLaunchPayload({
+            id: retryId,
+            appId: retryAppId,
+            title: retryTitle,
+            body: retryBody,
+          });
+          if (lateMeta.launch || lateMeta.protocolUrl || lateMeta.localFilePath) {
+            rememberNotificationPayload(retryId, lateMeta);
+            if (lateMeta.matchedByExactId) {
+              getNotificationDedupeGuard().rememberLateMetadata({
+                id: retryId,
+                app: retryApp,
+                appId: retryAppId,
+                toastLaunch: lateMeta.launch || '',
+              });
+            }
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('windows-notification-meta-update', {
+                id: retryId,
+                targetUrl: lateMeta.protocolUrl || '',
+                toastLaunch: lateMeta.launch || '',
+                toastActivationType: lateMeta.activationType || '',
+              });
+            }
+          } else if (nextDelayMs > 0) {
+            runLateLookup(nextDelayMs, 0);
           }
-        }
-      } catch {}
-    }, 400);
+        } catch {}
+      }, delayMs);
+    };
+    runLateLookup(350, 850);
   }
   mainWindow.webContents.send('windows-notification', {
     id: ev.id,
-    app: isEmail ? 'Gmail' : ev.app || 'Windows',
+    app: isExplicitGmail ? 'Gmail' : ev.app || 'Windows',
     appId: ev.appId || '',
     logo: ev.logo || '',
     sender: ev.sender || '',
@@ -4078,6 +3693,13 @@ function startSystemWatcher(options = {}) {
     );
     let fellBackToPs = false;
     systemWatcherProc = proc;
+    systemWatcherUnified = Boolean(launch.unified);
+    if (systemWatcherUnified) {
+      setTimeout(() => {
+        try { syncPeekWatcherState(); } catch {}
+        try { syncWindowsOsdSuppressorBackground(); } catch {}
+      }, 150);
+    }
     try { proc.stdin?.on?.('error', ignoreBrokenPipeError); } catch {}
     try { proc.stdout?.on?.('error', ignoreBrokenPipeError); } catch {}
     let buffer = '';
@@ -4092,6 +3714,32 @@ function startSystemWatcher(options = {}) {
         if (!trimmed.startsWith('{')) continue;
         try {
           const ev = JSON.parse(trimmed);
+          if (ev.event === 'peek-text') {
+            peekWatcher?.handleWatcherLine?.(trimmed);
+            continue;
+          }
+          if (ev.event === 'notif-cmd-result') {
+            const seqNum = Number(ev.seq);
+            const pending = pendingNotifCommands.get(seqNum);
+            if (pending) {
+              clearTimeout(pending.timer);
+              pendingNotifCommands.delete(seqNum);
+              pending.resolve(ev);
+            }
+            continue;
+          }
+          if (ev.event === 'osd-action' && typeof ev.action === 'string') {
+            unifiedOsdState.interceptedCount += 1;
+            handleInterceptedOsdKeyAction(ev.action);
+            continue;
+          }
+          if (ev.event === 'osd-status') {
+            unifiedOsdState.active = Boolean(ev.active);
+            if (settingsWindow && !settingsWindow.isDestroyed()) {
+              try { settingsWindow.webContents.send('windows-osd-status-update', { ...unifiedOsdState }); } catch {}
+            }
+            continue;
+          }
           if (ev.event === 'game-mode') {
             rawGameDetected = Boolean(ev.active);
             syncGameModeState();
@@ -4100,7 +3748,7 @@ function startSystemWatcher(options = {}) {
           if (ev.event === 'app-context') {
             if (mainWindow && !mainWindow.isDestroyed()) {
               if (!gameModeActive) {
-                islandTopmostGuard.scheduleReassert([0, 120]);
+                islandTopmostGuard.scheduleReassert([0], { forceReassert: false });
               }
               mainWindow.webContents.send('app-context', {
                 app: ev.app || '',
@@ -4302,7 +3950,10 @@ function startSystemWatcher(options = {}) {
       }
     });
     proc.on('error', () => {
-      if (systemWatcherProc === proc) systemWatcherProc = null;
+      if (systemWatcherProc === proc) {
+        systemWatcherProc = null;
+        systemWatcherUnified = false;
+      }
       if (!fellBackToPs && launch.mode === 'native') {
         fellBackToPs = true;
         startSystemWatcher({ preferPowerShell: true });
@@ -4311,7 +3962,10 @@ function startSystemWatcher(options = {}) {
       scheduleSystemWatcherRestart();
     });
     proc.on('exit', () => {
-      if (systemWatcherProc === proc) systemWatcherProc = null;
+      if (systemWatcherProc === proc) {
+        systemWatcherProc = null;
+        systemWatcherUnified = false;
+      }
       scheduleSystemWatcherRestart();
     });
   } catch {
@@ -4321,6 +3975,7 @@ function startSystemWatcher(options = {}) {
 
 app.on('will-quit', () => {
   isAppQuitting = true;
+  try { distAutoReloader?.stop?.(); } catch {}
   islandTopmostGuard.dispose();
   try { windowsOsdSuppressor?.stop?.(); } catch {}
   try { notificationDedupeGuard?.flush?.(); } catch {}
@@ -4356,10 +4011,7 @@ app.on('will-quit', () => {
     try { operatorBridge.stop(); } catch {}
   }
   // [/Bedo Operator]
-  if (speechWorkerProc) {
-    try { speechWorkerProc.kill(); } catch {}
-    speechWorkerProc = null;
-  }
+  warmSpeechWorker.stop();
   if (peekWatcher) {
     try { peekWatcher.stop(); } catch {}
   }
@@ -4474,41 +4126,100 @@ app.whenReady().then(() => {
     });
   } catch {}
   loadSettingsFromDisk();
-  syncWindowsUserGpuPreference({
-    execPath: process.execPath,
-    gpuPreference: userSettings.gpuPreference,
-  }).catch(() => {});
-  try {
-    const initialBannerStatus = getWindowsBannerSuppressor().getStatusSync();
-    if (userSettings.suppressWindowsBanners || initialBannerStatus.active) {
-      syncWindowsBannerSuppressorBackground();
-    }
-  } catch {}
-  try {
-    if (userSettings.suppressWindowsOsd) {
-      syncWindowsOsdSuppressorBackground();
-    }
-  } catch {}
   try {
     const readyPy = getAvailablePythonExe(app.getPath('userData'));
     if (readyPy) process.env.BEDO_BOOTSTRAP_PYTHON = readyPy;
   } catch {}
-  ensureDesktopShortcutOnce();
-  setupAutoUpdater();
-  applyStartWithWindows(userSettings.startWithWindows !== false);
-  loadSavedGoogleSession();
+
+  // Phase 0 (t=0ms): Critical path only — paint the Dynamic Island immediately with zero main-thread stutter.
   createWindow();
-  // [Bedo Operator]
-  getOperatorBridge();
-  // [/Bedo Operator]
   createTray();
+  ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
+  startCursorHoverWatcher();
+  seedNotificationDedupeBaseline(5000);
+
   if (!userSettings.onboardingCompleted) {
     setTimeout(() => {
       try { openOrFocusSettingsWindow('home'); } catch {}
     }, 650);
   }
-  const agentStatus = getAgentIntegrationStatus();
-  if (agentStatus.codexConnected || agentStatus.antigravityConnected || agentStatus.claudeConnected) startLocalAgentServers();
+
+  // Phase 1 (t=350ms): Core watchers after first frame has painted cleanly.
+  setTimeout(() => {
+    startSystemWatcher();
+    try {
+      if (userSettings.suppressWindowsOsd) {
+        syncWindowsOsdSuppressorBackground();
+      }
+    } catch {}
+    // [Bedo Operator]
+    getOperatorBridge();
+    // [/Bedo Operator]
+  }, 350);
+
+  // Phase 2 (t=1200ms): Secondary bridges & integrations after startup eye animation settles.
+  setTimeout(() => {
+    try { loadSavedGoogleSession(); } catch {}
+    try {
+      const agentStatus = getAgentIntegrationStatus();
+      if (agentStatus.codexConnected || agentStatus.antigravityConnected || agentStatus.claudeConnected) {
+        startLocalAgentServers();
+      }
+    } catch {}
+    try {
+      const initialBannerStatus = getWindowsBannerSuppressor().getStatusSync();
+      if (userSettings.suppressWindowsBanners || initialBannerStatus.active) {
+        syncWindowsBannerSuppressorBackground();
+      }
+    } catch {}
+    // Start elevated GHelper bridge pipe listener only if G-Helper is installed on this PC
+    if (isGHelperInstalled()) try {
+      ghelperBridgeClient = new GHelperBridgeClient({
+        onToast: (toast) => {
+          if (!mainWindow || mainWindow.isDestroyed() || !isGameOptHudAllowed()) return;
+          if (gameModeActive) showWindowForGameModeOverlay();
+          mainWindow.webContents.send('system-hud', {
+            type: 'ghelper',
+            value: 0,
+            ghelper: toast,
+            isInit: false,
+          });
+        },
+        onStatus: (status) => {
+          if (!mainWindow || mainWindow.isDestroyed()) return;
+          mainWindow.webContents.send('ghelper-status-update', status);
+        },
+      });
+      ghelperBridgeClient.start();
+      powerMonitor.on('on-battery', () => {
+        ghelperBridgeClient?.notifyPowerChange();
+      });
+      powerMonitor.on('on-ac', () => {
+        ghelperBridgeClient?.notifyPowerChange();
+      });
+    } catch (err) {
+      console.warn('[Main] GHelper pipe bridge setup error:', err.message);
+    }
+  }, 1200);
+
+  // Phase 3 (t=12000ms): Sync registry/shortcut/updater housekeeping well after launch,
+  // and skip synchronous reg.exe if the user is actively hovering/expanding the island.
+  const runDeferredHousekeeping = () => {
+    if (isHoveringNotch || currentModeKey === 'expanded') {
+      setTimeout(runDeferredHousekeeping, 4000);
+      return;
+    }
+    syncWindowsUserGpuPreference({
+      execPath: process.execPath,
+      gpuPreference: userSettings.gpuPreference,
+    }).catch(() => {});
+    try { applyStartWithWindows(userSettings.startWithWindows !== false); } catch {}
+    try { ensureDesktopShortcutOnce(); } catch {}
+    try { setupAutoUpdater(); } catch {}
+  };
+  setTimeout(runDeferredHousekeeping, 12000);
+
+  // Phase 4 (t=4500ms): Background Python runtime bootstrap & voice service.
   setTimeout(() => {
     ensurePythonRuntimeBackground(app.getPath('userData'), (status) => {
       if (settingsWindow && !settingsWindow.isDestroyed()) {
@@ -4532,40 +4243,6 @@ app.whenReady().then(() => {
       }
     }).catch(() => {});
   }, 4500);
-
-ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
-  startCursorHoverWatcher();
-  seedNotificationDedupeBaseline(5000);
-  startSystemWatcher();
-
-  // Start elevated GHelper bridge pipe listener only if G-Helper is installed on this PC
-  if (isGHelperInstalled()) try {
-    ghelperBridgeClient = new GHelperBridgeClient({
-      onToast: (toast) => {
-        if (!mainWindow || mainWindow.isDestroyed() || !isGameOptHudAllowed()) return;
-        if (gameModeActive) showWindowForGameModeOverlay();
-        mainWindow.webContents.send('system-hud', {
-          type: 'ghelper',
-          value: 0,
-          ghelper: toast,
-          isInit: false,
-        });
-      },
-      onStatus: (status) => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        mainWindow.webContents.send('ghelper-status-update', status);
-      },
-    });
-    ghelperBridgeClient.start();
-    powerMonitor.on('on-battery', () => {
-      ghelperBridgeClient?.notifyPowerChange();
-    });
-    powerMonitor.on('on-ac', () => {
-      ghelperBridgeClient?.notifyPowerChange();
-    });
-  } catch (err) {
-    console.warn('[Main] GHelper pipe bridge setup error:', err.message);
-  }
 
   // Automatically ensure the elevated G-Helper bridge background task is running on startup
   let ghelperTaskKnownMissing = false;
@@ -4603,7 +4280,7 @@ ipcMain.handle('get-python-bootstrap-status', () => getPythonBootstrapStatus());
     if (!gameModeActive) {
       startBackgroundPolling();
       islandTopmostGuard.start();
-      islandTopmostGuard.scheduleReassert([0, 200, 600], { revealIfHidden: true });
+      islandTopmostGuard.scheduleReassert([0, 250], { forceReassert: true, revealIfHidden: true });
     }
     seedNotificationDedupeBaseline(15000);
     if (!systemWatcherProc || systemWatcherProc.killed || systemWatcherProc.exitCode !== null) {
@@ -4696,6 +4373,7 @@ ipcMain.handle('get-windows-banner-status', async () => {
 });
 
 ipcMain.handle('get-windows-osd-status', async () => {
+  if (isUnifiedHelperRunning()) return { ...unifiedOsdState };
   return getWindowsOsdSuppressor().getStatus();
 });
 
@@ -5083,137 +4761,13 @@ ipcMain.handle('copy-note-attachment', (_event, payload = {}) => {
   return false;
 });
 
-let speechWorkerProc = null;
-let speechWorkerQueue = [];
-let speechWorkerBuffer = '';
+const warmSpeechWorker = createWarmSpeechWorker({
+  resolvePythonExe: () => getAvailablePythonExe(app.getPath('userData')) || 'python',
+  onPipeError: ignoreBrokenPipeError,
+});
 
 function transcribeWithWarmPythonWorker(wavPath, lang) {
-  return new Promise((resolve) => {
-    if (!speechWorkerProc || speechWorkerProc.killed || !speechWorkerProc.stdin || !speechWorkerProc.stdin.writable) {
-      const workerCode = [
-        'import sys, json',
-        'sr = None',
-        'sr_rec = None',
-        'whisper_model = None',
-        'whisper_init_err = None',
-        'try:',
-        '    import speech_recognition as _sr',
-        '    sr = _sr',
-        '    sr_rec = _sr.Recognizer()',
-        'except Exception:',
-        '    pass',
-        'def get_whisper():',
-        '    global whisper_model, whisper_init_err',
-        '    if whisper_model is not None:',
-        '        return whisper_model',
-        '    if whisper_init_err is not None:',
-        '        return None',
-        '    try:',
-        '        from faster_whisper import WhisperModel',
-        '        whisper_model = WhisperModel("tiny", device="cpu", compute_type="int8")',
-        '        return whisper_model',
-        '    except Exception as e:',
-        '        whisper_init_err = str(e)',
-        '        return None',
-        'for line in sys.stdin:',
-        '    line = line.strip()',
-        '    if not line:',
-        '        continue',
-        '    parts = line.split("|", 1)',
-        '    wav_path = parts[0]',
-        '    lang = parts[1] if len(parts) > 1 else "tr-TR"',
-        '    short_lang = lang.split("-")[0].lower() if lang else "tr"',
-        '    try:',
-        '        wm = get_whisper()',
-        '        if wm is not None:',
-        '            segs, _ = wm.transcribe(wav_path, language=short_lang, beam_size=1, vad_filter=False)',
-        '            txt = " ".join(s.text.strip() for s in segs if s.text).strip()',
-        '            if txt:',
-        '                print(json.dumps({"ok": True, "text": txt}, ensure_ascii=False), flush=True)',
-        '            else:',
-        '                print(json.dumps({"ok": False, "error": "Konuşma algılanamadı."}), flush=True)',
-        '            continue',
-        '        if sr is not None and sr_rec is not None:',
-        '            with sr.AudioFile(wav_path) as src:',
-        '                audio = sr_rec.record(src)',
-        '            txt = sr_rec.recognize_google(audio, language=lang)',
-        '            print(json.dumps({"ok": True, "text": txt}, ensure_ascii=False), flush=True)',
-        '            continue',
-        '        err = whisper_init_err or "faster-whisper veya SpeechRecognition yüklü değil."',
-        '        print(json.dumps({"ok": False, "error": err}), flush=True)',
-        '    except Exception as e:',
-        '        if sr is not None and isinstance(e, sr.UnknownValueError):',
-        '            print(json.dumps({"ok": False, "error": "Konuşma algılanamadı."}), flush=True)',
-        '        else:',
-        '            print(json.dumps({"ok": False, "error": str(e)}), flush=True)',
-      ].join('\n');
-
-      const pythonCmd = getAvailablePythonExe(app.getPath('userData')) || 'python';
-      speechWorkerProc = spawn(pythonCmd, ['-u', '-c', workerCode], {
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'ignore'],
-      });
-      speechWorkerBuffer = '';
-      try { speechWorkerProc.stdin?.on?.('error', ignoreBrokenPipeError); } catch {}
-      try { speechWorkerProc.stdout?.on?.('error', ignoreBrokenPipeError); } catch {}
-      speechWorkerProc.stdout.setEncoding('utf8');
-      speechWorkerProc.stdout.on('data', (chunk) => {
-        speechWorkerBuffer += chunk;
-        const lines = speechWorkerBuffer.split('\n');
-        speechWorkerBuffer = lines.pop() || '';
-        for (const raw of lines) {
-          const item = speechWorkerQueue.shift();
-          if (!item) continue;
-          try {
-            item.resolve(JSON.parse(raw));
-          } catch {
-            item.resolve({ ok: false, error: 'Ses yazıya dökülemedi.' });
-          }
-        }
-      });
-      speechWorkerProc.on('error', () => {
-        speechWorkerProc = null;
-        while (speechWorkerQueue.length) {
-          const item = speechWorkerQueue.shift();
-          item?.resolve({ ok: false, error: 'Sesli dikte için sistemde Python bulunamadı.' });
-        }
-      });
-      speechWorkerProc.on('exit', () => {
-        speechWorkerProc = null;
-        while (speechWorkerQueue.length) {
-          const item = speechWorkerQueue.shift();
-          item?.resolve({ ok: false, error: 'Ses çalışanı kapandı.' });
-        }
-      });
-    }
-
-    let settled = false;
-    const entry = {
-      resolve: (res) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(res);
-      },
-    };
-
-    const timer = setTimeout(() => {
-      const idx = speechWorkerQueue.indexOf(entry);
-      if (idx !== -1) {
-        speechWorkerQueue.splice(idx, 1);
-      }
-      entry.resolve({ ok: false, error: 'Ses çözme zaman aşımına uğradı.' });
-    }, 20000);
-
-    speechWorkerQueue.push(entry);
-    try {
-      speechWorkerProc.stdin.write(`${wavPath}|${lang}\n`);
-    } catch {
-      const idx = speechWorkerQueue.indexOf(entry);
-      if (idx !== -1) speechWorkerQueue.splice(idx, 1);
-      entry.resolve({ ok: false, error: 'Ses yazıya dökülemedi.' });
-    }
-  });
+  return warmSpeechWorker.transcribe(wavPath, lang);
 }
 
 ipcMain.handle('transcribe-audio', async (_event, payload = {}) => {
@@ -5512,6 +5066,7 @@ function lookupWindowsToastLaunchPayload({ id, appId, title, body, exactIdOnly =
     localFilePath: '',
     fallbackUrl: '',
     matchedByExactId: false,
+    existsInActionCenter: false,
   };
   if (process.platform !== 'win32') return empty;
   let DatabaseSync;
@@ -5534,26 +5089,22 @@ function lookupWindowsToastLaunchPayload({ id, appId, title, body, exactIdOnly =
       }
     }
     db = new DatabaseSync(tmpBase, { open: true });
-    const decodePayload = (val) => {
-      if (!val) return '';
-      if (typeof val === 'string') return val;
-      if (Buffer.isBuffer(val) || val instanceof Uint8Array) {
-        return Buffer.from(val).toString('utf8');
-      }
-      return String(val);
-    };
 
+    let existsInActionCenter = false;
     const numericId = /^\d+$/.test(String(id || '').trim()) ? Number(String(id).trim()) : null;
     if (numericId !== null && Number.isSafeInteger(numericId)) {
       const row = db.prepare('SELECT Payload FROM Notification WHERE Id = ? LIMIT 1').get(numericId);
-      const parsed = parseToastPayloadXml(decodePayload(row?.Payload));
-      if (parsed.launch || parsed.protocolUrl || parsed.localFilePath) {
-        return { ...parsed, matchedByExactId: true };
+      if (row) {
+        existsInActionCenter = true;
+        const parsed = parseToastPayloadXml(decodeToastPayloadBuffer(row?.Payload));
+        if (parsed.launch || parsed.protocolUrl || parsed.localFilePath) {
+          return { ...parsed, matchedByExactId: true, existsInActionCenter: true };
+        }
       }
     }
 
     if (exactIdOnly) {
-      return empty;
+      return { ...empty, existsInActionCenter };
     }
 
     const cleanAppId = String(appId || '').trim();
@@ -5565,14 +5116,19 @@ function lookupWindowsToastLaunchPayload({ id, appId, title, body, exactIdOnly =
         .all(cleanAppId);
       const hasCriteria = Boolean(String(title || '').trim() || String(body || '').trim());
       for (const r of rows) {
-        const xml = decodePayload(r?.Payload);
+        const xml = decodeToastPayloadBuffer(r?.Payload);
+        const matchesThisNotif = !hasCriteria || toastXmlMatchesNotification(xml, { title, body });
+        if (matchesThisNotif) {
+          existsInActionCenter = true;
+        }
         const parsed = parseToastPayloadXml(xml);
         if (!parsed.launch && !parsed.protocolUrl && !parsed.localFilePath) continue;
-        if (!hasCriteria || toastXmlMatchesNotification(xml, { title, body })) {
-          return { ...parsed, matchedByExactId: false };
+        if (matchesThisNotif) {
+          return { ...parsed, matchedByExactId: false, existsInActionCenter: true };
         }
       }
     }
+    return { ...empty, existsInActionCenter };
   } catch {
     return empty;
   } finally {
@@ -5581,7 +5137,6 @@ function lookupWindowsToastLaunchPayload({ id, appId, title, body, exactIdOnly =
       try { if (fs.existsSync(tmpBase + ext)) fs.unlinkSync(tmpBase + ext); } catch {}
     }
   }
-  return empty;
 }
 
 const resolvedToastClsidCache = new Map();
@@ -5602,6 +5157,46 @@ function resolveToastActivatorClsid(appId) {
   } catch {
     return '';
   }
+}
+
+const pendingNotifCommands = new Map();
+let notifCmdSeqCounter = 1;
+
+function encodeB64Utf8(val) {
+  const str = String(val || '');
+  return str ? Buffer.from(str, 'utf8').toString('base64') : '';
+}
+
+function runNativeNotifCommand(prefix, payload, timeoutMs = 3500) {
+  const canUseNative = Boolean(
+    systemWatcherUnified &&
+    systemWatcherProc &&
+    !systemWatcherProc.killed &&
+    systemWatcherProc.exitCode === null &&
+    systemWatcherProc.stdin &&
+    !systemWatcherProc.stdin.destroyed
+  );
+  if (!canUseNative) return Promise.resolve(null);
+
+  const seq = notifCmdSeqCounter++;
+  if (notifCmdSeqCounter > 1000000) notifCmdSeqCounter = 1;
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      if (!pendingNotifCommands.has(seq)) return;
+      pendingNotifCommands.delete(seq);
+      resolve(null);
+    }, timeoutMs);
+
+    pendingNotifCommands.set(seq, { resolve, timer });
+    try {
+      systemWatcherProc.stdin.write(`${prefix}:${seq}:${payload}\n`);
+    } catch {
+      clearTimeout(timer);
+      pendingNotifCommands.delete(seq);
+      resolve(null);
+    }
+  });
 }
 
 function runPowerShellJsonScript(scriptName, namedParams = {}, timeoutMs = 6000) {
@@ -5647,8 +5242,11 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
       /\b(chrome|edge|brave|comet|firefox|opera|vivaldi|arc|zen)\b/i.test(appName);
 
     const cachedToastMeta = notifId ? notificationPayloadCache.get(notifId) || null : null;
+    const hasCachedPayload = Boolean(
+      cachedToastMeta?.launch || cachedToastMeta?.protocolUrl || cachedToastMeta?.localFilePath
+    );
     const dbToastMeta =
-      cleanAppId && !/[\r\n\0"<>|&^;]/.test(cleanAppId)
+      !hasCachedPayload && cleanAppId && !/[\r\n\0"<>|&^;]/.test(cleanAppId)
         ? lookupWindowsToastLaunchPayload({ id: notifId, appId: cleanAppId, title: notifTitle, body: notifBody })
         : null;
     const mergedXmlMeta = {
@@ -5675,11 +5273,22 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
       ? resolveShortcutExecutableName(cleanAppId, appName, getStartMenuShortcuts())
       : '';
 
-    const ensureAppWindowForeground = async (activatedPid = 0, delayMs = 140) => {
+    const ensureAppWindowForeground = async (activatedPid = 0, delayMs = 90) => {
       if (!focusSource && !activatedPid) return;
       if (delayMs > 0) {
         await new Promise((r) => setTimeout(r, delayMs));
       }
+      const nativeRaisePayload = [
+        encodeB64Utf8(resolvedProcessHint),
+        encodeB64Utf8(appName),
+        encodeB64Utf8(notifTitle),
+        String(activatedPid > 0 ? activatedPid : 0),
+        encodeB64Utf8(notifBody),
+        '1',
+      ].join('|');
+      const nativeRaised = await runNativeNotifCommand('notif-raise', nativeRaisePayload, 900);
+      if (nativeRaised?.ok) return;
+
       await runPowerShellJsonScript(
         'win-focus-media.ps1',
         {
@@ -5692,6 +5301,7 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
           TargetPid: activatedPid > 0 ? activatedPid : '',
           NotificationMode: true,
           FocusOnly: true,
+          SkipIfAppForeground: true,
         },
         4500
       );
@@ -5702,7 +5312,7 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
       try {
         await shell.openExternal(plan.protocolUrl);
         if (focusSource && (isBrowserApp || !/^https?:\/\//i.test(plan.protocolUrl))) {
-          await ensureAppWindowForeground(0, 140);
+          await ensureAppWindowForeground(0, 90);
         }
         return true;
       } catch {}
@@ -5716,29 +5326,42 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
       } catch {}
     }
 
-    // 2. Native Windows Toast Activation:
+    // 2. Native Windows Toast Activation (precompiled in bedo-win-helper.exe ~15-40ms, PowerShell fallback):
     //    - Win32 & Packaged MSIX COM INotificationActivationCallback (WhatsApp, Teams, Outlook, Chrome/Edge/Brave/Comet/Firefox, System Toasts)
-    //    - UWP/MSIX IApplicationActivationManager::ActivateApplication fallback (Telegram Store, Claude, Codex, Store apps)
+    //    - UWP/MSIX IApplicationActivationManager fallback (Store apps)
     if (cleanAppId && !/[\r\n\0"<>|&^;]/.test(cleanAppId)) {
       const clsid = resolveToastActivatorClsid(cleanAppId);
-      const shouldTryNativeActivator =
-        Boolean(plan.invokedArgs) ||
-        plan.isPackaged ||
-        (Boolean(clsid) && !isBrowserApp);
+      const shouldTryNativeActivator = shouldTryNativeComActivation({
+        appId: cleanAppId,
+        invokedArgs: plan.invokedArgs,
+        isPackaged: plan.isPackaged,
+        shortcutClsid: clsid,
+        isBrowserApp,
+      });
       if (shouldTryNativeActivator) {
         const invokedArgsBase64 = plan.invokedArgs
           ? Buffer.from(plan.invokedArgs, 'utf8').toString('base64')
           : '';
-        const comRes = await runPowerShellJsonScript(
-          'win-activate-notification.ps1',
-          {
-            Clsid: clsid,
-            AppId: cleanAppId,
-            InvokedArgsBase64: invokedArgsBase64,
-            TimeoutMs: 2500,
-          },
-          6500
-        );
+        const nativeComPayload = [
+          encodeB64Utf8(clsid),
+          encodeB64Utf8(cleanAppId),
+          invokedArgsBase64,
+          '0',
+          '2500',
+        ].join('|');
+        let comRes = await runNativeNotifCommand('notif-com', nativeComPayload, 3200);
+        if (comRes === null) {
+          comRes = await runPowerShellJsonScript(
+            'win-activate-notification.ps1',
+            {
+              Clsid: clsid,
+              AppId: cleanAppId,
+              InvokedArgsBase64: invokedArgsBase64,
+              TimeoutMs: 2500,
+            },
+            6500
+          );
+        }
         if (comRes?.ok) {
           if (comRes.clsid && cleanAppId) {
             setBoundedMapEntry(
@@ -5749,8 +5372,8 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
             );
           }
           // Already-open (minimized or background) apps often switch chats/tabs in-place without
-          // winning Windows' foreground lock; ensure the activated app window is raised to front.
-          await ensureAppWindowForeground(Number(comRes.pid) || 0, 140);
+          // winning Windows' foreground lock; raise the app only if it is not already foreground.
+          await ensureAppWindowForeground(Number(comRes.pid) || 0, 110);
           return true;
         }
       }
@@ -5764,8 +5387,22 @@ ipcMain.handle('open-notification-target', async (_event, target = {}) => {
       } catch {}
     }
 
-    // 4. Focus already-open window / matching browser tab (NotificationMode prevents music-tab hijacking)
+    // 4. Instant native multi-window focus for desktop apps (~15ms, zero Windows Notification Center popup),
+    //    and UIA tab-matching via win-focus-media.ps1 for browser apps or when native raise didn't match.
     if (focusSource) {
+      if (!isBrowserApp) {
+        const directRaisePayload = [
+          encodeB64Utf8(resolvedProcessHint),
+          encodeB64Utf8(appName),
+          encodeB64Utf8(notifTitle),
+          '0',
+          encodeB64Utf8(notifBody),
+          '0',
+        ].join('|');
+        const directRaised = await runNativeNotifCommand('notif-raise', directRaisePayload, 900);
+        if (directRaised?.ok) return true;
+      }
+
       const focusRes = await runPowerShellJsonScript('win-focus-media.ps1', {
         SourceApp: focusSource,
         AppName: appName,
@@ -6104,7 +5741,7 @@ const memoryHygiene = createMemoryHygieneController({
       if (global.gc) global.gc();
     } catch {}
   },
-  idleDelayMs: 30000,
+  idleDelayMs: 15000,
 });
 
 ipcMain.handle('get-memory-diagnostics', () =>
@@ -6447,27 +6084,7 @@ ipcMain.handle('get-radio-states', async () => {
 });
 
 ipcMain.handle('scan-wifi-networks', async () => {
-  return new Promise((resolve) => {
-    execFile(
-      'powershell.exe',
-      ['-WindowStyle', 'Hidden', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', resolveScriptPath('win-wifi-scan.ps1'), '-Action', 'Scan'],
-      { windowsHide: true, timeout: 12000 },
-      (err, stdout) => {
-        try {
-          const result = JSON.parse((stdout || '').trim().split(/\r?\n/).pop());
-          if (err && result.success) return resolve({ success: false, networks: [], error: err.message });
-          if (result.error === 'WLAN_ACCESS_DENIED') {
-            result.error = 'Windows bu uygulamanın Wi-Fi ağ taramasına erişmesine izin vermedi. WLAN hizmetini ve uygulama izinlerini kontrol edin.';
-          } else if (result.error === 'WIFI_SCAN_FAILED') {
-            result.error = 'Wi-Fi ağları taranamadı. Kablosuz ağ hizmetinin çalıştığını kontrol edip yeniden deneyin.';
-          }
-          resolve(result);
-        } catch {
-          resolve({ success: false, networks: [], error: err?.message || 'Wi-Fi ağ taraması başarısız oldu.' });
-        }
-      }
-    );
-  });
+  return { success: false, networks: [], error: 'Wi-Fi taraması devre dışı.' };
 });
 
 ipcMain.handle('scan-bluetooth-devices', async () => {
@@ -7869,1430 +7486,49 @@ function fetchSingleRssIpv4(q, isTr) {
   });
 }
 
-// ======================= UNIVERSAL AGENTIC WEB RAG =======================
-// Zero domain-specific rules:
-// 1) Multi-provider LLM Query Planner (coreference, typo repair, multi-query TR+EN decomposition)
-// 2) Parallel Organic Web Search (Yahoo Web + Google News RSS + Wikipedia + live FX/Weather sensors)
-// 3) RRF + lexical + recency ranking + automatic 2nd-hop gap fill
-// 4) Deep Page Reader (JSON-LD structured schema + meta + table-aware BM25 passages + Jina SPA fallback)
-
-function httpsRequestTextIpv4(
-  urlStr,
-  { method = 'GET', headers = {}, body = null, timeoutMs = 4500, maxBytes = 600000, redirects = 4, cookies = '' } = {}
-) {
-  return new Promise((resolve) => {
-    let parsed;
-    try { parsed = new URL(urlStr); } catch { resolve({ ok: false, status: 0, text: '' }); return; }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      resolve({ ok: false, status: 0, text: '' });
-      return;
-    }
-    const transport = parsed.protocol === 'https:' ? https : http;
-    let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
-    const req = transport.request(
-      {
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-        path: parsed.pathname + parsed.search,
-        method,
-        family: 4,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7',
-          'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7',
-          'Accept-Encoding': 'identity',
-          ...(cookies ? { Cookie: cookies } : {}),
-          ...headers,
-        },
-        timeout: timeoutMs,
-      },
-      (res) => {
-        const status = res.statusCode || 0;
-        const setCookie = (res.headers['set-cookie'] || []).map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');
-        const mergedCookies = [cookies, setCookie].filter(Boolean).join('; ');
-        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location && redirects > 0) {
-          res.resume();
-          let nextUrl = '';
-          try { nextUrl = new URL(res.headers.location, urlStr).toString(); } catch {}
-          if (!nextUrl) { finish({ ok: false, status, text: '' }); return; }
-          httpsRequestTextIpv4(nextUrl, {
-            method: 'GET',
-            headers,
-            timeoutMs,
-            maxBytes,
-            redirects: redirects - 1,
-            cookies: mergedCookies,
-          }).then(finish);
-          return;
-        }
-        const ctype = String(res.headers['content-type'] || '');
-        const chunks = [];
-        let size = 0;
-        res.on('data', (c) => {
-          size += c.length;
-          if (size <= maxBytes) chunks.push(c);
-          else res.destroy();
-        });
-        const end = () =>
-          finish({
-            ok: status >= 200 && status < 300,
-            status,
-            ctype,
-            url: urlStr,
-            text: Buffer.concat(chunks).toString('utf8'),
-          });
-        res.on('end', end);
-        res.on('close', end);
-        res.on('error', end);
-      }
-    );
-    req.on('timeout', () => { req.destroy(); finish({ ok: false, status: 0, text: '' }); });
-    req.on('error', () => finish({ ok: false, status: 0, text: '' }));
-    if (body) req.write(body);
-    req.end();
-  });
-}
-
-const _NAMED_ENTITIES = {
-  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", mdash: '—', ndash: '–', rsquo: "'", lsquo: "'",
-  rdquo: '"', ldquo: '"', bull: '•', middot: '·', hellip: '…', tl: '₺', euro: '€', copy: '©',
-  Ccedil: 'Ç', ccedil: 'ç', Ouml: 'Ö', ouml: 'ö', Uuml: 'Ü', uuml: 'ü', Idot: 'İ', inodot: 'ı',
-  Gbreve: 'Ğ', gbreve: 'ğ', Scedil: 'Ş', scedil: 'ş',
-};
-
-function _decodeEntities(s) {
-  return String(s || '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&#(\d+);/g, (_, n) => {
-      const code = Number(n);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => {
-      const code = parseInt(n, 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&([a-zA-Z]+);/g, (full, name) => (_NAMED_ENTITIES[name] !== undefined ? _NAMED_ENTITIES[name] : full));
-}
-
-function _parseRssItems(xml, limit = 8) {
-  const out = [];
-  const re = /<item>([\s\S]*?)<\/item>/gi;
-  let m;
-  while ((m = re.exec(xml)) && out.length < limit) {
-    const b = m[1];
-    const pick = (tag) =>
-      _decodeEntities((new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i').exec(b) || [])[1] || '')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    const title = pick('title');
-    const link = pick('link');
-    if (!title || !link) continue;
-    out.push({
-      title,
-      link,
-      snippet: pick('description').slice(0, 340),
-      date: pick('pubDate'),
-    });
-  }
-  return out;
-}
-
-// Organic web search via tr.search.yahoo.com (serves both TR & global EN results without EU/GDPR consent wall)
-async function _searchYahooWeb(q) {
-  const r = await httpsRequestTextIpv4(`https://tr.search.yahoo.com/search?p=${encodeURIComponent(q)}&ei=UTF-8`, { timeoutMs: 4200, maxBytes: 450000 });
-  if (!r.ok || !r.text) return [];
-  // Abort immediately if any bot/challenge screen is detected (never bypass)
-  if (/verify you are human|recaptcha|cf-turnstile/i.test(r.text) && !r.text.includes('compText')) return [];
-
-  const out = [];
-  const blocks = r.text.split(/<div[^>]+class="[^"]*\balgo\b[^"]*"[^>]*>/i).slice(1);
-  for (let idx = 0; idx < blocks.length && out.length < 8; idx += 1) {
-    const b = blocks[idx];
-    const h3 = /<h3[^>]*>([\s\S]*?)<\/h3>/i.exec(b);
-    if (!h3) continue;
-    const hrefM = /href="([^"]+)"/i.exec(h3[1]) || /href="([^"]+)"/i.exec(b);
-    let link = hrefM ? _decodeEntities(hrefM[1]) : '';
-    const ru = /\/RU=([^/]+)\//i.exec(link);
-    if (ru) {
-      try { link = decodeURIComponent(ru[1]); } catch {}
-    }
-    if (!/^https?:\/\//i.test(link) || /yahoo\.com\/|bing\.com\/aclick|gemini\.yahoo/i.test(link)) continue;
-
-    const title = _decodeEntities(
-      h3[1]
-        .replace(/<span[^>]*class="[^"]*(?:d-ib|fc-obsidian|fz-ms|va-bot)[^"]*"[^>]*>[\s\S]*?<\/span>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-    ).replace(/\s+/g, ' ').trim();
-
-    const compM = /<div[^>]+class="[^"]*\bcompText\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(b);
-    const snippet = _decodeEntities((compM ? compM[1] : '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
-    if (!title) continue;
-
-    // Extract leading date hint like "18 Kas 2026 · " or "Nov 18, 2026 · "
-    const dateM = /^([0-9]{1,2}\s+[A-Za-zÇĞİÖŞÜçğıöşü]{3,10}\s+20\d{2}|[A-Za-z]{3,9}\s+[0-9]{1,2},\s*20\d{2})\s*[·•-]/u.exec(snippet);
-    out.push({
-      title,
-      link,
-      snippet: snippet.slice(0, 420),
-      date: dateM ? dateM[1] : '',
-      rank: out.length,
-      source: 'web',
-    });
-  }
-  return out;
-}
-
-async function _searchNewsRss(q, isTr) {
-  const hl = isTr ? 'hl=tr&gl=TR&ceid=TR:tr' : 'hl=en-US&gl=US&ceid=US:en';
-  const r = await httpsRequestTextIpv4(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${hl}`, { timeoutMs: 3500 });
-  if (!r.ok) return [];
-  const rawItems = r.text.split(/<item>/i).slice(1);
-  return _parseRssItems(r.text, 6).map((x, i) => {
-    const src = /<source[^>]*url="([^"]+)"[^>]*>([\s\S]*?)<\/source>/i.exec(rawItems[i] || '');
-    return {
-      ...x,
-      link: src ? src[1] : x.link,
-      newsLink: x.link,
-      publisher: src ? _decodeEntities(src[2]).trim() : '',
-      rank: i,
-      source: 'news',
-    };
-  });
-}
-
-async function _searchWikipedia(q, isTr) {
-  const host = isTr ? 'tr.wikipedia.org' : 'en.wikipedia.org';
-  const r = await httpsGetJsonIpv4(
-    `https://${host}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=2&format=json`,
-    { 'User-Agent': 'BedoDesktopAssistant/1.0' },
-    2800
-  );
-  const hits = r.ok ? r.json?.query?.search || [] : [];
-  return hits.map((h, i) => ({
-    title: `Wikipedia: ${h.title}`,
-    link: `https://${host}/wiki/${encodeURIComponent(String(h.title).replace(/ /g, '_'))}`,
-    snippet: _decodeEntities(String(h.snippet || '').replace(/<[^>]+>/g, '')),
-    rank: i,
-    source: 'wiki',
-  }));
-}
-
-function _extractStructuredHtmlFacts(html) {
-  const facts = [];
-  // 1. Meta description / og:description
-  const ogDesc =
-    /<meta[^>]+(?:property="og:description"|name="description")[^>]+content="([^"]{25,500})"/i.exec(html) ||
-    /<meta[^>]+content="([^"]{25,500})"[^>]+(?:property="og:description"|name="description")/i.exec(html);
-  if (ogDesc) {
-    facts.push(_decodeEntities(ogDesc[1]).replace(/\s+/g, ' ').trim());
-  }
-  // 2. Schema.org JSON-LD (prices, offers, dates, headlines, FAQs)
-  const ldRe = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let m;
-  let count = 0;
-  const walkLd = (node) => {
-    if (!node || count >= 8) return;
-    if (Array.isArray(node)) { node.forEach(walkLd); return; }
-    if (typeof node !== 'object') return;
-    const type = String(node['@type'] || '');
-    const parts = [];
-    if (node.name || node.headline) parts.push(String(node.name || node.headline).slice(0, 140));
-    if (node.datePublished) parts.push(`date=${String(node.datePublished).slice(0, 10)}`);
-    if (node.price !== undefined || node.lowPrice !== undefined) {
-      const p = node.price ?? node.lowPrice;
-      const hi = node.highPrice ? `–${node.highPrice}` : '';
-      const cur = node.priceCurrency || '';
-      parts.push(`price=${p}${hi} ${cur}`.trim());
-    }
-    if (type === 'Question' && node.name && node.acceptedAnswer?.text) {
-      parts.push(`Q: ${node.name} -> A: ${_decodeEntities(String(node.acceptedAnswer.text).replace(/<[^>]+>/g, ' ')).slice(0, 220)}`);
-    }
-    if (parts.length >= 2 || (parts.length === 1 && /price=|Q:/.test(parts[0]))) {
-      facts.push(parts.join(' | '));
-      count += 1;
-    }
-    if (node.offers) walkLd(node.offers);
-    if (node.mainEntity) walkLd(node.mainEntity);
-    if (node['@graph']) walkLd(node['@graph']);
-  };
-  while ((m = ldRe.exec(html)) && count < 8) {
-    try { walkLd(JSON.parse(m[1].trim())); } catch {}
-  }
-  return [...new Set(facts)].slice(0, 5).join('\n');
-}
-
-function _htmlToText(html) {
-  return _decodeEntities(
-    String(html || '')
-      .replace(/<(script|style|noscript|svg|nav|footer|form|iframe)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<\/t[dh]>/gi, ' | ')
-      .replace(/<(br|p|div|li|tr|h[1-6]|section|article)[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, ' ')
-  )
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n\s*\|\s*/g, '\n')
-    .replace(/\n\s*\n+/g, '\n')
-    .trim();
-}
-
-const _STOP = new Set([
-  'için', 'icin', 'en', 'kaç', 'kac', 'ne', 'neler', 'nedir', 'mi', 'mı', 'mu', 'mü', 'bir', 've', 'ile', 'bu', 'şu', 'da', 'de',
-  'ki', 'gibi', 'hangi', 'nasıl', 'bana', 'olan', 'olarak', 'daha', 'çok', 'var', 'yok',
-  'the', 'what', 'is', 'are', 'of', 'and', 'for', 'to', 'in', 'on', 'a', 'an', 'with', 'from', 'how', 'much',
-]);
-
-function _terms(q) {
-  return [
-    ...new Set(
-      String(q || '')
-        .toLocaleLowerCase('tr-TR')
-        .replace(/[^\p{L}\p{N}\s.-]/gu, ' ')
-        .split(/\s+/)
-        .filter((w) => w.length >= 2 && !_STOP.has(w))
-        .map((w) => (w.length > 6 && !/\d/.test(w) ? w.slice(0, 6) : w))
-    ),
-  ];
-}
-
-function _scoreText(text, terms) {
-  const low = String(text || '').toLocaleLowerCase('tr-TR');
-  let s = 0;
-  for (const t of terms) if (low.includes(t)) s += 1;
-  if (/\d/.test(low)) s += 0.35;
-  if (/(₺|\btl\b|\busd\b|\beur\b|\$|€)/i.test(low)) s += 0.25;
-  return s;
-}
-
-function _bestPassages(text, terms, maxChars = 1200) {
-  const paras = String(text || '')
-    .split(/\n+/)
-    .map((p) => p.trim())
-    .filter((p) => p.length >= 18 && p.length <= 1400);
-  const ranked = paras
-    .map((p, i) => ({ p, i, s: _scoreText(p, terms) }))
-    .filter((x) => x.s >= 1)
-    .sort((a, b) => b.s - a.s)
-    .slice(0, 5)
-    .sort((a, b) => a.i - b.i);
-  let out = '';
-  for (const r of ranked) {
-    if (out.length + r.p.length > maxChars) break;
-    out += `${r.p}\n`;
-  }
-  return out.trim();
-}
-
-async function _readPageUniversal(urlStr, allTerms) {
-  const r = await httpsRequestTextIpv4(urlStr, { timeoutMs: 3400, maxBytes: 650000 });
-  let structured = '';
-  let bodyPassages = '';
-  if (r.ok && /text\/html|text\/plain|application\/xhtml/i.test(r.ctype || '')) {
-    if (!/verify you are human|cf-turnstile|olağan dışı trafik/i.test(r.text.slice(0, 4000))) {
-      structured = _extractStructuredHtmlFacts(r.text);
-      const plain = _htmlToText(r.text);
-      bodyPassages = _bestPassages(plain, allTerms, 1000);
-      if (plain.length >= 220 || structured.length >= 80) {
-        return [structured, bodyPassages].filter(Boolean).join('\n').trim();
-      }
-    }
-  }
-  // Fallback for JS-rendered docs/blogs when direct HTML was empty (skip if site returned 401/403/429)
-  if (r.status !== 401 && r.status !== 403 && r.status !== 429) {
-    const jr = await httpsRequestTextIpv4(`https://r.jina.ai/${urlStr}`, { timeoutMs: 3500, maxBytes: 280000 });
-    if (jr.ok && jr.text && !/AuthenticationRequiredError|AbuseAlleviationError|<title>403/i.test(jr.text.slice(0, 600))) {
-      const mdPassages = _bestPassages(jr.text, allTerms, 1000);
-      if (mdPassages) return [structured, mdPassages].filter(Boolean).join('\n').trim();
-    }
-  }
-  return [structured, bodyPassages].filter(Boolean).join('\n').trim();
-}
-
-const _TR_MONTH_MAP = {
-  ocak: 0, şubat: 1, subat: 1, mart: 2, nisan: 3, mayıs: 4, mayis: 4, haziran: 5,
-  temmuz: 6, ağustos: 7, agustos: 7, eylül: 8, eylul: 8, ekim: 9, kasım: 10, kasim: 10, aralık: 11, aralik: 11,
-  oca: 0, şub: 1, sub: 1, mar: 2, nis: 3, may: 4, haz: 5, tem: 6, ağu: 7, agu: 7, eyl: 8, eki: 9, kas: 10, ara: 11,
-};
-
-function _parseFlexibleDateMs(dateStr) {
-  if (!dateStr) return NaN;
-  const direct = Date.parse(dateStr);
-  if (Number.isFinite(direct)) return direct;
-  const m = /(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})/u.exec(dateStr);
-  if (m) {
-    const mon = _TR_MONTH_MAP[m[2].toLocaleLowerCase('tr-TR')];
-    if (mon !== undefined) return Date.UTC(Number(m[3]), mon, Number(m[1]));
-  }
-  return NaN;
-}
-
-function _extractDomainLabel(urlStr) {
-  try {
-    return new URL(urlStr).hostname.replace(/^www\./i, '');
-  } catch {
-    return '';
-  }
-}
-
-async function _runSearchBatch(queries, isTr) {
-  const tasks = [];
-  queries.slice(0, 4).forEach((q, idx) => {
-    const cleanQ = String(q || '').trim();
-    if (!cleanQ) return;
-    const looksEn = /^[\x00-\x7F]+$/.test(cleanQ) && /\b(the|latest|release|price|schedule|vs|how|what|when|who)\b/i.test(cleanQ);
-    const useTr = looksEn ? false : isTr;
-    tasks.push(_searchYahooWeb(cleanQ).then((arr) => arr.map((x) => ({ ...x, qIdx: idx }))));
-    if (idx < 3) tasks.push(_searchNewsRss(cleanQ, useTr).then((arr) => arr.map((x) => ({ ...x, qIdx: idx }))));
-  });
-  if (queries[0]) {
-    tasks.push(_searchWikipedia(queries[0], isTr).then((arr) => arr.map((x) => ({ ...x, qIdx: 0 }))));
-  }
-  const batches = await Promise.all(tasks);
-  return batches.flat();
-}
-
-function _rankSearchCandidates(rawItems, perQueryTerms) {
-  const byKey = new Map();
-  for (const h of rawItems) {
-    const k = String(h.newsLink || h.link || '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
-    if (!k) continue;
-    const prev = byKey.get(k);
-    const rrf = 1 / (8 + (h.rank || 0));
-    if (prev) {
-      prev.rrf += rrf;
-      prev.qIdxs.add(h.qIdx ?? 0);
-      if ((h.snippet || '').length > (prev.snippet || '').length) prev.snippet = h.snippet;
-      if (!prev.date && h.date) prev.date = h.date;
-      if (prev.source === 'news' && h.source === 'web') {
-        prev.source = 'web';
-        prev.link = h.link;
-      }
-    } else {
-      byKey.set(k, { ...h, rrf, qIdxs: new Set([h.qIdx ?? 0]) });
-    }
-  }
-
-  const scored = [];
-  for (const h of byKey.values()) {
-    const text = `${h.title} ${h.snippet}`.toLocaleLowerCase('tr-TR');
-    let rel = 0;
-    let bestQIdx = [...h.qIdxs][0] ?? 0;
-    perQueryTerms.forEach((terms, idx) => {
-      if (!terms.length) return;
-      const matched = terms.filter((t) => text.includes(t)).length;
-      const ratio = matched / terms.length;
-      if (ratio > rel) {
-        rel = ratio;
-        bestQIdx = idx;
-      }
-    });
-    const ts = _parseFlexibleDateMs(h.date);
-    const ageDays = Number.isFinite(ts) ? (Date.now() - ts) / 86400000 : NaN;
-    const recency = Number.isFinite(ageDays) ? (ageDays > 450 ? -0.3 : ageDays > 120 ? -0.06 : 0.16) : 0;
-    const srcBonus = h.source === 'web' ? 0.24 : h.source === 'wiki' ? -0.1 : 0.02;
-    const isTeaserOnlyNews =
-      h.source === 'news' &&
-      /\?/.test(h.title || '') &&
-      (h.snippet || '').length <= (h.title || '').length + 35;
-    const score = rel + h.rrf + recency + srcBonus + (isTeaserOnlyNews ? -0.3 : 0);
-    scored.push({ ...h, rel, score, bestQIdx });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored;
-}
-
-function _diversifyAcrossQueries(ranked, queryCount, maxTotal = 12) {
-  const valid = ranked.filter((h) => h.rel >= 0.32 && h.score >= 0.36);
-  if (queryCount <= 1) return valid.slice(0, maxTotal);
-  const picked = [];
-  const seen = new Set();
-  const buckets = Array.from({ length: queryCount }, (_, qi) =>
-    valid.filter((h) => h.qIdxs?.has(qi) || h.bestQIdx === qi)
-  );
-  for (let round = 0; round < 3; round += 1) {
-    for (let qi = 0; qi < queryCount; qi += 1) {
-      const cand = buckets[qi].find((h) => !seen.has(h.link));
-      if (cand && picked.length < maxTotal) {
-        seen.add(cand.link);
-        picked.push(cand);
-      }
-    }
-  }
-  for (const h of valid) {
-    if (picked.length >= maxTotal) break;
-    if (!seen.has(h.link)) {
-      seen.add(h.link);
-      picked.push(h);
-    }
-  }
-  return picked;
-}
-
-// ======================= UNIVERSAL AGENT TOOLS =======================
-// Pure, domain-agnostic tools exposed to Gemini / Claude / OpenAI via native Function Calling.
-
-const GEMINI_AGENT_FUNCTION_DECLARATIONS = [
-  {
-    name: 'web_search',
-    description:
-      'Searches the live web and news index for up-to-date facts, schedules, prices, exchange rates, software/model releases, events, or any verifiable information. Pass 1 to 4 concise, targeted search queries.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        queries: {
-          type: 'ARRAY',
-          items: { type: 'STRING' },
-          description: '1 to 4 focused search engine queries (include current year or English query when helpful).',
-        },
-      },
-      required: ['queries'],
-    },
-  },
-  {
-    name: 'read_webpage',
-    description:
-      'Opens and extracts full text, tables, and structured metadata from 1 to 4 specific webpage URLs returned by web_search when snippets alone do not contain the complete details.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        urls: {
-          type: 'ARRAY',
-          items: { type: 'STRING' },
-          description: '1 to 4 http/https URLs to read in full.',
-        },
-        focus: {
-          type: 'STRING',
-          description: 'Keywords describing the exact information to extract from the pages.',
-        },
-      },
-      required: ['urls'],
-    },
-  },
-  {
-    name: 'local_rag_search',
-    description:
-      'Searches the user\'s local computer documents (PDF, DOCX, Markdown, TXT, CSV, JSON, code on Desktop/Documents/Downloads or a specific path) using Hybrid Dense Vector + BM25 search and Cross-Encoder reranking. Call this whenever the user asks about their local files, notes, reports, or personal project documents.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        query: {
-          type: 'STRING',
-          description: 'Focused search question or keywords to match in local documents.',
-        },
-        scope: {
-          type: 'STRING',
-          description: 'Optional scope: "all" (default), "desktop", "documents", "downloads", or file/folder path.',
-        },
-      },
-      required: ['query'],
-    },
-  },
-];
-
-async function _executeAgentWebSearch(args, onProgress) {
-  const isTr = normalizeLanguage(userSettings.language) === 'tr';
-  const queries = (Array.isArray(args?.queries) ? args.queries : [args?.query])
-    .map((x) => String(x || '').trim())
-    .filter(Boolean)
-    .slice(0, 4);
-  if (!queries.length) return { results: [] };
-
-  if (typeof onProgress === 'function') {
-    try { onProgress({ phase: 'searching', queries: queries.slice(0, 3) }); } catch {}
-  }
-
-  const joined = queries.join(' ');
-  const [fxBlock, weatherBlock, rawHits] = await Promise.all([
-    fetchLiveFxAndCryptoIpv4(joined),
-    fetchLiveWeatherIpv4(joined),
-    _runSearchBatch(queries, isTr),
-  ]);
-
-  const perQueryTerms = queries.map((q) => _terms(q)).filter((t) => t.length);
-  const ranked = _rankSearchCandidates(rawHits, perQueryTerms.length ? perQueryTerms : [_terms(joined)]);
-  const top = _diversifyAcrossQueries(ranked, queries.length, 12);
-  const domains = [...new Set(top.map((h) => _extractDomainLabel(h.link)).filter(Boolean))].slice(0, 5);
-
-  if (typeof onProgress === 'function' && domains.length) {
-    try { onProgress({ phase: 'searching', queries: queries.slice(0, 2), domains, totalSources: top.length }); } catch {}
-  }
-
-  if (process.env.BEDO_DEBUG_LLM) {
-    console.log(`[tool:web_search] queries=${JSON.stringify(queries)} hits=${rawHits.length} top=${top.length}`);
-  }
-
-  return {
-    today: new Date().toISOString().slice(0, 10),
-    ...(fxBlock ? { liveExchangeAndCrypto: fxBlock.trim() } : {}),
-    ...(weatherBlock ? { liveWeather: weatherBlock.trim() } : {}),
-    results: top.map((h) => ({
-      title: h.title,
-      url: h.link,
-      ...(h.date ? { date: h.date } : {}),
-      type: h.source,
-      snippet: h.snippet,
-    })),
-  };
-}
-
-async function _executeAgentReadWebpage(args, onProgress) {
-  const urls = (Array.isArray(args?.urls) ? args.urls : [args?.url])
-    .map((u) => String(u || '').trim())
-    .filter((u) => /^https?:\/\//i.test(u))
-    .slice(0, 4);
-  if (!urls.length) return { pages: [] };
-
-  const domains = [...new Set(urls.map(_extractDomainLabel).filter(Boolean))];
-  const focusTerms = _terms(`${args?.focus || ''} ${urls.join(' ')}`);
-  let readDone = 0;
-
-  if (typeof onProgress === 'function') {
-    try { onProgress({ phase: 'reading', domains, readCount: 0, readableTotal: urls.length, totalSources: urls.length }); } catch {}
-  }
-
-  const pages = [];
-  await Promise.race([
-    Promise.all(
-      urls.map(async (u) => {
-        const content = await _readPageUniversal(u, focusTerms);
-        readDone += 1;
-        if (typeof onProgress === 'function') {
-          try { onProgress({ phase: 'reading', domains, readCount: readDone, readableTotal: urls.length, totalSources: urls.length }); } catch {}
-        }
-        pages.push({
-          url: u,
-          content: content ? content.slice(0, 1800) : 'Sayfa içeriği statik olarak okunamadı; arama özetini veya farklı bir URL\'yi kullanın.',
-        });
-      })
-    ),
-    new Promise((r) => setTimeout(r, 3200)),
-  ]);
-
-  if (process.env.BEDO_DEBUG_LLM) {
-    console.log(`[tool:read_webpage] urls=${JSON.stringify(urls)} read=${pages.length}`);
-  }
-  return { pages };
-}
-
-function sanitizeModelAnswer(text) {
-  return String(text || '')
-    .replace(/^\s*\[(DOĞRULANMIŞ|VERIFIED)[^\]\n]*\]\s*/i, '')
-    .replace(/<\/?(web_context|search_results|sources|flight_search_links)[^>]*>/gi, '')
-    .trimStart();
-}
-
-function _wrapDelta(onDelta) {
-  if (typeof onDelta !== 'function') return null;
-  return (acc) => onDelta(sanitizeModelAnswer(acc));
-}
-
-function buildLiveSystemInstruction(mode = 'agent') {
-  const isTr = normalizeLanguage(userSettings.language) === 'tr';
-  const nowStr = new Date().toLocaleDateString(isTr ? 'tr-TR' : 'en-US', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const base = trMain(userSettings.language, 'roboSystemPrompt');
-  const memBlock = loadUserMemoryContextForPrompt();
-
-  if (isTr) {
-    const toolGuidance =
-      mode === 'native_search'
-        ? '- Güncel veya zamana duyarlı her bilgide canlı web aramasını kullan.'
-        : mode === 'agent'
-          ? '- Güncel olaylar, tarihler, fiyatlar, kurlar, takvimler, sürümler veya kesinliğinden emin olmadığın her olgu için eğitim belleğine güvenme; `web_search` aracını çağır. Arama özetleri (snippet) tek başına yeterli detayı içermiyorsa en alakalı URL\'leri `read_webpage` ile açıp tam metni/tabloyu oku; gerekirse farklı açılardan ek `web_search` çağrısı yap. Kullanıcının kendi bilgisayarındaki yerel belgeler, notlar, PDF/DOCX raporlar veya dosyalarla ilgili sorularda `local_rag_search` aracını çağır; yerel sonuçta `needsWebSearch: true` dönerse güncel bilgiyle tamamlamak için `web_search` ile birleştir (yerel kaynakları `[DosyaAdı](file:///...)` olarak Kaynaklar altında göster).'
-          : '- Yanıtını yalnızca doğrulanmış bilgilere dayandır.';
-    return (
-      `[BUGÜNÜN TARİHİ: ${nowStr}]\n${memBlock}${base}\n` +
-      `İLKELER:\n` +
-      `${toolGuidance}\n` +
-      `- Bugünün tarihini (${nowStr}) her zaman referans al; geçmiş tarihli verileri gelecekteki olaylarla veya eski sürümleri güncel sürümlerle karıştırma.\n` +
-      `- Doğrulanmış kaynaklarda yer almayan hiçbir sayıyı, fiyatı, tarihi veya adı ASLA uydurma; anlık dinamik sorgu gerektiren bir veri kaynaklarda açıkça yoksa uydurmak yerine mevcut doğrulanmış kapsamı netçe belirt.\n` +
-      `- "Arama yapıyorum / lütfen bekleyin" gibi ara cümleler yazma; araştırmanı araçlarla tamamlayıp doğrudan nihai yanıtı ver.\n` +
-      `- Web kaynaklarından yararlandığında yanıtın sonuna "Kaynaklar:" başlığıyla kullandığın gerçek sayfaları [Site Adı](URL) biçiminde ekle.`
-    );
-  }
-
-  const toolGuidanceEn =
-    mode === 'native_search'
-      ? '- Use live web search for any current or time-sensitive fact.'
-      : mode === 'agent'
-        ? '- Never rely on pretraining memory for current events, dates, prices, rates, schedules, releases, or uncertain facts: call `web_search`, and whenever snippets lack complete details, call `read_webpage` on the best URLs (or run a refined `web_search`).'
-        : '- Rely strictly on verified facts.';
-  return (
-    `[TODAY'S DATE: ${nowStr}]\n${memBlock}${base}\n` +
-    `PRINCIPLES:\n` +
-    `${toolGuidanceEn}\n` +
-    `- Anchor all temporal reasoning to today's date (${nowStr}); never confuse past events or legacy versions with current ones.\n` +
-    `- NEVER fabricate numbers, prices, dates, or names absent from retrieved sources; if live interactive data is unavailable in static sources, state the verified scope honestly.\n` +
-    `- Do not output interim filler ("searching, please wait"); complete tool calls first and stream the final answer directly, citing used pages under "Sources:" as [Site](URL).`
-  );
-}
-
-const _searchToolBlockedUntil = { gemini: 0, claude: 0, openai: 0 };
-const SEARCH_BLOCK_MS = 30 * 60 * 1000;
-
-// Zero-example ReAct research controller (fast JSON mode, ~600-900ms/step, avoids Gemini Free-Tier functionDeclarations SSE stalls)
-async function _runGeminiReactStep(apiKey, controllerModels, statePrompt) {
-  const now = Date.now();
-  let activeModels = (controllerModels || []).filter((m) => (_modelCooldownUntil.get(`${m}:react`) || 0) <= now);
-  if (activeModels.length === 0 && controllerModels?.length > 0) {
-    activeModels = [controllerModels[0]];
-  }
-  for (const modelId of activeModels) {
-    const coolKey = `${modelId}:react`;
-    const t0 = Date.now();
-    const r = await httpsRequestTextIpv4(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: statePrompt }] }],
-          generationConfig: {
-            temperature: 0,
-            maxOutputTokens: 320,
-            responseMimeType: 'application/json',
-          },
-        }),
-        timeoutMs: 4800,
-      }
-    );
-    if (process.env.BEDO_DEBUG_LLM) {
-      console.log(`[react] ${modelId} status=${r.status} ${Date.now() - t0}ms`);
-    }
-    if (!r.ok) {
-      if (isGeminiAuthError(r.status, r.text)) {
-        throw new Error(`${r.status}: ${r.text || `HTTP ${r.status}`}`);
-      }
-      const isUnavailable = r.status === 404 || isGeminiModelUnavailableError(r.status, r.text);
-      if (isUnavailable || r.status === 429 || r.status === 503 || r.status === 0) {
-        _modelCooldownUntil.set(coolKey, Date.now() + 90000);
-        if (isUnavailable && _lastWorkingModel.gemini === modelId) {
-          _lastWorkingModel.gemini = '';
-        }
-        continue;
-      }
-      continue;
-    }
-    try {
-      const parsed = JSON.parse(r.text || '{}');
-      const txt = (parsed?.candidates?.[0]?.content?.parts || [])
-        .filter((p) => !p?.thought && p?.text)
-        .map((p) => p.text)
-        .join('');
-      const m = /\{[\s\S]*\}/.exec(txt);
-      if (m) return JSON.parse(m[0]);
-    } catch {}
-  }
-  return null;
-}
-
-async function _runUniversalResearchLoop(question, historyTurns, runStepFn, onProgress) {
-  const latest = String(question || '').trim();
-  if (!latest) return '';
-
-  const today = new Date().toISOString().slice(0, 10);
-  const histText = (historyTurns || [])
-    .slice(-4)
-    .map((t) => `User: ${String(t.userText || '').slice(0, 280)}\nAssistant: ${String(t.assistantText || '').slice(0, 280)}`)
-    .join('\n');
-
-  const observations = [];
-  const searchedQueries = new Set();
-  const readUrls = new Set();
-  const discoveredUrls = new Set();
-  const discoveredDomains = new Set();
-
-  for (let step = 0; step < 3; step += 1) {
-    const obsSummary = observations
-      .map((o, i) => `Observation ${i + 1} (${o.kind}):\n${o.summary}`)
-      .join('\n\n');
-
-    const reactPrompt =
-      `Today's date: ${today}.\n` +
-      `You are an autonomous research controller deciding the next step to answer the user accurately.\n\n` +
-      `Conversation history:\n${histText || '(none)'}\n\n` +
-      `Latest user message: "${latest}"\n\n` +
-      `Collected observations so far:\n${obsSummary || '(none yet)'}\n\n` +
-      `Choose ONE action as strict JSON:\n` +
-      `- If the message needs NO live/factual verification (pure greeting, casual chat, coding, math, rewriting, translation) OR if collected observations ALREADY contain the specific facts/dates/opponents/numbers needed to answer completely:\n` +
-      `  {"action": "answer"}\n` +
-      `- If you need to search the web (resolve pronouns from conversation history, fix typos, include current year when time-sensitive, use 1 to 4 targeted queries, include an English query for global topics):\n` +
-      `  {"action": "web_search", "queries": ["query 1", "query 2"]}\n` +
-      `- If the user asks about local documents, personal notes, PDFs, reports, or files on their computer:\n` +
-      `  {"action": "local_rag_search", "query": "focused query", "scope": "all"}\n` +
-      `- If search snippets were retrieved but lack exact details (e.g. full table rows, exact schedule opponent/time, full article body, exact specs/pricing), pick 1 to 4 most promising URLs from the observations to read in full:\n` +
-      `  {"action": "read_webpage", "urls": ["https://..."], "focus": "exact info to extract"}`;
-
-    if (step === 0 && typeof onProgress === 'function') {
-      // Only show planning indicator if message isn't a one-word greeting
-      if (latest.length > 6) {
-        try { onProgress({ phase: 'planning' }); } catch {}
-      }
-    }
-
-    const decision = await runStepFn(reactPrompt);
-    if (!decision || decision.action === 'answer') {
-      if (observations.length === 0 && typeof onProgress === 'function') {
-        try { onProgress({ phase: 'idle' }); } catch {}
-      }
-      break;
-    }
-
-    if (decision.action === 'web_search' && Array.isArray(decision.queries)) {
-      const freshQueries = decision.queries
-        .map((q) => String(q || '').trim())
-        .filter((q) => q && !searchedQueries.has(q.toLowerCase()))
-        .slice(0, 4);
-      if (!freshQueries.length) break;
-      freshQueries.forEach((q) => searchedQueries.add(q.toLowerCase()));
-      const res = await _executeAgentWebSearch({ queries: freshQueries }, onProgress);
-      for (const r of res.results || []) {
-        if (r.url) {
-          discoveredUrls.add(r.url);
-          const d = _extractDomainLabel(r.url);
-          if (d) discoveredDomains.add(d);
-        }
-      }
-      const compact = [
-        res.liveExchangeAndCrypto || '',
-        res.liveWeather || '',
-        ...(res.results || []).map(
-          (r, idx) => `[${idx + 1}] ${r.title}${r.date ? ` (${r.date})` : ''} | URL: ${r.url}\nSnippet: ${r.snippet}`
-        ),
-      ]
-        .filter(Boolean)
-        .join('\n');
-      observations.push({ kind: `web_search(${freshQueries.join('; ')})`, summary: compact || 'No results.' });
-      continue;
-    }
-
-    if (decision.action === 'local_rag_search' && decision.query) {
-      const localKey = `local:${String(decision.query).trim().toLowerCase()}`;
-      if (searchedQueries.has(localKey)) break;
-      searchedQueries.add(localKey);
-      const localRes = await executeLocalRagSearch(
-        { query: decision.query, scope: decision.scope || 'all' },
-        {
-          onProgress,
-          envOverrides: getLocalRagEnvOverrides(),
-        }
-      );
-      const localSummary = (localRes.chunks || [])
-        .map(
-          (c) =>
-            `[${c.refId}] ${c.fileName} (Section: ${c.section}${c.pageNumber ? `, p.${c.pageNumber}` : ''}${c.modifiedAt ? `, Date: ${c.modifiedAt}` : ''}) | URI: ${c.fileUri}\n${c.text}`
-        )
-        .join('\n\n');
-      observations.push({
-        kind: `local_rag_search(${decision.query}) [grade=${localRes.status}, conf=${localRes.confidence}, needsWebSearch=${localRes.needsWebSearch}]`,
-        summary: localSummary || 'No matching local documents.',
-      });
-      continue;
-    }
-
-    if (decision.action === 'read_webpage' && Array.isArray(decision.urls)) {
-      const freshUrls = decision.urls
-        .map((u) => String(u || '').trim())
-        .filter((u) => /^https?:\/\//i.test(u) && !readUrls.has(u))
-        .slice(0, 4);
-      if (!freshUrls.length) break;
-      freshUrls.forEach((u) => readUrls.add(u));
-      const res = await _executeAgentReadWebpage({ urls: freshUrls, focus: decision.focus || latest }, onProgress);
-      const compact = (res.pages || [])
-        .map((p) => `URL: ${p.url}\nContent:\n${p.content}`)
-        .join('\n\n');
-      observations.push({ kind: `read_webpage(${freshUrls.length} pages)`, summary: compact || 'Empty.' });
-      continue;
-    }
-
-    break;
-  }
-
-  if (!observations.length) return '';
-  if (typeof onProgress === 'function') {
-    try {
-      onProgress({
-        phase: 'writing',
-        domains: [...discoveredDomains].slice(0, 5),
-        totalSources: discoveredUrls.size || observations.length,
-      });
-    } catch {}
-  }
-  return `<web_context retrieved="${new Date().toISOString()}">\n${observations
-    .map((o) => `--- ${o.kind} ---\n${o.summary}`)
-    .join('\n\n')}\n</web_context>\n\n`;
-}
-
-function callGeminiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProgress = null) {
-  return (async () => {
-    const cleanKey = String(apiKey || '').trim();
-    const discoveredModels = await resolveGeminiModels(cleanKey);
-    const controllerModels = [
-      ...new Set([
-        ...PREFERRED_FAST_GEMINI.filter((m) => discoveredModels.includes(m)),
-        ...discoveredModels.slice(0, 3),
-        ...PREFERRED_FAST_GEMINI,
-      ]),
-    ];
-    const synthesisOrder = [
-      ...new Set([
-        ...PREFERRED_FAST_GEMINI.filter((m) => discoveredModels.includes(m)),
-        ...discoveredModels,
-        ...PREFERRED_FAST_GEMINI,
-        'gemma-4-31b-it',
-      ]),
-    ];
-    const models = _lastWorkingModel.gemini
-      ? [...new Set([_lastWorkingModel.gemini, ...synthesisOrder])]
-      : [...new Set(synthesisOrder)];
-
-    const baseHistory = [];
-    for (const turn of historyTurns) {
-      baseHistory.push({ role: 'user', parts: [{ text: turn.userText }] });
-      baseHistory.push({ role: 'model', parts: [{ text: turn.assistantText }] });
-    }
-
-    const retryableStatuses = new Set([400, 404, 429, 500, 502, 503, 504]);
-    let lastError = null;
-    const emit = _wrapDelta(onDelta);
-
-    // 1) Paid / Tier-1 Native Google Search Grounding (skipped for 30m once Free Tier returns 429/400)
-    if (Date.now() >= _searchToolBlockedUntil.gemini) {
-      const nonGemmaModels = models.filter((m) => !m.startsWith('gemma-'));
-      const nowSearch = Date.now();
-      let searchCandidates = nonGemmaModels.filter((m) => (_modelCooldownUntil.get(`${m}:native_search`) || 0) <= nowSearch);
-      if (searchCandidates.length === 0 && nonGemmaModels.length > 0) {
-        searchCandidates = [nonGemmaModels[0]];
-      }
-      for (const modelId of searchCandidates) {
-        const coolKey = `${modelId}:native_search`;
-        let acc = '';
-        const _t0 = Date.now();
-        try {
-          const res = await httpsStreamSseIpv4(
-            `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:streamGenerateContent?alt=sse`,
-            { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-            JSON.stringify({
-              system_instruction: { parts: [{ text: buildLiveSystemInstruction('native_search') }] },
-              contents: [...baseHistory, { role: 'user', parts: [{ text: prompt }] }],
-              tools: [{ google_search: {} }],
-              generationConfig: { maxOutputTokens: 4096, temperature: 0.2 },
-            }),
-            (chunk) => {
-              for (const part of chunk?.candidates?.[0]?.content?.parts || []) {
-                if (!part?.thought && part?.text) {
-                  acc += part.text;
-                  if (emit) emit(acc);
-                }
-              }
-            },
-            9000
-          );
-          if (process.env.BEDO_DEBUG_LLM) console.log(`[llm] ${modelId} mode=native_search status=${res.status} ${Date.now() - _t0}ms`);
-          if (res.ok && sanitizeModelAnswer(acc).trim()) {
-            _lastWorkingModel.gemini = modelId;
-            return sanitizeModelAnswer(acc).trim();
-          }
-          const errMsg = res.errJson?.error?.message || res.errRaw || '';
-          if (isGeminiAuthError(res.status, errMsg)) {
-            throw new Error(`${res.status}: ${errMsg || `HTTP ${res.status}`}`);
-          }
-          if (res.status === 429 || res.status === 400) {
-            _searchToolBlockedUntil.gemini = Date.now() + SEARCH_BLOCK_MS;
-            break;
-          }
-          if (res.status === 404 || isGeminiModelUnavailableError(res.status, errMsg)) {
-            _modelCooldownUntil.set(coolKey, Date.now() + 90000);
-            if (_lastWorkingModel.gemini === modelId) _lastWorkingModel.gemini = '';
-            continue;
-          }
-          break;
-        } catch (err) {
-          if (isGeminiAuthError(err) || /^(401|403):/.test(err?.message || '')) throw err;
-          break;
-        }
-      }
-    }
-
-    // 2) Autonomous multi-step ReAct research loop (LLM decides whether to answer directly, search, or read pages)
-    const webContext = await _runUniversalResearchLoop(
-      prompt,
-      historyTurns,
-      (statePrompt) => _runGeminiReactStep(cleanKey, controllerModels, statePrompt),
-      onProgress
-    );
-
-    // 3) Stream grounded final synthesis over SSE (zero functionDeclarations payload -> fast 1.5-3s streaming)
-    const sysText = buildLiveSystemInstruction('plain');
-    const finalUserText = `${webContext}${prompt}`;
-
-    const nowSynth = Date.now();
-    let synthCandidates = models.filter((m) => (_modelCooldownUntil.get(`${m}:synth`) || 0) <= nowSynth);
-    if (synthCandidates.length === 0 && models.length > 0) {
-      synthCandidates = [models[0]];
-    }
-    for (const modelId of synthCandidates) {
-      const isGemma = modelId.startsWith('gemma-');
-      const coolKey = `${modelId}:synth`;
-      const _t0 = Date.now();
-      try {
-        let acc = '';
-        let blockReason = '';
-        const contents = isGemma
-          ? [{ role: 'user', parts: [{ text: `${sysText}\n\n${finalUserText}` }] }]
-          : [...baseHistory, { role: 'user', parts: [{ text: finalUserText }] }];
-
-        const res = await httpsStreamSseIpv4(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:streamGenerateContent?alt=sse`,
-          { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-          JSON.stringify({
-            ...(isGemma ? {} : { system_instruction: { parts: [{ text: sysText }] } }),
-            contents,
-            generationConfig: { maxOutputTokens: 4096, temperature: 0.2 },
-          }),
-          (chunk) => {
-            if (chunk?.promptFeedback?.blockReason) blockReason = chunk.promptFeedback.blockReason;
-            for (const part of chunk?.candidates?.[0]?.content?.parts || []) {
-              if (!part?.thought && part?.text) {
-                acc += part.text;
-                if (emit) emit(acc);
-              }
-            }
-          },
-          10000
-        );
-        if (process.env.BEDO_DEBUG_LLM) console.log(`[llm] ${modelId} mode=synth status=${res.status} ${Date.now() - _t0}ms`);
-        if (!res.ok) {
-          const msg = res.errJson?.error?.message || res.errRaw || `HTTP ${res.status}`;
-          lastError = new Error(`${res.status}: ${msg}`);
-          if (isGeminiAuthError(res.status, msg)) throw lastError;
-          const isUnavailable = res.status === 404 || isGeminiModelUnavailableError(res.status, msg);
-          if (res.status === 429 || res.status === 503 || isUnavailable) {
-            _modelCooldownUntil.set(coolKey, Date.now() + 90000);
-          }
-          if (_lastWorkingModel.gemini === modelId && (res.status === 429 || res.status === 503 || isUnavailable)) {
-            _lastWorkingModel.gemini = '';
-          }
-          if (retryableStatuses.has(res.status) || isUnavailable) continue;
-          throw lastError;
-        }
-        const cleanAnswer = sanitizeModelAnswer(acc).trim();
-        if (!cleanAnswer && blockReason) {
-          throw new Error(`İstek güvenlik filtresine takıldı (${blockReason}).`);
-        }
-        if (cleanAnswer) {
-          if (!isGemma) _lastWorkingModel.gemini = modelId;
-          return cleanAnswer;
-        }
-      } catch (error) {
-        if (error?.message === 'TIMEOUT') {
-          lastError = new Error('TIMEOUT');
-          _modelCooldownUntil.set(coolKey, Date.now() + 90000);
-          if (_lastWorkingModel.gemini === modelId) _lastWorkingModel.gemini = '';
-          continue;
-        }
-        if (isGeminiAuthError(error) || /^(401|403):/.test(error?.message || '') || /güvenlik filtresine/i.test(error?.message || '')) {
-          throw error;
-        }
-        lastError = error;
-      }
-    }
-    if (lastError) throw lastError;
-    return '';
-  })();
-}
-
-// Anthropic Claude API streaming query (+ native web_search & universal agentic tool fallback)
-async function callClaudeApi(apiKey, prompt, onDelta = null, historyTurns = [], onProgress = null) {
-  const cleanKey = String(apiKey || '').trim();
-  const models = await resolveClaudeModels(cleanKey);
-  const baseMessages = [];
-  for (const turn of historyTurns) {
-    baseMessages.push({ role: 'user', content: turn.userText });
-    baseMessages.push({ role: 'assistant', content: turn.assistantText });
-  }
-  baseMessages.push({ role: 'user', content: prompt });
-
-  const claudeAgentTools = GEMINI_AGENT_FUNCTION_DECLARATIONS.map((fn) => ({
-    name: fn.name,
-    description: fn.description,
-    input_schema: {
-      type: 'object',
-      properties: Object.fromEntries(
-        Object.entries(fn.parameters.properties).map(([k, v]) => [
-          k,
-          v.type === 'ARRAY'
-            ? { type: 'array', items: { type: 'string' }, description: v.description }
-            : { type: 'string', description: v.description },
-        ])
-      ),
-      required: fn.parameters.required,
-    },
-  }));
-
-  let lastErr = null;
-  const modes = Date.now() < _searchToolBlockedUntil.claude ? ['agent'] : ['native_search', 'agent'];
-
-  for (const mode of modes) {
-    let abortMode = false;
-    for (let i = 0; i < models.length && !abortMode; i += 1) {
-      try {
-        const messages = baseMessages.map((m) => ({ ...m }));
-        const maxRounds = mode === 'agent' ? 4 : 1;
-
-        for (let round = 0; round < maxRounds; round += 1) {
-          let roundText = '';
-          const toolUses = [];
-          let curTool = null;
-
-          const res = await httpsStreamSseIpv4(
-            'https://api.anthropic.com/v1/messages',
-            {
-              'x-api-key': cleanKey,
-              'anthropic-version': '2023-06-01',
-              'Content-Type': 'application/json',
-            },
-            JSON.stringify({
-              model: models[i],
-              max_tokens: 3072,
-              system: buildLiveSystemInstruction(mode),
-              stream: true,
-              ...(mode === 'native_search'
-                ? { tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }] }
-                : round < maxRounds - 1
-                  ? { tools: claudeAgentTools }
-                  : {}),
-              messages,
-            }),
-            (ev) => {
-              if (ev?.type === 'content_block_start' && ev?.content_block?.type === 'tool_use') {
-                curTool = { id: ev.content_block.id, name: ev.content_block.name, json: '' };
-              } else if (ev?.type === 'content_block_delta') {
-                if (ev.delta?.type === 'text_delta' && ev.delta.text) {
-                  roundText += ev.delta.text;
-                  if (!curTool && toolUses.length === 0 && typeof onDelta === 'function') {
-                    onDelta(sanitizeModelAnswer(roundText));
-                  }
-                } else if (ev.delta?.type === 'input_json_delta' && curTool) {
-                  curTool.json += ev.delta.partial_json || '';
-                }
-              } else if (ev?.type === 'content_block_stop' && curTool) {
-                let input = {};
-                try { input = JSON.parse(curTool.json || '{}'); } catch {}
-                toolUses.push({ id: curTool.id, name: curTool.name, input });
-                curTool = null;
-              }
-            },
-            18000
-          );
-
-          if (!res.ok) {
-            const msg = res.errJson?.error?.message || `HTTP ${res.status}`;
-            lastErr = new Error(`${res.status}: ${msg}`);
-            if (mode === 'native_search' && (res.status === 400 || res.status === 429)) {
-              _searchToolBlockedUntil.claude = Date.now() + SEARCH_BLOCK_MS;
-              abortMode = true;
-              break;
-            }
-            if (res.status === 401 || res.status === 403) throw lastErr;
-            break;
-          }
-
-          if (mode === 'agent' && toolUses.length > 0 && round < maxRounds - 1) {
-            if (typeof onDelta === 'function') onDelta('');
-            const assistantContent = [];
-            if (roundText) assistantContent.push({ type: 'text', text: roundText });
-            for (const tu of toolUses) assistantContent.push({ type: 'tool_use', id: tu.id, name: tu.name, input: tu.input });
-            messages.push({ role: 'assistant', content: assistantContent });
-
-            const toolResults = await Promise.all(
-              toolUses.map(async (tu) => {
-                const out =
-                  tu.name === 'web_search'
-                    ? await _executeAgentWebSearch(tu.input, onProgress)
-                    : tu.name === 'local_rag_search'
-                      ? await executeLocalRagSearch(tu.input, { onProgress, envOverrides: getLocalRagEnvOverrides() })
-                      : await _executeAgentReadWebpage(tu.input, onProgress);
-                return { type: 'tool_result', tool_use_id: tu.id, content: JSON.stringify(out) };
-              })
-            );
-            messages.push({ role: 'user', content: toolResults });
-            if (typeof onProgress === 'function') {
-              try { onProgress({ phase: 'writing' }); } catch {}
-            }
-            continue;
-          }
-
-          const clean = sanitizeModelAnswer(roundText).trim();
-          if (clean) return clean;
-          break;
-        }
-      } catch (err) {
-        if (/^(401|403):/.test(err?.message || '')) throw err;
-        lastErr = err;
-      }
-    }
-  }
-  if (lastErr) throw lastErr;
-  return '';
-}
-
-// OpenAI API streaming query (+ Responses web_search_preview & universal Chat Completions tool loop)
-async function callOpenAiApi(apiKey, prompt, onDelta = null, historyTurns = [], onProgress = null) {
-  const cleanKey = String(apiKey || '').trim();
-  const models = await resolveOpenAiModels(cleanKey);
-
-  const inputItems = [];
-  const baseChatMessages = [{ role: 'system', content: buildLiveSystemInstruction('agent') }];
-  for (const turn of historyTurns) {
-    inputItems.push({ role: 'user', content: turn.userText });
-    inputItems.push({ role: 'assistant', content: turn.assistantText });
-    baseChatMessages.push({ role: 'user', content: turn.userText });
-    baseChatMessages.push({ role: 'assistant', content: turn.assistantText });
-  }
-  inputItems.push({ role: 'user', content: prompt });
-  baseChatMessages.push({ role: 'user', content: prompt });
-
-  const openAiTools = GEMINI_AGENT_FUNCTION_DECLARATIONS.map((fn) => ({
-    type: 'function',
-    function: {
-      name: fn.name,
-      description: fn.description,
-      parameters: {
-        type: 'object',
-        properties: Object.fromEntries(
-          Object.entries(fn.parameters.properties).map(([k, v]) => [
-            k,
-            v.type === 'ARRAY'
-              ? { type: 'array', items: { type: 'string' }, description: v.description }
-              : { type: 'string', description: v.description },
-          ])
-        ),
-        required: fn.parameters.required,
-      },
-    },
-  }));
-
-  let lastErr = null;
-  for (let i = 0; i < models.length; i += 1) {
-    if (Date.now() >= _searchToolBlockedUntil.openai) {
-      try {
-        let accumulated = '';
-        const res = await httpsStreamSseIpv4(
-          'https://api.openai.com/v1/responses',
-          { Authorization: `Bearer ${cleanKey}`, 'Content-Type': 'application/json' },
-          JSON.stringify({
-            model: models[i],
-            instructions: buildLiveSystemInstruction('native_search'),
-            input: inputItems,
-            tools: [{ type: 'web_search_preview' }],
-            stream: true,
-          }),
-          (ev) => {
-            if (ev?.type === 'response.output_text.delta' && ev.delta) {
-              accumulated += ev.delta;
-              if (typeof onDelta === 'function') onDelta(sanitizeModelAnswer(accumulated));
-            }
-          },
-          15000
-        );
-        if (res.ok && accumulated.trim()) return sanitizeModelAnswer(accumulated).trim();
-        if (res.status === 400 || res.status === 429) {
-          _searchToolBlockedUntil.openai = Date.now() + SEARCH_BLOCK_MS;
-        }
-      } catch {}
-    }
-
-    try {
-      const chatMessages = baseChatMessages.map((m) => ({ ...m }));
-      for (let round = 0; round < 4; round += 1) {
-        let roundText = '';
-        const toolCallMap = new Map();
-        const res = await httpsStreamSseIpv4(
-          'https://api.openai.com/v1/chat/completions',
-          { Authorization: `Bearer ${cleanKey}`, 'Content-Type': 'application/json' },
-          JSON.stringify({
-            model: models[i],
-            max_tokens: 3072,
-            stream: true,
-            ...(round < 3 ? { tools: openAiTools } : {}),
-            messages: chatMessages,
-          }),
-          (ev) => {
-            const delta = ev?.choices?.[0]?.delta;
-            if (delta?.tool_calls) {
-              for (const tc of delta.tool_calls) {
-                const slot = toolCallMap.get(tc.index) || { id: '', name: '', arguments: '' };
-                if (tc.id) slot.id = tc.id;
-                if (tc.function?.name) slot.name += tc.function.name;
-                if (tc.function?.arguments) slot.arguments += tc.function.arguments;
-                toolCallMap.set(tc.index, slot);
-              }
-            } else if (delta?.content) {
-              roundText += delta.content;
-              if (toolCallMap.size === 0 && typeof onDelta === 'function') {
-                onDelta(sanitizeModelAnswer(roundText));
-              }
-            }
-          },
-          16000
-        );
-        if (!res.ok) {
-          const msg = res.errJson?.error?.message || `HTTP ${res.status}`;
-          lastErr = new Error(`${res.status}: ${msg}`);
-          if (res.status === 401 || res.status === 403) throw lastErr;
-          break;
-        }
-        const toolCalls = [...toolCallMap.values()].filter((t) => t.name);
-        if (toolCalls.length > 0 && round < 3) {
-          if (typeof onDelta === 'function') onDelta('');
-          chatMessages.push({
-            role: 'assistant',
-            content: roundText || null,
-            tool_calls: toolCalls.map((tc) => ({
-              id: tc.id,
-              type: 'function',
-              function: { name: tc.name, arguments: tc.arguments || '{}' },
-            })),
-          });
-          for (const tc of toolCalls) {
-            let parsedArgs = {};
-            try { parsedArgs = JSON.parse(tc.arguments || '{}'); } catch {}
-            const out =
-              tc.name === 'web_search'
-                ? await _executeAgentWebSearch(parsedArgs, onProgress)
-                : tc.name === 'local_rag_search'
-                  ? await executeLocalRagSearch(parsedArgs, { onProgress, envOverrides: getLocalRagEnvOverrides() })
-                  : await _executeAgentReadWebpage(parsedArgs, onProgress);
-            chatMessages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(out) });
-          }
-          if (typeof onProgress === 'function') {
-            try { onProgress({ phase: 'writing' }); } catch {}
-          }
-          continue;
-        }
-        if (roundText.trim()) return sanitizeModelAnswer(roundText).trim();
-        break;
-      }
-    } catch (err) {
-      if (/^(401|403):/.test(err?.message || '')) throw err;
-      lastErr = err;
-    }
-  }
-  if (lastErr) throw lastErr;
-  return '';
-}
-
-function getLocalSmartReply(q, mode) {
-  const lower = q.toLowerCase().trim();
-
-  // 1. Math expressions (e.g. 15 * 8, 120 / 4)
-  if (/^[\d\s\+\-\*\/\(\)\.\^\%]+$/.test(q) && /[\+\-\*\/]/.test(q)) {
-    try {
-      const sanitized = q.replace(/[^0-9\+\-\*\/\(\)\.\%]/g, '');
-      const result = Function(`"use strict"; return (${sanitized})`)();
-      if (typeof result === 'number' && !isNaN(result)) {
-        return `${q.trim()} = ${result}`;
-      }
-    } catch {}
-  }
-
-  // 2. Greetings & small talk
-  if (lower === 'naber' || lower === 'ne haber' || lower.includes('naber')) {
-    return 'İyidir, senden naber? Çalışmalar nasıl gidiyor? Sana bugün kodlama, çeviri veya sorularında yardımcı olabilirim!';
-  }
-  if (lower === 'nasılsın' || lower === 'nasilsin' || lower.includes('nasıl gidiyor')) {
-    return 'Harikayım, teşekkürler! Her şey yolunda. Senin günün nasıl geçiyor?';
-  }
-  if (
-    lower === 'merhaba' ||
-    lower === 'selam' ||
-    lower === 'slm' ||
-    lower === 'hello' ||
-    lower === 'hi'
-  ) {
-    return 'Merhaba! Bedo hazır. Aklındaki soruyu veya üzerinde çalıştığın konuyu yazabilirsin.';
-  }
-  if (lower.includes('günaydın') || lower.includes('gunaydin')) {
-    return 'Günaydın! Harika ve çok verimli bir gün dilerim ☀️';
-  }
-  if (lower.includes('iyi akşamlar') || lower.includes('iyi aksamlar')) {
-    return 'İyi akşamlar! Günün nasıl geçti? Dinlenirken veya çalışırken buradayım.';
-  }
-  if (
-    lower.includes('kimsin') ||
-    lower.includes('sen kimsin') ||
-    lower.includes('adın ne') ||
-    lower.includes('robo nedir')
-  ) {
-    return 'Ben Bedo! Masaüstünde çalışan akıllı yapay zeka asistanınım. Sorularını yanıtlayabilir, kodlama ve yazım hatalarında sana destek olabilirim.';
-  }
-  if (
-    lower.includes('teşekkür') ||
-    lower.includes('tesekkur') ||
-    lower === 'sağol' ||
-    lower === 'eyvallah'
-  ) {
-    return 'Rica ederim, her zaman buradayım! Kolay gelsin.';
-  }
-
-  // 3. Mode: Check my spelling
-  if (
-    mode === 'Check my spelling' ||
-    lower.startsWith('yazımı düzelt') ||
-    lower.startsWith('düzelt')
-  ) {
-    const commonTypos = {
-      gelcem: 'geleceğim',
-      yapcam: 'yapacağım',
-      gidicez: 'gideceğiz',
-      gelicez: 'geleceğiz',
-      bugeun: 'bugün',
-      herşey: 'her şey',
-      herkez: 'herkes',
-      yanlız: 'yalnız',
-      yalnış: 'yanlış',
-      tabiki: 'tabii ki',
-      farketmez: 'fark etmez',
-      saol: 'sağ ol',
-      bişey: 'bir şey',
-    };
-    let corrected = q;
-    for (const [wrong, right] of Object.entries(commonTypos)) {
-      const reg = new RegExp(`\\b${wrong}\\b`, 'gi');
-      corrected = corrected.replace(reg, right);
-    }
-    if (corrected !== q) {
-      return `Düzeltilmiş metin: "${corrected}"`;
-    }
-    return `Yazım kontrol edildi, metniniz düzgün görünüyor: "${q}"`;
-  }
-
-  // 4. Programming knowledge lookup
-  if (lower.includes('usestate')) {
-    return 'useState, React bileşenlerinde yerel durum (state) tutmayı sağlayan temel bir Hook\'tur. [değer, setDeğer] şeklinde iki elemanlı dizi döner.';
-  }
-  if (lower.includes('useeffect')) {
-    return 'useEffect, React bileşenlerinde yan etkileri (veri çekme, DOM güncelleme, abonelikler) yönetir. Bağımlılık dizisi ile ne zaman çalışacağı kontrol edilir.';
-  }
-  if (lower.includes('react')) {
-    return 'React, Meta tarafından geliştirilen, kullanıcı arayüzleri oluşturmak için kullanılan popüler bir JavaScript kütüphanesidir. Bileşen (component) tabanlı mimariye sahiptir.';
-  }
-  if (lower.includes('python')) {
-    return 'Python, okunabilirliği yüksek, geniş kütüphane ekosistemine sahip çok amaçlı ve popüler bir programlama dilidir. Veri bilimi, yapay zeka ve web geliştirmede yaygın kullanılır.';
-  }
-  if (lower.includes('docker')) {
-    return 'Docker, uygulamaları ve bağımlılıklarını izole konteynerlar (container) içinde paketleyerek her ortamda tutarlı çalışmasını sağlayan bir platformdur.';
-  }
-
-  return null;
-}
+const {
+  httpsRequestTextIpv4,
+  _extractDomainLabel,
+  _executeAgentWebSearch,
+  _executeAgentReadWebpage,
+  sanitizeModelAnswer,
+  _wrapDelta,
+  GEMINI_AGENT_FUNCTION_DECLARATIONS,
+} = createWebRagEngine({
+  getLanguage: () => userSettings.language,
+  fetchLiveFxAndCryptoIpv4,
+  fetchLiveWeatherIpv4,
+  httpsGetJsonIpv4,
+});
+
+const {
+  callGeminiApi,
+  callClaudeApi,
+  callOpenAiApi,
+  getLocalSmartReply,
+} = createLlmClient({
+  getLanguage: () => userSettings.language,
+  httpsStreamSseIpv4,
+  httpsRequestTextIpv4,
+  resolveGeminiModels,
+  resolveClaudeModels,
+  resolveOpenAiModels,
+  GEMINI_AGENT_FUNCTION_DECLARATIONS,
+  _executeAgentWebSearch,
+  _executeAgentReadWebpage,
+  _extractDomainLabel,
+  sanitizeModelAnswer,
+  _wrapDelta,
+  isGeminiAuthError,
+  isGeminiModelUnavailableError,
+  PREFERRED_FAST_GEMINI,
+  _lastWorkingModel,
+  _modelCooldownUntil,
+  loadUserMemoryContextForPrompt,
+  getLocalRagEnvOverrides,
+  executeLocalRagSearch,
+  trMain,
+});
 
 ipcMain.handle('validate-api-key', async (_event, payload = {}) => {
   const provider = String(payload?.provider || 'gemini').toLowerCase();
@@ -9334,7 +7570,6 @@ ipcMain.handle('validate-api-key', async (_event, payload = {}) => {
       detail = String(json?.error?.message || json?.message || '').trim();
     } catch {}
     if (res.status === 429) {
-      // Rate-limited still means the key authenticated
       return { ok: true, status: res.status };
     }
     if (res.status === 400 || res.status === 401 || res.status === 403) {

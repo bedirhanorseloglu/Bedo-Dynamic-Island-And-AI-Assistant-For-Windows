@@ -233,11 +233,11 @@ export function resolveBedoStatusLabel(bedoStatus = {}, settings = {}, lang = 't
     return isTr ? 'API Gerekli' : 'API Needed';
   }
   if (!bedoStatus.running && hasGem) {
-    return isTr ? 'Gemini · Metin' : 'Gemini · Text';
+    return 'Gemini';
   }
   if (!bedoStatus.running && !hasGem) {
-    if (hasOai) return isTr ? 'GPT · Metin' : 'GPT · Text';
-    if (hasCl) return isTr ? 'Claude · Metin' : 'Claude · Text';
+    if (hasOai) return 'GPT';
+    if (hasCl) return 'Claude';
   }
   if (bedoStatus.paused) return isTr ? 'Uyku Modu' : 'Sleep Mode';
   if (!bedoStatus.running) return isTr ? 'Çevrimdışı' : 'Offline';

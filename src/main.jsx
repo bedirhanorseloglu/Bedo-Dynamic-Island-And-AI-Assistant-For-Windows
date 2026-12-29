@@ -8,6 +8,7 @@ import { createTranslator } from './i18n';
 
 const App = lazy(() => import('./App'));
 const SettingsApp = lazy(() => import('./SettingsApp'));
+const ReleaseShowcaseCanvas = lazy(() => import('./components/whats-new/ReleaseShowcaseCanvas'));
 
 initializeTypography();
 initializeTheme();
@@ -77,15 +78,23 @@ class GlobalErrorBoundary extends React.Component {
   }
 }
 
+const isShowcaseWindow = window.location.search.includes('window=showcase');
 const isSettingsWindow =
-  window.location.search.includes('window=settings') ||
-  window.location.hash.includes('settings');
+  !isShowcaseWindow &&
+  (window.location.search.includes('window=settings') ||
+    window.location.hash.includes('settings'));
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <GlobalErrorBoundary>
       <Suspense fallback={null}>
-        {isSettingsWindow ? <SettingsApp /> : <App />}
+        {isShowcaseWindow ? (
+          <ReleaseShowcaseCanvas />
+        ) : isSettingsWindow ? (
+          <SettingsApp />
+        ) : (
+          <App />
+        )}
       </Suspense>
     </GlobalErrorBoundary>
   </React.StrictMode>

@@ -294,7 +294,7 @@ export function auditPlanDocument(markdownText, channels = CHANNELS) {
   });
 
   const hasRepoAndOps =
-    /src\/growth\//.test(text) &&
+    /(?:src|tools)\/growth\//.test(text) &&
     /scripts\/growth-studio\.cjs/.test(text) &&
     /releasesData\.mjs/.test(text) &&
     /process\.env/.test(text) &&

@@ -4,20 +4,66 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-function resolveWorkerScriptPath() {
-  const unpacked = path.join(__dirname, 'win-osd-suppressor-worker.ps1').replace('app.asar', 'app.asar.unpacked');
-  if (fs.existsSync(unpacked)) return unpacked;
-  return path.join(__dirname, 'win-osd-suppressor-worker.ps1');
+const OSD_EXE_NAME = 'win-osd-suppressor.exe';
+const OSD_SCRIPT_NAME = 'win-osd-suppressor-worker.ps1';
+
+function resolveAssetPath(filename, baseDir = __dirname) {
+  const dir = String(baseDir || __dirname);
+  const unpackedDir = dir.replace(/app\.asar([\\/]|$)/i, 'app.asar.unpacked$1');
+  const unpacked = path.join(unpackedDir, filename);
+  const regular = path.join(dir, filename);
+  if (unpacked !== regular) {
+    if (fs.existsSync(unpacked) || !fs.existsSync(regular)) {
+      return unpacked;
+    }
+  }
+  return regular;
+}
+
+function resolveOsdSuppressorCommand({
+  resolvePath = resolveAssetPath,
+  electronPid = process.pid,
+  fsMod = fs,
+  platform = process.platform,
+  preferPowerShell = false,
+} = {}) {
+  const pidArg = String(electronPid || 0);
+  if (!preferPowerShell && platform === 'win32') {
+    const exePath = resolvePath(OSD_EXE_NAME);
+    if (exePath && /\.exe$/i.test(exePath)) {
+      let exists = false;
+      try {
+        exists = Boolean(fsMod.existsSync(exePath));
+      } catch {
+        exists = false;
+      }
+      if (exists) {
+        return {
+          mode: 'native',
+          command: exePath,
+          args: ['-ElectronPid', pidArg],
+          executablePath: exePath,
+        };
+      }
+    }
+  }
+
+  const scriptPath = resolvePath(OSD_SCRIPT_NAME);
+  return {
+    mode: 'powershell',
+    command: 'powershell.exe',
+    args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+    executablePath: scriptPath,
+  };
 }
 
 function defaultSpawnWorker() {
   if (process.platform !== 'win32') return null;
-  const scriptPath = resolveWorkerScriptPath();
-  return spawn(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
-    { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }
-  );
+  const launch = resolveOsdSuppressorCommand();
+  return spawn(launch.command, launch.args, {
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
 }
 
 function createWindowsOsdSuppressor(options = {}) {
@@ -177,5 +223,8 @@ function createWindowsOsdSuppressor(options = {}) {
 }
 
 module.exports = {
+  OSD_EXE_NAME,
+  OSD_SCRIPT_NAME,
+  resolveOsdSuppressorCommand,
   createWindowsOsdSuppressor,
 };

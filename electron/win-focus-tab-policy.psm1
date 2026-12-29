@@ -60,6 +60,36 @@ function Test-NormalizedPartMatch {
     return $false
 }
 
+function Get-TokenOverlapScore {
+    param(
+        [string]$Haystack = "",
+        [string]$Needle = ""
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Haystack) -or [string]::IsNullOrWhiteSpace($Needle)) {
+        return 0
+    }
+
+    $h = ConvertTo-NormalizedMatchText $Haystack
+    $n = ConvertTo-NormalizedMatchText $Needle
+    if ($h.Length -eq 0 -or $n.Length -eq 0) { return 0 }
+
+    $tokens = @($n -split '[^a-z0-9\u00C0-\u024F\u0400-\u04FF]+' | Where-Object { $_.Length -ge 3 } | Select-Object -Unique)
+    if ($tokens.Count -eq 0) { return 0 }
+
+    $hits = 0
+    foreach ($tok in $tokens) {
+        if ($h.Contains($tok)) {
+            $hits++
+        }
+    }
+    if ($hits -eq 0) { return 0 }
+    if ($tokens.Count -eq 1) {
+        return $(if ($tokens[0].Length -ge 4) { 40 } else { 0 })
+    }
+    return [int][Math]::Round((60.0 * $hits) / $tokens.Count)
+}
+
 function Test-IsCometBrowser {
     param(
         [string]$SourceApp = "",
@@ -141,6 +171,14 @@ function Select-BestTabCandidate {
             } elseif ($artistMatched) {
                 $score = 60
                 $method = 'uia-tab-artist'
+            } else {
+                $titleOverlap = Get-TokenOverlapScore $name $Title
+                $bodyOverlap = Get-TokenOverlapScore $name $Artist
+                $bestOverlap = [Math]::Max($titleOverlap, $bodyOverlap)
+                if ($bestOverlap -ge 35) {
+                    $score = $bestOverlap
+                    $method = 'uia-tab-tokens'
+                }
             }
         } else {
             if ($artistMatched) {

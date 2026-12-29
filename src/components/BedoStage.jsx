@@ -289,11 +289,11 @@ export default function BedoStage({
       : status?.lastError
         ? (langCode === 'tr' ? 'Ses Bağlantı Hatası' : 'Voice Connection Error')
         : activeProvider === 'gemini'
-          ? (langCode === 'tr' ? 'Gemini · Metin Modu' : 'Gemini · Text Mode')
+          ? 'Gemini'
           : isTextOnlyMode
             ? activeProvider === 'openai'
-              ? (langCode === 'tr' ? 'GPT · Metin Modu' : 'GPT · Text Mode')
-              : (langCode === 'tr' ? 'Claude · Metin Modu' : 'Claude · Text Mode')
+              ? 'GPT'
+              : 'Claude'
             : (langCode === 'tr' ? 'Çevrimdışı' : 'Offline')
     : paused
       ? (langCode === 'tr' ? 'Uyku Modu' : 'Sleep Mode')

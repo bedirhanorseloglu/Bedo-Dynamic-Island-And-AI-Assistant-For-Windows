@@ -8,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 async function loadGrowthModules() {
-  const base = path.join(ROOT_DIR, 'src', 'growth');
+  const base = path.join(ROOT_DIR, 'tools', 'growth');
   const [draftGenerator, approvalGate, publishers, auditRubric] = await Promise.all([
     import(pathToFileURL(path.resolve(base, 'draftGenerator.mjs')).href),
     import(pathToFileURL(path.resolve(base, 'approvalGate.mjs')).href),

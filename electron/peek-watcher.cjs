@@ -271,6 +271,14 @@ function createPeekWatcher(options = {}) {
     if (nextState && nextState.blocked !== undefined) {
       blocked = Boolean(nextState.blocked);
     }
+    if (nextState && typeof nextState.sendExternalCommand === 'function') {
+      stop();
+      const active = isActive();
+      try {
+        nextState.sendExternalCommand(active ? 'peek-start' : 'peek-stop');
+      } catch {}
+      return active;
+    }
     if (isActive()) {
       return start();
     }

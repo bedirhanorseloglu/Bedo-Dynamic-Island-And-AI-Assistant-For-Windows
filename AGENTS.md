@@ -15,6 +15,15 @@ When adding new features, UI surfaces, or backend capabilities to this repositor
 
 ---
 
+# Bedo Live Dev / Build Sync Rule
+
+Whenever you finish editing UI or frontend files (`src/**`) in this repository:
+- Check if `Bedo.exe` is running from the local workspace (`node_modules\electron\dist\Bedo.exe`) without Vite dev server (`http://localhost:5173`).
+- If Vite dev server is not running, **always run `npm run build`** before reporting completion so `dist/` stays in sync — `electron/renderer-loader.cjs` automatically watches `dist/index.html` and hot-reloads the running Bedo windows.
+- If `electron/*.cjs` files were modified while `Bedo.exe` is running, restart `Bedo.exe` so the main-process changes take effect immediately.
+
+---
+
 # Bedo Release & "What's New" Automation Rule
 
 Whenever the user asks to **prepare, cut, or publish a new release** (e.g. *"release çıkar"*, *"yeni sürüm hazırla"*, *"güncelleme yayınla"*):

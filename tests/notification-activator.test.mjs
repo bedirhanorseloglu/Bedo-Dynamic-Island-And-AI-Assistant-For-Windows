@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
+  decodeToastPayloadBuffer,
   isPackagedAumid,
   isSafeLaunchUri,
   isSafeLocalDocumentPath,
@@ -15,6 +16,8 @@ const {
   parseToastPayloadXml,
   toastXmlMatchesNotification,
   resolveNotificationActivationPlan,
+  shouldTryNativeComActivation,
+  shouldTryActionCenterInvoke,
 } = require('../electron/notification-activator.cjs');
 
 test('parseToastPayloadXml extracts protocol deep-link URIs (e.g. Antigravity / VS Code)', () => {
@@ -186,4 +189,85 @@ test('shortcut executable extraction and dynamic resolution work for arbitrary i
   assert.equal(resolveShortcutExecutableName('com.acme.brandnewchat', '', shortcuts), 'BrandNewChatBin');
   assert.equal(resolveShortcutExecutableName('custombrowser.id123.Profile2', '', shortcuts), 'cbrowser');
   assert.equal(resolveShortcutExecutableName('', 'Brand New Chat', shortcuts), 'BrandNewChatBin');
+});
+
+test('parseToastPayloadXml extracts <header> and foreground <action> deep-link arguments while ignoring dismiss/system actions', () => {
+  const headerXml = `<toast><header id="chat_99" title="Team Chat" arguments="openConversation=99"/><visual></visual></toast>`;
+  const parsedHeader = parseToastPayloadXml(headerXml);
+  assert.equal(parsedHeader.launch, 'openConversation=99');
+  assert.equal(parsedHeader.activationType, 'foreground');
+
+  const actionXml = `<toast><visual></visual><actions><action content="Dismiss" activationType="system" arguments="dismiss"/><action content="Mark Read" activationType="background" arguments="markAsRead"/><action content="Open Thread" arguments="threadId=42&amp;channel=dev"/></actions></toast>`;
+  const parsedAction = parseToastPayloadXml(actionXml);
+  assert.equal(parsedAction.launch, 'threadId=42&channel=dev');
+  assert.equal(parsedAction.activationType, 'foreground');
+
+  const contextOnlyXml = `<toast><visual></visual><actions><action content="Mute" placement="contextMenu" arguments="mute_1"/></actions></toast>`;
+  assert.equal(parseToastPayloadXml(contextOnlyXml).launch, '');
+});
+
+test('decodeToastPayloadBuffer handles UTF-8 BOM and UTF-16LE XML payloads cleanly', () => {
+  const sample = '<toast launch="chat=abc"><visual/></toast>';
+  const utf8Bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(sample, 'utf8')]);
+  assert.equal(parseToastPayloadXml(decodeToastPayloadBuffer(utf8Bom)).launch, 'chat=abc');
+
+  const utf16le = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(sample, 'utf16le')]);
+  assert.equal(parseToastPayloadXml(decodeToastPayloadBuffer(utf16le)).launch, 'chat=abc');
+
+  const utf16leNoBom = Buffer.from(sample, 'utf16le');
+  assert.equal(parseToastPayloadXml(decodeToastPayloadBuffer(utf16leNoBom)).launch, 'chat=abc');
+});
+
+test('shouldTryNativeComActivation covers System Toasts, Registry Win32 apps, MSIX apps, and invokedArgs', () => {
+  assert.equal(
+    shouldTryNativeComActivation({ appId: 'Windows.Defender.SecurityCenter', isBrowserApp: false }),
+    true
+  );
+  assert.equal(
+    shouldTryNativeComActivation({ appId: 'Microsoft.Office.OUTLOOK.EXE.16', isBrowserApp: false }),
+    true
+  );
+  assert.equal(
+    shouldTryNativeComActivation({
+      appId: 'C:/Users/Someone/AppData/Local/PowerToys/PowerToys.PowerLauncher.exe',
+      isBrowserApp: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldTryNativeComActivation({ appId: 'Chrome', isBrowserApp: true, shortcutClsid: '{ABC}', invokedArgs: '' }),
+    false
+  );
+  assert.equal(
+    shouldTryNativeComActivation({ appId: 'Chrome', isBrowserApp: true, invokedArgs: '1|0|Default|0|https://mail.google.com/' }),
+    true
+  );
+});
+
+test('shouldTryActionCenterInvoke gates universal Action Center invocation to live non-internal notifications', () => {
+  assert.equal(
+    shouldTryActionCenterInvoke({
+      existsInActionCenter: true,
+      appId: 'electron.app.Antigravity',
+      title: 'Task completed',
+      body: 'Ready for review',
+    }),
+    true
+  );
+  assert.equal(
+    shouldTryActionCenterInvoke({
+      existsInActionCenter: false,
+      appId: 'electron.app.Antigravity',
+      title: 'Old history item',
+    }),
+    false
+  );
+  assert.equal(
+    shouldTryActionCenterInvoke({
+      existsInActionCenter: true,
+      appId: 'twocode.calendar',
+      title: 'Meeting',
+    }),
+    false
+  );
 });

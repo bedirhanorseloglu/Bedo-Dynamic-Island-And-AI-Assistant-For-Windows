@@ -6,10 +6,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { CHANNELS, getChannel, listChannels } from '../src/growth/channels.mjs';
-import { generateCampaignBundle, loadReleaseContext } from '../src/growth/draftGenerator.mjs';
-import { CONSUMER_JARGON_TERMS, FORBIDDEN_SPARKLE_PATTERN, validateCopyGuardrails } from '../src/growth/templates.mjs';
-import { runFullAudit } from '../src/growth/auditRubric.mjs';
+import { CHANNELS, getChannel, listChannels } from '../tools/growth/channels.mjs';
+import { generateCampaignBundle, loadReleaseContext } from '../tools/growth/draftGenerator.mjs';
+import { CONSUMER_JARGON_TERMS, FORBIDDEN_SPARKLE_PATTERN, validateCopyGuardrails } from '../tools/growth/templates.mjs';
+import { runFullAudit } from '../tools/growth/auditRubric.mjs';
 import { getReleaseByVersion } from '../src/releases/releasesData.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -162,7 +162,7 @@ test('validateCopyGuardrails enforces zero sparkles across repo deliverables and
     assert.equal(FORBIDDEN_SPARKLE_PATTERN.test(JSON.stringify(draft.operatorChecklist)), false, `Sparkle in ${draft.channelId} checklist`);
   }
 
-  const growthDir = path.join(ROOT_DIR, 'src', 'growth');
+  const growthDir = path.join(ROOT_DIR, 'tools', 'growth');
   for (const file of fs.readdirSync(growthDir).filter((f) => f.endsWith('.mjs'))) {
     const content = fs.readFileSync(path.join(growthDir, file), 'utf8');
     if (file === 'templates.mjs') {

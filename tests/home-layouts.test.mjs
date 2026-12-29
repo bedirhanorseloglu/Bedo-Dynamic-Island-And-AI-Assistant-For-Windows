@@ -154,7 +154,7 @@ test('resolveMinimalStatusLine returns focus, media, or null', () => {
 
 test('resolveBedoStatusLabel handles offline, text, sleep, and live states', () => {
   assert.equal(resolveBedoStatusLabel({ running: false }, {}, 'tr'), 'API Gerekli');
-  assert.equal(resolveBedoStatusLabel({ running: false }, { geminiApiKey: 'key' }, 'tr'), 'Gemini · Metin');
+  assert.equal(resolveBedoStatusLabel({ running: false }, { geminiApiKey: 'key' }, 'tr'), 'Gemini');
   assert.equal(resolveBedoStatusLabel({ running: true, paused: true }, {}, 'en'), 'Sleep Mode');
   assert.equal(resolveBedoStatusLabel({ running: true, jarvisState: 'THINKING' }, {}, 'tr'), 'Düşünüyor');
 });

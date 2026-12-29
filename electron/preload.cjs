@@ -203,6 +203,11 @@ contextBridge.exposeInMainWorld('twocode', {
     ipcRenderer.on('windows-notification', listener);
     return () => ipcRenderer.removeListener('windows-notification', listener);
   },
+  onWindowsNotificationMetaUpdate: (cb) => {
+    const listener = (_event, patch) => cb(patch);
+    ipcRenderer.on('windows-notification-meta-update', listener);
+    return () => ipcRenderer.removeListener('windows-notification-meta-update', listener);
+  },
   getNetworkInfo: () => ipcRenderer.invoke('get-network-info'),
   getRadioStates: () => ipcRenderer.invoke('get-radio-states'),
   toggleRadio: (kind) => ipcRenderer.invoke('toggle-radio', kind),

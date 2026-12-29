@@ -4,7 +4,10 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { createWindowsOsdSuppressor } = require('../electron/win-osd-suppressor.cjs');
+const {
+  createWindowsOsdSuppressor,
+  resolveOsdSuppressorCommand,
+} = require('../electron/win-osd-suppressor.cjs');
 
 function createMockProc() {
   const proc = new EventEmitter();
@@ -108,4 +111,26 @@ test('createWindowsOsdSuppressor is a no-op when unsupported', async () => {
   assert.equal(status.supported, false);
   assert.equal(status.active, false);
   assert.equal(spawnCount, 0);
+});
+
+test('resolveOsdSuppressorCommand prefers compiled native win-osd-suppressor.exe on Windows and falls back to PowerShell', () => {
+  const nativeLaunch = resolveOsdSuppressorCommand({
+    platform: 'win32',
+    electronPid: 4242,
+    resolvePath: (name) => `C:\\app\\electron\\${name}`,
+    fsMod: { existsSync: (p) => p.endsWith('win-osd-suppressor.exe') },
+  });
+  assert.equal(nativeLaunch.mode, 'native');
+  assert.equal(nativeLaunch.command, 'C:\\app\\electron\\win-osd-suppressor.exe');
+  assert.deepEqual(nativeLaunch.args, ['-ElectronPid', '4242']);
+
+  const psFallback = resolveOsdSuppressorCommand({
+    platform: 'win32',
+    electronPid: 4242,
+    resolvePath: (name) => `C:\\app\\electron\\${name}`,
+    fsMod: { existsSync: () => false },
+  });
+  assert.equal(psFallback.mode, 'powershell');
+  assert.equal(psFallback.command, 'powershell.exe');
+  assert.ok(psFallback.args.includes('-File'));
 });

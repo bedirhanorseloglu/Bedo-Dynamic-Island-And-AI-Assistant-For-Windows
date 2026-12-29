@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import RoboEyes from '../../RoboEyes';
+import {
+  ControlCenterClockAppsScene,
+  LiveLyricsTabJumpScene,
+  NativeMemoryEfficiencyScene,
+  NotesCanvasPeekScene,
+} from './Release1015Scenes';
 
 const SPRING = { type: 'spring', stiffness: 380, damping: 30, mass: 0.9 };
 
@@ -743,7 +749,15 @@ export default function WhatsNewVisualStage({
           exit={{ opacity: 0, scale: 0.98, y: -6 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
-          {preset === 'operator-agent' ? (
+          {preset === 'live-lyrics-tab-jump' ? (
+            <LiveLyricsTabJumpScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'control-center-clock-apps' ? (
+            <ControlCenterClockAppsScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'notes-canvas-peek' ? (
+            <NotesCanvasPeekScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'native-memory-efficiency' ? (
+            <NativeMemoryEfficiencyScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
+          ) : preset === 'operator-agent' ? (
             <OperatorAgentScene outfit={outfit} seasonalOutfits={seasonalOutfits} />
           ) : preset === 'contextual-peek' ? (
             <ContextualPeekScene outfit={outfit} seasonalOutfits={seasonalOutfits} />

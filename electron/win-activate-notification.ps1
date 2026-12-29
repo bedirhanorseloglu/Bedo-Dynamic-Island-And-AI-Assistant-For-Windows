@@ -3,7 +3,8 @@ param(
     [string]$AppId = "",
     [string]$InvokedArgs = "",
     [string]$InvokedArgsBase64 = "",
-    [int]$TimeoutMs = 2500
+    [int]$TimeoutMs = 2500,
+    [switch]$ComOnly
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -23,6 +24,8 @@ try {
     }
 
     # 1. Resolve Win32 CustomActivator from HKCU/HKLM AppUserModelId (exact + base prefix)
+    #    Use .NET Microsoft.Win32.Registry directly so AppIds containing '/' (e.g. C:/.../App.exe)
+    #    are opened as literal single key names rather than split by PowerShell's provider.
     if (-not $resolvedClsid -and $cleanAppId) {
         $appIdCandidates = [System.Collections.Generic.List[string]]::new()
         $appIdCandidates.Add($cleanAppId)
@@ -32,84 +35,42 @@ try {
                 $appIdCandidates.Add($basePrefix)
             }
         }
+        $regRoots = @(
+            [Microsoft.Win32.Registry]::CurrentUser,
+            [Microsoft.Win32.Registry]::LocalMachine
+        )
         foreach ($cand in $appIdCandidates) {
             if ($resolvedClsid) { break }
-            foreach ($hive in @('HKCU:\Software\Classes\AppUserModelId', 'HKLM:\Software\Classes\AppUserModelId')) {
-                $regPath = Join-Path $hive $cand
-                if (Test-Path -LiteralPath $regPath) {
-                    $prop = Get-ItemProperty -LiteralPath $regPath -Name 'CustomActivator' -ErrorAction SilentlyContinue
-                    if ($prop -and $prop.CustomActivator) {
-                        $resolvedClsid = [string]$prop.CustomActivator
-                        break
-                    }
-                }
-            }
-        }
-    }
-
-    # 2. Resolve Packaged MSIX / WinUI3 ToastActivatorCLSID from AppxManifest.xml
-    #    (WhatsApp Desktop, Microsoft Teams, Outlook for Windows, Microsoft Edge, Office Hub, etc.)
-    if (-not $resolvedClsid -and $isPackagedAumid) {
-        try {
-            $packageFamily = ($cleanAppId -split '!')[0]
-            if ($packageFamily) {
-                $pkg = Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { $_.PackageFamilyName -eq $packageFamily } | Select-Object -First 1
-                if ($pkg -and $pkg.InstallLocation) {
-                    $manifestPath = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
-                    if (Test-Path -LiteralPath $manifestPath) {
-                        $hit = Select-String -LiteralPath $manifestPath -Pattern 'ToastActivatorCLSID\s*=\s*"([^"]+)"' -ErrorAction SilentlyContinue | Select-Object -First 1
-                        if ($hit -and $hit.Matches.Count -gt 0) {
-                            $resolvedClsid = $hit.Matches[0].Groups[1].Value.Trim()
+            foreach ($root in $regRoots) {
+                $aumidRoot = $null
+                $sub = $null
+                try {
+                    $aumidRoot = $root.OpenSubKey('Software\Classes\AppUserModelId', $false)
+                    if ($null -eq $aumidRoot) { continue }
+                    $sub = $aumidRoot.OpenSubKey($cand, $false)
+                    if ($null -ne $sub) {
+                        $val = $sub.GetValue('CustomActivator', $null)
+                        if ($val) {
+                            $resolvedClsid = ([string]$val).Trim()
+                            break
                         }
                     }
+                } catch {
+                } finally {
+                    if ($null -ne $sub) { $sub.Close() }
+                    if ($null -ne $aumidRoot) { $aumidRoot.Close() }
                 }
-            }
-        } catch {}
-    }
-
-    $clsidGuid = [Guid]::Empty
-    $hasValidClsid = ($resolvedClsid -and [Guid]::TryParse($resolvedClsid, [ref]$clsidGuid) -and $clsidGuid -ne [Guid]::Empty)
-
-    if (-not $hasValidClsid -and -not $isPackagedAumid) {
-        Write-Output '{"ok":false,"reason":"no-clsid-or-aumid"}'
-        exit 0
-    }
-
-    # 3. Classify the COM server before invoking CoCreateInstance:
-    #    Electron apps (Antigravity, VS Code, Cursor, Gemini, Discord, Slack) often register their
-    #    main .exe as LocalServer32 without registering a COM class factory at runtime, which causes
-    #    CoCreateInstance to hang for 120s. If there are no invokedArgs and the CLSID is just a plain
-    #    desktop app .exe (not PackagedCom, not InprocServer32, not a dedicated notification helper),
-    #    skip COM immediately so the caller can focus the exact app window without any delay.
-    $shouldAttemptCom = $false
-    if ($hasValidClsid) {
-        $guidB = $clsidGuid.ToString('B')
-        $isPackagedCom = (Test-Path -LiteralPath "HKLM:\SOFTWARE\Classes\PackagedCom\ClassIndex\$guidB") -or (Test-Path -LiteralPath "HKCU:\Software\Classes\PackagedCom\ClassIndex\$guidB")
-        $hasInproc = (Test-Path -LiteralPath "HKCU:\Software\Classes\CLSID\$guidB\InprocServer32") -or (Test-Path -LiteralPath "HKLM:\SOFTWARE\Classes\CLSID\$guidB\InprocServer32")
-        $localServerCmd = ''
-        foreach ($lsPath in @("HKCU:\Software\Classes\CLSID\$guidB\LocalServer32", "HKLM:\SOFTWARE\Classes\CLSID\$guidB\LocalServer32")) {
-            if (Test-Path -LiteralPath $lsPath) {
-                $val = (Get-ItemProperty -LiteralPath $lsPath -ErrorAction SilentlyContinue).'(default)'
-                if ($val) {
-                    $localServerCmd = [string]$val
-                    break
-                }
-            }
-        }
-        $isDedicatedHelper = ($localServerCmd -match '(?i)(notification_helper|notification_click_helper|toast|wpn|runtimebroker|dllhost|svchost|explorer\.exe|outlook|powertoys)')
-        if ($isPackagedCom -or $hasInproc -or $isDedicatedHelper -or -not [string]::IsNullOrEmpty($effectiveArgs)) {
-            $shouldAttemptCom = $true
-        } else {
-            if (-not $isPackagedAumid) {
-                Write-Output (@{ ok = $false; reason = 'skip-empty-app-exe-com'; clsid = $guidB } | ConvertTo-Json -Compress)
-                exit 0
             }
         }
     }
 
     Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 [StructLayout(LayoutKind.Sequential)]
@@ -157,6 +118,84 @@ public static class ToastComActivator {
         [MarshalAs(UnmanagedType.IUnknown)] object pUnk,
         IntPtr lpvReserved
     );
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetPackagesByPackageFamily(
+        string packageFamilyName,
+        ref uint count,
+        IntPtr[] packageFullNames,
+        ref uint bufferLength,
+        char[] buffer
+    );
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetPackagePathByFullName(
+        string packageFullName,
+        ref uint pathLength,
+        StringBuilder path
+    );
+
+    public static string ResolvePackagedToastClsidFast(string appUserModelId) {
+        if (string.IsNullOrWhiteSpace(appUserModelId)) return "";
+        int bangIdx = appUserModelId.IndexOf('!');
+        if (bangIdx <= 0) return "";
+        string familyName = appUserModelId.Substring(0, bangIdx).Trim();
+        string appEntryId = appUserModelId.Substring(bangIdx + 1).Trim();
+        if (familyName.Length == 0) return "";
+
+        try {
+            uint count = 0;
+            uint bufferLen = 0;
+            int rc = GetPackagesByPackageFamily(familyName, ref count, null, ref bufferLen, null);
+            if (rc != 122 || count == 0 || bufferLen == 0) return "";
+
+            IntPtr[] ptrs = new IntPtr[count];
+            char[] buf = new char[bufferLen];
+            rc = GetPackagesByPackageFamily(familyName, ref count, ptrs, ref bufferLen, buf);
+            if (rc != 0 || count == 0) return "";
+
+            for (uint i = 0; i < count; i++) {
+                if (ptrs[i] == IntPtr.Zero) continue;
+                string fullName = Marshal.PtrToStringUni(ptrs[i]);
+                if (string.IsNullOrWhiteSpace(fullName)) continue;
+
+                uint pathLen = 0;
+                int prc = GetPackagePathByFullName(fullName, ref pathLen, null);
+                if (prc != 122 || pathLen == 0) continue;
+
+                var pathSb = new StringBuilder((int)pathLen + 2);
+                prc = GetPackagePathByFullName(fullName, ref pathLen, pathSb);
+                if (prc != 0) continue;
+
+                string manifestPath = Path.Combine(pathSb.ToString(), "AppxManifest.xml");
+                if (!File.Exists(manifestPath)) continue;
+
+                string xml = File.ReadAllText(manifestPath, Encoding.UTF8);
+                if (string.IsNullOrEmpty(xml)) continue;
+
+                // If the package has multiple <Application Id="..."> entries, prefer the one matching appEntryId.
+                if (!string.IsNullOrEmpty(appEntryId)) {
+                    var appBlockRe = new Regex(
+                        "<Application\\b[^>]*\\bId\\s*=\\s*\"" + Regex.Escape(appEntryId) + "\"[^>]*>[\\s\\S]*?</Application>",
+                        RegexOptions.IgnoreCase
+                    );
+                    var blockMatch = appBlockRe.Match(xml);
+                    if (blockMatch.Success) {
+                        var clsidInBlock = Regex.Match(blockMatch.Value, "ToastActivatorCLSID\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+                        if (clsidInBlock.Success) {
+                            return clsidInBlock.Groups[1].Value.Trim();
+                        }
+                    }
+                }
+
+                var anyClsid = Regex.Match(xml, "ToastActivatorCLSID\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+                if (anyClsid.Success) {
+                    return anyClsid.Groups[1].Value.Trim();
+                }
+            }
+        } catch {}
+        return "";
+    }
 
     public static void ActivateToastWithTimeout(Guid clsid, string appId, string invokedArgs, int timeoutMs) {
         Exception workerError = null;
@@ -226,6 +265,57 @@ public static class ToastComActivator {
 }
 '@
 
+    # 2. Fast Win32 MSIX / WinUI3 ToastActivatorCLSID lookup (< 1ms via GetPackagesByPackageFamily)
+    #    Covers WhatsApp Desktop, Microsoft Teams, Outlook for Windows, Microsoft Edge, Store apps, etc.
+    if (-not $resolvedClsid -and $isPackagedAumid) {
+        try {
+            $fastClsid = [ToastComActivator]::ResolvePackagedToastClsidFast($cleanAppId)
+            if ($fastClsid) {
+                $resolvedClsid = $fastClsid
+            }
+        } catch {}
+    }
+
+    $clsidGuid = [Guid]::Empty
+    $hasValidClsid = ($resolvedClsid -and [Guid]::TryParse($resolvedClsid, [ref]$clsidGuid) -and $clsidGuid -ne [Guid]::Empty)
+
+    if (-not $hasValidClsid -and -not $isPackagedAumid) {
+        Write-Output '{"ok":false,"reason":"no-clsid-or-aumid"}'
+        exit 0
+    }
+
+    # 3. Classify the COM server before invoking CoCreateInstance:
+    #    Electron apps (Antigravity, VS Code, Cursor, Gemini, Discord, Slack) often register their
+    #    main .exe as LocalServer32 without registering a COM class factory at runtime, which causes
+    #    CoCreateInstance to hang for 120s. If there are no invokedArgs and the CLSID is just a plain
+    #    desktop app .exe (not PackagedCom, not InprocServer32, not a dedicated notification helper),
+    #    skip COM immediately so the caller can invoke Action Center or focus the exact window cleanly.
+    $shouldAttemptCom = $false
+    if ($hasValidClsid) {
+        $guidB = $clsidGuid.ToString('B')
+        $isPackagedCom = (Test-Path -LiteralPath "HKLM:\SOFTWARE\Classes\PackagedCom\ClassIndex\$guidB") -or (Test-Path -LiteralPath "HKCU:\Software\Classes\PackagedCom\ClassIndex\$guidB")
+        $hasInproc = (Test-Path -LiteralPath "HKCU:\Software\Classes\CLSID\$guidB\InprocServer32") -or (Test-Path -LiteralPath "HKLM:\SOFTWARE\Classes\CLSID\$guidB\InprocServer32")
+        $localServerCmd = ''
+        foreach ($lsPath in @("HKCU:\Software\Classes\CLSID\$guidB\LocalServer32", "HKLM:\SOFTWARE\Classes\CLSID\$guidB\LocalServer32")) {
+            if (Test-Path -LiteralPath $lsPath) {
+                $val = (Get-ItemProperty -LiteralPath $lsPath -ErrorAction SilentlyContinue).'(default)'
+                if ($val) {
+                    $localServerCmd = [string]$val
+                    break
+                }
+            }
+        }
+        $isDedicatedHelper = ($localServerCmd -match '(?i)(notification_helper|notification_click_helper|toast|wpn|runtimebroker|dllhost|svchost|explorer\.exe|outlook|powertoys)')
+        if ($isPackagedCom -or $hasInproc -or $isDedicatedHelper -or -not [string]::IsNullOrEmpty($effectiveArgs)) {
+            $shouldAttemptCom = $true
+        } else {
+            if (-not $isPackagedAumid) {
+                Write-Output (@{ ok = $false; reason = 'skip-empty-app-exe-com'; clsid = $guidB } | ConvertTo-Json -Compress)
+                exit 0
+            }
+        }
+    }
+
     if ($shouldAttemptCom -and $hasValidClsid) {
         try {
             [ToastComActivator]::ActivateToastWithTimeout($clsidGuid, $cleanAppId, $effectiveArgs, $TimeoutMs)
@@ -238,7 +328,7 @@ public static class ToastComActivator {
         }
     }
 
-    if ($isPackagedAumid) {
+    if ($isPackagedAumid -and -not $ComOnly) {
         $activatedPid = [ToastComActivator]::ActivatePackagedApp($cleanAppId, $effectiveArgs)
         Write-Output (@{ ok = $true; method = 'uwp-activation-manager'; pid = $activatedPid } | ConvertTo-Json -Compress)
         exit 0

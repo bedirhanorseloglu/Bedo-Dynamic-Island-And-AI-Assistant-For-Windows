@@ -6,8 +6,15 @@ build/release-stage/
 .env.*
 !.env.example
 *.log
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
-Bedo - Başlat.lnk
+*.lnk
 .growth-queue/
+electron/bedo-runtime/config/api_keys.json
+electron/bedo-runtime/memory/memory.json
+electron/bedo-runtime/memory/phone_book.json
+electron/bedo-runtime/memory/mem0_history.db
+electron/bedo-runtime/memory/mem0_qdrant/
 

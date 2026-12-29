@@ -19,10 +19,10 @@ import {
   recordHandoffExported,
   rejectDraft,
   saveLedger,
-} from '../src/growth/approvalGate.mjs';
-import { generateCampaignBundle } from '../src/growth/draftGenerator.mjs';
-import * as publishersNamespace from '../src/growth/publishers.mjs';
-import { publishDraft, renderSemiAutoHandoff } from '../src/growth/publishers.mjs';
+} from '../tools/growth/approvalGate.mjs';
+import { generateCampaignBundle } from '../tools/growth/draftGenerator.mjs';
+import * as publishersNamespace from '../tools/growth/publishers.mjs';
+import { publishDraft, renderSemiAutoHandoff } from '../tools/growth/publishers.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_PATH = path.join(ROOT_DIR, 'scripts', 'growth-studio.cjs');
@@ -596,8 +596,8 @@ test('Static Security Audit: external HTTP/fetch calls exist only in publishers.
   assert.deepEqual(exportedKeys, ['publishDraft', 'renderSemiAutoHandoff']);
   assert.equal(typeof renderSemiAutoHandoff, 'function');
 
-  // 2. Scan all src/growth/*.mjs and scripts/growth-studio.cjs
-  const growthDir = path.join(ROOT_DIR, 'src', 'growth');
+  // 2. Scan all tools/growth/*.mjs and scripts/growth-studio.cjs
+  const growthDir = path.join(ROOT_DIR, 'tools', 'growth');
   const growthFiles = fs
     .readdirSync(growthDir)
     .filter((f) => f.endsWith('.mjs'))

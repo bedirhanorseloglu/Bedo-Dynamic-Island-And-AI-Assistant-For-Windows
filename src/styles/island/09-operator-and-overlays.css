@@ -1,0 +1,4262 @@
+
+@keyframes roboFocusVisorSweep {
+  0%, 18% {
+    transform: translateX(0) skewX(-22deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  65% {
+    transform: translateX(36px) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(36px) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.robo-eyes-wrap.focus-arc .robo-body-dome,
+.robo-eyes-wrap.focus .robo-body-dome {
+  border-color: rgba(165, 180, 252, 0.48);
+  box-shadow:
+    0 0 12px rgba(99, 102, 241, 0.25),
+    inset 0 1px 0 rgba(224, 231, 255, 0.28);
+}
+
+.robo-eyes-wrap.focus-arc .robo-mood-spark,
+.robo-eyes-wrap.focus .robo-mood-spark {
+  display: none !important;
+}
+
+.robo-prop-sunglasses {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 34px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
+}
+
+.robo-prop-crown {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 14px;
+  height: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+
+.robo-prop-party {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 13px;
+  height: 9px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.45));
+}
+
+.robo-prop-headphones {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 36px;
+  height: 20px;
+  transform: translate(-50%, -56%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.45));
+}
+
+.robo-prop-halo {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 17px;
+  height: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 0 5px rgba(253, 224, 71, 0.75));
+}
+
+.robo-prop-bowtie {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 14px;
+  height: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+
+.robo-eye.dnd-sleep {
+  height: 2.5px !important;
+  width: 8px;
+  border-radius: 999px;
+  --robo-eye-color: #a5b4fc;
+  background: #a5b4fc;
+  box-shadow: 0 0 6px rgba(165, 180, 252, 0.6);
+}
+
+.robo-prop-sleep {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  font: 700 8.5px/1 'Inter', sans-serif;
+  color: #a5b4fc;
+  letter-spacing: -0.04em;
+  pointer-events: none;
+  animation: roboSleepDrift 2.6s ease-in-out infinite;
+}
+
+@keyframes roboSleepDrift {
+  0%, 100% {
+    opacity: 0.45;
+    transform: translate(0, 1px) scale(0.9);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate(2px, -3px) scale(1.05);
+  }
+}
+
+.robo-eye.turbo.left {
+  --robo-eye-color: #ff9f43;
+  background: #ff9f43;
+  box-shadow: 0 0 10px rgba(255, 159, 67, 0.9);
+  transform: rotate(12deg) scaleY(0.92);
+}
+
+.robo-eye.turbo.right {
+  --robo-eye-color: #ff9f43;
+  background: #ff9f43;
+  box-shadow: 0 0 10px rgba(255, 159, 67, 0.9);
+  transform: rotate(-12deg) scaleY(0.92);
+}
+
+.robo-prop-turbo {
+  position: absolute;
+  right: -7px;
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  color: #ff9f43;
+  filter: drop-shadow(0 0 5px rgba(255, 159, 67, 0.85));
+  pointer-events: none;
+  animation: roboTurboPulse 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes roboTurboPulse {
+  from {
+    transform: scale(0.9);
+    opacity: 0.78;
+  }
+  to {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.robo-eye.thinking {
+  --robo-eye-color: #ffd479;
+  background: #ffd479;
+  box-shadow: 0 0 9px rgba(255, 212, 121, 0.75);
+}
+
+.robo-prop-thinking {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  display: inline-flex;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.robo-prop-thinking i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffd479;
+  animation: roboThinkDot 1.2s ease-in-out infinite;
+}
+
+.robo-prop-thinking i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.robo-prop-thinking i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes roboThinkDot {
+  0%, 80%, 100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.robo-prop-bell {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 11px;
+  height: 11px;
+  color: #ffd479;
+  filter: drop-shadow(0 0 5px rgba(255, 212, 121, 0.85));
+  pointer-events: none;
+  transform-origin: top center;
+  animation: roboBellRing 0.55s ease-in-out 2;
+}
+
+@keyframes roboBellRing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(16deg); }
+  50% { transform: rotate(-14deg); }
+  75% { transform: rotate(10deg); }
+}
+
+.robo-low-battery {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 14px;
+  height: 8px;
+  padding: 1px;
+  border: 1px solid rgba(255, 77, 94, 0.9);
+  border-radius: 2px;
+  margin-right: 1px;
+}
+
+.robo-low-battery::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: -3px;
+  width: 2px;
+  height: 3px;
+  border-radius: 0 1px 1px 0;
+  background: #ff4d5e;
+}
+
+.robo-low-battery-bar {
+  display: block;
+  width: 25%;
+  height: 100%;
+  border-radius: 1px;
+  background: #ff4d5e;
+  animation: batteryUrgentPulse 1.1s ease-in-out infinite;
+}
+
+.robo-prop-unread,
+.robo-prop-agenda {
+  position: absolute;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  animation: roboStatusPulse 2.4s ease-in-out infinite;
+}
+
+.robo-prop-unread {
+  right: -11px;
+  color: #fbbf24;
+  filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.7));
+}
+
+.robo-prop-agenda {
+  left: -11px;
+  color: #38bdf8;
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.7));
+}
+
+@keyframes roboStatusPulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: translateY(0) scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.06);
+  }
+}
+
+.robo-mic-btn.is-live {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+/* Fix 4-provider Robo switcher & vertical flex sizing */
+.robo-model-switcher {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-chat-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 6px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-card {
+  min-height: 0;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-chat-main .robo-search-pill {
+  flex: 0 0 42px;
+  height: 42px;
+  min-height: 42px;
+}
+
+/* Bedo Dedicated RoboEyes Stage Layout */
+.bedo-stage-view {
+  display: flex !important;
+  flex-direction: column;
+  gap: 7px;
+  height: 100%;
+  min-height: 0;
+  padding: 2px 10px 4px;
+}
+
+.bedo-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.bedo-eyes-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 96px;
+  height: 52px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.14), rgba(10, 12, 16, 0.92));
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bedo-eyes-stage.is-listening {
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.18);
+}
+
+.bedo-eyes-stage.is-speaking {
+  border-color: rgba(34, 197, 94, 0.5);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.22);
+}
+
+.bedo-hero-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bedo-user-utterance {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+}
+
+.bedo-user-utterance span {
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+.bedo-stage-view .robo-answer-card {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.bedo-stage-view .robo-search-pill {
+  flex: 0 0 40px;
+  height: 40px;
+  min-height: 40px;
+}
+
+/* Modern Animated Bedo Stage */
+.bedo-modern-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 2px 10px 4px;
+}
+
+.bedo-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.bedo-pill-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.bedo-status-dot.is-thinking {
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.75);
+}
+
+.bedo-status-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.01em;
+}
+
+.bedo-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bedo-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.75);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.bedo-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.bedo-icon-btn.is-active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+}
+
+.bedo-icon-btn.is-live {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.42);
+  color: #4ade80;
+}
+
+.bedo-icon-btn.is-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+.bedo-stage-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+
+.bedo-visual-stage {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.bedo-eyes-glass {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.11), rgba(11, 13, 18, 0.88));
+  cursor: pointer;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.bedo-eyes-glass.is-listening {
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.08);
+}
+
+.bedo-eyes-glass.is-speaking {
+  border-color: rgba(34, 197, 94, 0.45);
+  box-shadow: inset 0 0 28px rgba(34, 197, 94, 0.12);
+}
+
+.bedo-subtitle-line {
+  max-width: 92%;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-cam-glass {
+  position: relative;
+  flex: 1 1 52%;
+  min-width: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: #07090d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bedo-cam-feed {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.bedo-cam-loading {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.bedo-cam-badge {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: rgba(239, 68, 68, 0.82);
+  color: #ffffff;
+}
+
+.bedo-reply-surface {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 9px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(155deg, rgba(20, 22, 28, 0.94), rgba(10, 11, 15, 0.96));
+}
+
+.bedo-reply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+}
+
+.bedo-mini-eyes-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(56, 189, 248, 0.09);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bedo-reply-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bedo-mini-tool-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.75);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bedo-mini-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.bedo-utterance-chip {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-utterance-chip span {
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+.bedo-reply-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.bedo-empty-note {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  padding: 6px 0;
+}
+
+.bedo-input-pill {
+  flex: 0 0 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 5px 0 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.045);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.bedo-input-pill:focus-within {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.bedo-input-pill input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.bedo-input-pill input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.bedo-send-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 0;
+  background: #ffffff;
+  color: #090b0f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.bedo-send-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.bedo-send-btn:not(:disabled):hover {
+  transform: scale(1.04);
+}
+
+/* Bedo 60 FPS Live Aura & Smooth Webcam */
+.bedo-eyes-glass {
+  position: relative;
+  overflow: hidden;
+}
+
+.bedo-eyes-foreground {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bedo-cam-feed {
+  transform: translateZ(0) scaleX(-1);
+}
+
+/* Live Bedo RoboEyes Expressions: Speaking, Thinking, Listening, Sleepy */
+.robo-eye.listening {
+  background: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.72);
+  animation: robo-listen-pulse 2.2s ease-in-out infinite;
+}
+
+.robo-eye.thinking {
+  background: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.72);
+  animation: robo-think-scan 1.4s ease-in-out infinite;
+}
+
+.robo-eye.speaking {
+  background: #4ade80;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.8);
+  animation: robo-speak-bounce 0.36s ease-in-out infinite alternate;
+}
+
+.robo-eye.sleepy {
+  background: var(--robo-eye-color, #ffffff);
+  opacity: 0.86;
+  box-shadow:
+    0 0 6px var(--robo-eye-color, rgba(255, 255, 255, 0.72)),
+    0 0 12px color-mix(in srgb, var(--robo-eye-color, #ffffff) 36%, transparent);
+}
+
+.robo-voice-mouth {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 8px;
+}
+
+.robo-voice-mouth i {
+  display: block;
+  width: 2px;
+  height: 3px;
+  border-radius: 99px;
+  background: #4ade80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+  animation: robo-mouth-bar 0.42s ease-in-out infinite alternate;
+}
+
+.robo-voice-mouth i:nth-child(2) { animation-delay: 0.08s; }
+.robo-voice-mouth i:nth-child(3) { animation-delay: 0.16s; }
+.robo-voice-mouth i:nth-child(4) { animation-delay: 0.24s; }
+.robo-voice-mouth i:nth-child(5) { animation-delay: 0.12s; }
+
+@keyframes robo-listen-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes robo-think-scan {
+  0%, 100% { transform: translate(-2px, -1.5px) scaleY(0.86); }
+  50% { transform: translate(2.5px, -2px) scaleY(0.95); }
+}
+
+@keyframes robo-speak-bounce {
+  0% { transform: scaleY(0.92) scaleX(1.03); }
+  100% { transform: scaleY(1.12) scaleX(0.96); }
+}
+
+@keyframes robo-sleep-breathe {
+  0%, 100% { opacity: 0.55; transform: scaleX(0.96); }
+  50% { opacity: 0.85; transform: scaleX(1.04); }
+}
+
+@keyframes robo-mouth-bar {
+  0% { height: 2.5px; opacity: 0.65; }
+  100% { height: 8px; opacity: 1; }
+}
+
+/* Robo Face Mouth & Live Mic Hearing Meter */
+.robo-face-mouth {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 9px;
+  color: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  transition: color 0.2s ease, transform 0.15s ease;
+}
+
+.robo-face-mouth.listening {
+  color: #7dd3fc;
+}
+
+.robo-face-mouth.thinking {
+  color: #fde047;
+}
+
+.robo-face-mouth.sleepy {
+  color: #a5b4fc;
+  opacity: 0.78;
+}
+
+.robo-face-mouth.is-hearing {
+  color: #38bdf8;
+  transform: translateX(-50%) scale(1.12);
+}
+
+.bedo-pill-status.is-hearing {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.bedo-mic-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+  margin-left: 4px;
+}
+
+.bedo-mic-meter i {
+  display: block;
+  width: 2.2px;
+  min-height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.24);
+  transition: height 0.08s ease, background 0.12s ease;
+}
+
+.bedo-mic-meter i.is-lit {
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+}
+
+/* Talking Mouth Animation & Clean Spacing under RoboEyes */
+.bedo-eyes-foreground {
+  gap: 18px;
+}
+
+.bedo-subtitle-line {
+  margin-top: 2px;
+}
+
+.robo-face-mouth {
+  bottom: -11px;
+}
+
+.robo-talking-mouth {
+  position: absolute;
+  bottom: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.robo-talking-mouth-inner {
+  display: block;
+  width: 14px;
+  height: 4px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.85);
+  animation: robo-jaw-talk 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes robo-jaw-talk {
+  0% {
+    width: 11px;
+    height: 2.5px;
+    border-radius: 999px;
+  }
+  45% {
+    width: 14px;
+    height: 6.5px;
+    border-radius: 7px;
+  }
+  100% {
+    width: 12px;
+    height: 8.5px;
+    border-radius: 50%;
+  }
+}
+
+/* GitHub Liquid Glass / Dynamic Island Surface Polish */
+.bedo-eyes-glass,
+.bedo-reply-surface,
+.bedo-cam-glass {
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.bedo-pill-status,
+.bedo-input-pill {
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Apple Dynamic Island Siri-Style Bedo Live Mode (No Tabs, Pure Island Morph) */
+.notch-morph-shell.state-bedo-live {
+  width: 416px;
+  height: 76px;
+  border-radius: 0 0 24px 24px;
+  transform-origin: top center;
+  background:
+    radial-gradient(ellipse 88% 60% at 50% 112%,
+      rgba(56, 189, 248, 0.24) 0%,
+      rgba(56, 189, 248, 0.06) 50%,
+      transparent 78%),
+    rgba(10, 12, 18, 0.72);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 10px rgba(56, 189, 248, 0.22),
+    0 14px 34px rgba(0, 0, 0, 0.48);
+  transition:
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.layer-bedo-live {
+  inset: 0;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+}
+
+.layer-bedo-live.is-visible {
+  z-index: 12;
+  pointer-events: auto;
+}
+
+.bedo-island-right,
+.bedo-island-btn {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+}
+
+.bedo-island-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.bedo-island-avatar {
+  position: relative;
+  width: 54px;
+  height: 50px;
+  border-radius: 15px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.16), rgba(8, 10, 15, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.bedo-island-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 16px;
+  pointer-events: none;
+  opacity: 0.6;
+  transition: box-shadow 0.25s ease;
+}
+
+.bedo-island-content.tone-listening .bedo-island-avatar {
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+}
+
+.bedo-island-content.tone-thinking .bedo-island-avatar {
+  border-color: rgba(250, 204, 21, 0.48);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.24);
+}
+
+.bedo-island-content.tone-speaking .bedo-island-avatar {
+  border-color: rgba(74, 222, 128, 0.55);
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.3);
+}
+
+.bedo-island-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.bedo-island-status-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.bedo-island-name {
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+
+.bedo-island-sep {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.bedo-island-state {
+  font-weight: 600;
+  color: #7dd3fc;
+}
+
+.bedo-island-content.tone-thinking .bedo-island-state {
+  color: #fde047;
+}
+
+.bedo-island-content.tone-speaking .bedo-island-state {
+  color: #4ade80;
+}
+
+.bedo-island-content.tone-error .bedo-island-state {
+  color: #f87171;
+}
+
+.bedo-island-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 11px;
+  margin-left: 4px;
+}
+
+.bedo-island-eq i {
+  display: block;
+  width: 2px;
+  min-height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: height 0.08s ease, background 0.12s ease;
+}
+
+.bedo-island-eq i.is-lit {
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+}
+
+.bedo-island-caption {
+  font-size: 12px;
+  font-weight: 450;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-island-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.bedo-island-cam {
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: #07090d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bedo-island-cam img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.bedo-island-cam-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+}
+
+.bedo-island-btn {
+  width: 25px;
+  height: 25px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.bedo-island-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+.bedo-island-btn.is-on {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+}
+
+.bedo-island-btn.is-muted {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+.bedo-island-btn.is-close:hover {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+
+/* ============================================================
+   Apple / Awwwards Bedo Stage Redesign
+   ============================================================ */
+.bedo-modern-shell .bedo-topbar {
+  padding: 2px 2px 6px;
+}
+
+.bedo-modern-shell .bedo-pill-status {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.bedo-modern-shell .bedo-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 4px 14px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.bedo-modern-shell .bedo-icon-btn {
+  width: 28px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.bedo-modern-shell .bedo-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  transform: scale(1.05);
+}
+
+.bedo-modern-shell .bedo-icon-btn.is-active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+}
+
+.bedo-modern-shell .bedo-icon-btn.is-live {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #6ee7b7;
+}
+
+.bedo-modern-shell .bedo-eyes-glass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.35s ease, background 0.35s ease;
+}
+
+.bedo-modern-shell .bedo-eyes-glass:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.bedo-ambient-bloom {
+  display: none;
+}
+
+.bedo-eyes-glass[data-aura='speaking'] .bedo-ambient-bloom {
+  opacity: 0.95;
+  transform: scale(1.06);
+  background: radial-gradient(
+    circle at 50% 46%,
+    rgba(52, 211, 153, 0.28) 0%,
+    rgba(56, 189, 248, 0.18) 42%,
+    transparent 72%
+  );
+}
+
+.bedo-eyes-glass[data-aura='thinking'] .bedo-ambient-bloom {
+  opacity: 0.9;
+  background: radial-gradient(
+    circle at 50% 46%,
+    rgba(251, 191, 36, 0.24) 0%,
+    rgba(168, 85, 247, 0.14) 44%,
+    transparent 72%
+  );
+}
+
+.bedo-eyes-glass[data-aura='sleeping'] .bedo-ambient-bloom {
+  opacity: 0.4;
+  background: radial-gradient(
+    circle at 50% 46%,
+    rgba(99, 102, 241, 0.16) 0%,
+    transparent 66%
+  );
+}
+
+.bedo-modern-shell .bedo-subtitle-line {
+  margin-top: 6px;
+  max-width: min(92%, 440px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-modern-shell .bedo-subtitle-line.is-hint {
+  color: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.bedo-modern-shell .bedo-input-pill {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bedo-modern-shell .bedo-input-pill:focus-within {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 3px rgba(56, 189, 248, 0.12);
+}
+
+.bedo-modern-shell .bedo-send-btn {
+  border-radius: 999px;
+  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bedo-modern-shell .bedo-send-btn.is-ready {
+  background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.4);
+}
+
+.bedo-modern-shell .bedo-send-btn.is-ready:hover {
+  transform: scale(1.07);
+}
+
+
+/* ============================================================
+   Bedo v2.5 — Unified Island Spatial Stage
+   ============================================================ */
+.bedo-v2-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 14px;
+  padding: 2px 4px 4px;
+  box-sizing: border-box;
+  background: transparent;
+}
+
+.bedo-v2-cam-panel {
+  flex: 0 0 auto;
+  width: clamp(180px, 32%, 224px);
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bedo-v2-stage-main {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bedo-v2-shell.is-centered .bedo-v2-stage-main {
+  align-items: center;
+}
+
+.bedo-v2-shell.is-top .bedo-v2-stage-main {
+  align-items: stretch;
+}
+
+.bedo-v2-top-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bedo-v2-top-row.is-centered {
+  flex: 1 1 0;
+  width: 100%;
+  justify-content: center;
+}
+
+.bedo-v2-top-row.is-top {
+  flex: 0 0 auto;
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bedo-v2-controls-anchor.is-centered {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 4;
+}
+
+.bedo-v2-controls-anchor.is-top {
+  position: static;
+  flex: 0 0 auto;
+  z-index: 4;
+}
+
+.bedo-v2-orb-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.bedo-v2-orb-bar.is-centered {
+  flex: 1 1 0;
+  width: 100%;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 6px;
+}
+
+.bedo-v2-orb-bar.is-top {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.bedo-v2-orb-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bedo-v2-orb-info.is-top {
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+.bedo-v2-status-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bedo-v2-orb-stage {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.bedo-v2-orb-stage.is-top {
+  width: 44px;
+  height: 44px;
+}
+
+.bedo-v2-orb-halo {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(56, 189, 248, 0.38),
+    rgba(99, 102, 241, 0.24),
+    rgba(56, 189, 248, 0.38)
+  );
+  filter: blur(12px);
+  opacity: 0.36;
+  animation: bedoOrbSpin 9s linear infinite;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+  pointer-events: none;
+}
+
+.bedo-v2-orb-stage.is-top .bedo-v2-orb-halo {
+  inset: 4px;
+  filter: blur(7px);
+  opacity: 0.26;
+}
+
+.bedo-v2-orb-halo.is-speaking {
+  background: conic-gradient(
+    from 0deg,
+    rgba(52, 211, 153, 0.56),
+    rgba(45, 212, 191, 0.38),
+    rgba(52, 211, 153, 0.56)
+  );
+  opacity: 0.72;
+  animation-duration: 5s;
+}
+
+.bedo-v2-orb-halo.is-thinking {
+  background: conic-gradient(
+    from 0deg,
+    rgba(168, 85, 247, 0.58),
+    rgba(236, 72, 153, 0.42),
+    rgba(56, 189, 248, 0.42),
+    rgba(168, 85, 247, 0.58)
+  );
+  opacity: 0.76;
+  animation-duration: 3.4s;
+}
+
+.bedo-v2-orb-halo.is-sleeping {
+  opacity: 0.12;
+  animation-play-state: paused;
+}
+
+.bedo-v2-orb-halo.is-error {
+  background: conic-gradient(
+    from 0deg,
+    rgba(248, 113, 113, 0.55),
+    rgba(251, 146, 60, 0.38),
+    rgba(248, 113, 113, 0.55)
+  );
+  opacity: 0.62;
+}
+
+.bedo-v2-orb {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  box-shadow: none;
+}
+
+.bedo-v2-orb.is-top {
+  width: 42px;
+  height: 42px;
+}
+
+.bedo-v2-orb.listening,
+.bedo-v2-orb.speaking,
+.bedo-v2-orb.thinking {
+  border: none;
+  box-shadow: none;
+}
+
+.bedo-v2-orb-core {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.2), transparent 64%);
+  transform: scale(calc(1 + var(--bedo-mic, 0) * 0.14));
+  transition: transform 0.08s linear;
+  pointer-events: none;
+}
+
+.bedo-v2-orb.speaking .bedo-v2-orb-core {
+  background: radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.26), transparent 64%);
+}
+
+.bedo-v2-orb.thinking .bedo-v2-orb-core {
+  background: radial-gradient(circle at 50% 50%, rgba(192, 132, 252, 0.24), transparent 64%);
+}
+
+.bedo-v2-orb-face {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes bedoOrbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bedo-v2-orb-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 550;
+  color: rgba(255, 255, 255, 0.84);
+  letter-spacing: -0.01em;
+}
+
+.bedo-v2-orb-meta.is-sleeping {
+  padding: 3.5px 11px;
+  border-radius: 999px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 16px rgba(0, 0, 0, 0.3);
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.bedo-v2-sleep-icon {
+  color: rgba(255, 255, 255, 0.82);
+  opacity: 0.9;
+  flex: 0 0 auto;
+}
+
+.bedo-v2-orb-meta.is-listening {
+  color: #7dd3fc;
+}
+
+.bedo-v2-orb-meta.is-speaking {
+  color: #6ee7b7;
+}
+
+.bedo-v2-orb-meta.is-thinking {
+  color: #bae6fd;
+}
+
+.bedo-v2-orb-meta.is-error {
+  color: #fca5a5;
+}
+
+.bedo-v2-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.bedo-v2-eq i {
+  width: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: height 0.09s ease, background 0.14s ease, opacity 0.18s ease;
+}
+
+.bedo-v2-eq.is-idle i {
+  opacity: 0.42;
+}
+
+.bedo-v2-eq.is-listening i.is-lit {
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+}
+
+.bedo-v2-eq.is-speaking i.is-lit {
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+}
+
+.bedo-v2-eq.is-thinking i.is-lit {
+  background: #c084fc;
+  box-shadow: 0 0 6px rgba(192, 132, 252, 0.55);
+}
+
+/* Sağ Sütun */
+.bedo-v2-main-col {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bedo-v2-shell.is-centered .bedo-v2-main-col {
+  flex: 0 0 auto;
+  width: 100%;
+  align-items: center;
+}
+
+.bedo-v2-shell.is-split .bedo-v2-main-col {
+  flex: 1 1 0;
+  justify-content: space-between;
+}
+
+.bedo-v2-right-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bedo-v2-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  padding-right: 118px;
+}
+
+.bedo-v2-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bedo-v2-brand {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  letter-spacing: -0.025em;
+}
+
+.bedo-v2-title-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.26);
+  flex: 0 0 auto;
+}
+
+.bedo-v2-sub {
+  font-size: 11.5px;
+  font-weight: 450;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-v2-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.34);
+}
+
+.bedo-v2-ctrl-divider {
+  width: 1px;
+  height: 13px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bedo-v2-ctrl-btn {
+  width: 27px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.bedo-v2-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.bedo-v2-ctrl-btn.is-active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+}
+
+.bedo-v2-ctrl-btn.is-live {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+}
+
+.bedo-v2-ctrl-btn.is-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.36);
+  color: #fca5a5;
+}
+
+.bedo-v2-speaker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bedo-v2-speaker-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(22, 22, 26, 0.94);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  transform: translateY(-3px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 1200;
+}
+
+.bedo-v2-speaker-popover::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+
+.bedo-v2-speaker-wrap:hover .bedo-v2-speaker-popover,
+.bedo-v2-speaker-wrap:focus-within .bedo-v2-speaker-popover {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.bedo-v2-speaker-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 78px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.bedo-v2-speaker-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.bedo-v2-speaker-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+.bedo-v2-speaker-pct {
+  min-width: 28px;
+  text-align: right;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.bedo-v2-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.bedo-v2-feed {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 28px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+}
+
+.bedo-v2-user-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.86);
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.bedo-v2-user-pill span {
+  flex: 0 0 auto;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7dd3fc;
+}
+
+.bedo-v2-user-pill p {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-v2-reply-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 13.25px;
+  line-height: 1.58;
+  letter-spacing: 0.005em;
+  color: rgba(248, 250, 252, 0.96);
+  padding: 2px 6px 12px 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%);
+}
+
+.bedo-v2-reply-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.bedo-v2-reply-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.bedo-v2-thinking-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(216, 180, 254, 0.92);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bedo-v2-research-strip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+}
+
+.bedo-v2-orbital-ring {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  border-top-color: #7dd3fc;
+  border-right-color: rgba(196, 181, 253, 0.75);
+  animation: bedoIslandSpin 0.9s linear infinite;
+}
+
+@keyframes bedoIslandSpin {
+  to { transform: rotate(360deg); }
+}
+
+.bedo-v2-shimmer-label {
+  font-size: 11.5px;
+  font-weight: 520;
+  background: linear-gradient(90deg, rgba(203, 213, 225, 0.65) 0%, #f8fafc 46%, #bae6fd 54%, rgba(203, 213, 225, 0.65) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bedoIslandShimmer 2.1s ease-in-out infinite;
+}
+
+@keyframes bedoIslandShimmer {
+  0% { background-position: 110% 0; }
+  100% { background-position: -110% 0; }
+}
+
+.bedo-v2-research-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bedo-v2-domain-pill {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: rgba(203, 213, 225, 0.85);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bedo-v2-reply-stream-wrap {
+  position: relative;
+}
+
+.bedo-v2-reply-stream-wrap.is-streaming .robo-markdown > p:last-of-type::after,
+.bedo-v2-reply-stream-wrap.is-streaming .robo-markdown > ul:last-of-type > li:last-child::after,
+.bedo-v2-reply-stream-wrap.is-streaming .robo-markdown > ol:last-of-type > li:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 4.5px;
+  height: 11.5px;
+  margin-left: 3px;
+  vertical-align: -1.5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #bae6fd 0%, #c084fc 100%);
+  box-shadow: 0 0 6px rgba(125, 211, 252, 0.65);
+  animation: bedoIslandCaret 0.9s ease-in-out infinite;
+}
+
+@keyframes bedoIslandCaret {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.2; }
+}
+
+.bedo-v2-cam-wrap {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.bedo-v2-cam-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bedo-v2-cam-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.bedo-v2-cam-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.24) 0%,
+    transparent 28%,
+    transparent 76%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+}
+
+.bedo-v2-cam-loading {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.bedo-v2-cam-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  background: rgba(12, 15, 22, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.bedo-v2-cam-badge i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.bedo-v2-cam-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 15, 22, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease;
+}
+
+.bedo-v2-cam-frame:hover .bedo-v2-cam-close {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bedo-v2-cam-close:hover {
+  background: rgba(239, 68, 68, 0.72);
+  border-color: rgba(252, 165, 165, 0.4);
+  color: #ffffff;
+}
+
+.bedo-v2-composer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.bedo-v2-composer.is-centered {
+  max-width: 390px;
+}
+
+.bedo-v2-composer.is-top {
+  max-width: 100%;
+}
+
+.bedo-v2-buddy-preview {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 5px 8px 5px 6px;
+  border-radius: 13px;
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1px solid rgba(125, 211, 252, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-sizing: border-box;
+}
+
+.bedo-v2-buddy-thumb {
+  width: 44px;
+  height: 28px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.bedo-v2-buddy-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 1px;
+}
+
+.bedo-v2-buddy-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-v2-buddy-hint {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.52);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-v2-buddy-remove {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.bedo-v2-buddy-remove:hover {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+
+.bedo-v2-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  width: 100%;
+  padding: 0 4px 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.035) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 24px rgba(0, 0, 0, 0.34);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bedo-v2-input-bar.is-centered {
+  max-width: 390px;
+}
+
+.bedo-v2-input-bar.is-top {
+  max-width: 100%;
+}
+
+.bedo-v2-input-bar:focus-within {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.045) 100%);
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 3px rgba(56, 189, 248, 0.11),
+    0 8px 24px -4px rgba(56, 189, 248, 0.22);
+}
+
+.bedo-v2-input-bar.is-thinking {
+  border-color: rgba(var(--music-accent-rgb, 110, 142, 185), 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.bedo-v2-input-bar.is-launching {
+  border-color: rgba(125, 211, 252, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 3px rgba(56, 189, 248, 0.14),
+    0 8px 24px -4px rgba(56, 189, 248, 0.28);
+}
+
+.bedo-v2-input-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.bedo-v2-input-bar input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+}
+
+.bedo-v2-input-bar input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+  transition: opacity 0.22s ease;
+}
+
+.bedo-v2-input-bar.is-launching input::placeholder {
+  opacity: 0;
+}
+
+.bedo-v2-input-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.96);
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.bedo-v2-input-ghost > span {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-v2-send-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.bedo-v2-send.is-launching {
+  background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+  border-color: rgba(186, 230, 253, 0.55);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 16px rgba(56, 189, 248, 0.55);
+}
+
+.bedo-v2-send {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.56);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.bedo-v2-send.is-ready {
+  background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+  border-color: rgba(186, 230, 253, 0.45);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 14px rgba(56, 189, 248, 0.45);
+}
+
+.bedo-v2-send.is-ready:hover {
+  transform: scale(1.08);
+}
+
+
+/* ============================================================
+   Bedo Live Island Wake & Breathing Animation
+   ============================================================ */
+@keyframes bedoLivePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.24);
+  }
+  50% {
+    transform: scale(1.045);
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.48);
+  }
+}
+
+@keyframes bedoLiveEqIdle {
+  0%, 100% {
+    transform: scaleY(0.65);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scaleY(1.25);
+    opacity: 1;
+  }
+}
+
+.bedo-island-content.tone-listening .bedo-island-avatar,
+.bedo-island-content.tone-speaking .bedo-island-avatar,
+.bedo-island-content.tone-thinking .bedo-island-avatar {
+  animation: bedoLivePulse 2.2s ease-in-out infinite;
+}
+
+.bedo-island-content.tone-listening .bedo-island-eq i {
+  background: rgba(56, 189, 248, 0.85);
+  transform-origin: bottom center;
+  animation: bedoLiveEqIdle 1.1s ease-in-out infinite;
+}
+
+.bedo-island-content.tone-listening .bedo-island-eq i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.bedo-island-content.tone-listening .bedo-island-eq i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.bedo-island-content.tone-listening .bedo-island-eq i:nth-child(4) {
+  animation-delay: 0.48s;
+}
+
+
+/* ============================================================
+   Single-Row Inline Dynamic Island Bedo Pill (No Extra Layer)
+   ============================================================ */
+.notch-morph-shell.state-bedo-live {
+  width: 232px;
+  height: 28px;
+  border-radius: 0 0 14px 14px;
+  background: rgba(10, 12, 18, 0.88);
+  box-shadow:
+    inset 0 -1px 0 rgba(56, 189, 248, 0.25),
+    0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.notch-morph-shell.state-bedo-live .layer-bedo-live {
+  padding: 0 11px;
+}
+
+.bedo-island-content.is-inline-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+}
+
+.bedo-inline-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.bedo-inline-label {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bedo-island-content.is-inline-pill.tone-listening .bedo-inline-label {
+  color: #7dd3fc;
+}
+
+.bedo-island-content.is-inline-pill.tone-thinking .bedo-inline-label {
+  color: #fde047;
+}
+
+.bedo-island-content.is-inline-pill.tone-speaking .bedo-inline-label {
+  color: #6ee7b7;
+}
+
+.bedo-inline-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.bedo-inline-close {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bedo-inline-close:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+}
+
+
+/* ============================================================
+   Apple / Awwwards Dynamic Island Inline Bedo Pill v2
+   ============================================================ */
+.notch-morph-shell.state-bedo-live {
+  width: 268px;
+  height: 34px;
+  border-radius: 0 0 18px 18px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.04) 24%,
+      rgba(12, 16, 26, 0.56) 100%
+    ),
+    radial-gradient(
+      120% 140% at 50% 0%,
+      rgba(130, 195, 255, 0.14) 0%,
+      rgba(10, 14, 24, 0.72) 68%
+    );
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-top: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 1px 0 0 rgba(255, 255, 255, 0.10),
+    inset -1px 0 0 rgba(255, 255, 255, 0.10),
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    0 2px 10px rgba(56, 189, 248, 0.12);
+}
+
+.notch-morph-shell.state-bedo-live:has(.tone-listening) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.32),
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    0 4px 18px rgba(56, 189, 248, 0.22);
+}
+
+.notch-morph-shell.state-bedo-live:has(.tone-thinking) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(168, 85, 247, 0.34),
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    0 4px 18px rgba(168, 85, 247, 0.22);
+}
+
+.notch-morph-shell.state-bedo-live:has(.tone-speaking) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(52, 211, 153, 0.34),
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    0 4px 18px rgba(52, 211, 153, 0.22);
+}
+
+.notch-morph-shell.state-bedo-live .layer-bedo-live {
+  padding: 0 10px;
+}
+
+.bedo-inline-lens {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Home Tab: Bedo Quick Card (Apple Control Center neutral glass) */
+.home-card.bedo-home-card {
+  gap: 11px !important;
+  padding-right: 12px !important;
+  justify-content: space-between;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease !important;
+}
+
+.home-card.bedo-home-card:hover {
+  transform: translateY(-1px);
+}
+
+.bedo-home-orb {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-card.bedo-home-card:hover .bedo-home-orb {
+  transform: scale(1.06);
+}
+
+.home-card.bedo-home-card .home-card-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.bedo-home-name {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.95);
+  line-height: 1.15;
+}
+
+.bedo-home-status {
+  display: block;
+  font-size: 11px !important;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: rgba(255, 255, 255, 0.54) !important;
+  margin-top: 2px;
+}
+
+.bedo-home-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.32);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.home-card.bedo-home-card:hover .bedo-home-chevron {
+  transform: translateX(2px);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.home-card.bedo-home-card.is-waking {
+  animation: bedoCardWakePulse 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bedoCardWakePulse {
+  0% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 18px rgba(255, 255, 255, 0.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.bedo-home-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bedo-home-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: rgba(255, 255, 255, 0.95);
+  line-height: 1.15;
+}
+
+.bedo-home-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #818cf8;
+  box-shadow: 0 0 8px rgba(129, 140, 248, 0.75);
+}
+
+.home-card.bedo-home-card.tone-listening .bedo-home-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+}
+
+.home-card.bedo-home-card.tone-thinking .bedo-home-dot {
+  background: #c084fc;
+  box-shadow: 0 0 8px rgba(192, 132, 252, 0.85);
+}
+
+.home-card.bedo-home-card.tone-speaking .bedo-home-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+}
+
+.bedo-home-status {
+  font-size: 11px !important;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.58) !important;
+  margin-top: 2px;
+}
+
+.bedo-inline-center {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.bedo-inline-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+}
+
+.tone-thinking .bedo-inline-state-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
+}
+
+.tone-speaking .bedo-inline-state-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+
+.bedo-island-content.is-inline-pill .bedo-inline-label {
+  flex: 0 1 auto;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.bedo-island-eq.is-apple-bars {
+  gap: 2px;
+  height: 14px;
+}
+
+.bedo-island-eq.is-apple-bars i {
+  width: 2px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.85);
+}
+
+.tone-speaking .bedo-island-eq.is-apple-bars i {
+  background: rgba(52, 211, 153, 0.92);
+}
+
+.tone-thinking .bedo-island-eq.is-apple-bars i {
+  background: rgba(251, 191, 36, 0.88);
+}
+
+.bedo-island-content.is-inline-pill .bedo-inline-close {
+  opacity: 0.48;
+  transition: opacity 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.bedo-island-content.is-inline-pill:hover .bedo-inline-close {
+  opacity: 1;
+}
+
+
+/* ============================================================
+   Bedo v2 Reactive Animations & Living Feedback
+   ============================================================ */
+.bedo-v2-orb-pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bedo-v2-orb.listening .bedo-v2-orb-pulse {
+  animation: bedoOrbSonar 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.bedo-v2-orb.speaking .bedo-v2-orb-pulse {
+  border-color: rgba(52, 211, 153, 0.58);
+  animation: bedoOrbSonar 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.bedo-v2-orb.thinking .bedo-v2-orb-pulse {
+  border-color: rgba(192, 132, 252, 0.56);
+  animation: bedoOrbSonar 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes bedoOrbSonar {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+.bedo-v2-thinking-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+}
+
+.bedo-v2-thinking-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c084fc;
+  box-shadow: 0 0 6px rgba(192, 132, 252, 0.6);
+  animation: bedoThinkDot 1.1s ease-in-out infinite;
+}
+
+.bedo-v2-thinking-dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.bedo-v2-thinking-dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes bedoThinkDot {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* Tactile Apple-style Dock Shortcut Drag & Reorder */
+.dock-shortcuts-pill.is-reordering {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.dock-shortcuts-pill.is-reordering .shortcut-brand-btn:not(.is-dragging) {
+  opacity: 0.68;
+  transform: scale(0.94);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+}
+
+.shortcut-brand-btn.is-dragging {
+  transform: scale(1.24) translateY(-2px);
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  opacity: 1;
+  cursor: grabbing;
+  z-index: 3;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.bedo-v2-wake-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(56, 189, 248, 0.85);
+  box-shadow:
+    0 0 18px rgba(56, 189, 248, 0.55),
+    inset 0 0 10px rgba(167, 139, 250, 0.35);
+  pointer-events: none;
+}
+
+.notification-history-panel.is-empty {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(20, 23, 31, 0.9) 0%, rgba(11, 13, 18, 0.94) 100%);
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.72),
+    0 4px 16px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.notification-history-panel.is-empty .notif-panel-ambient-glow {
+  display: none;
+}
+
+.notification-history-panel.is-empty .notification-history-icon {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+
+.focus-guard-island-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+  padding: 18px 24px;
+  text-align: center;
+}
+
+.focus-guard-breath-ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.28) 0%, rgba(16, 185, 129, 0.14) 70%);
+  border: 1.5px solid rgba(147, 197, 253, 0.55);
+  box-shadow: 0 0 28px rgba(59, 130, 246, 0.25);
+  font-size: 22px;
+  font-weight: 700;
+  color: #f8fafc;
+  animation: focusGuardBreathe 3.2s ease-in-out infinite;
+}
+
+@keyframes focusGuardBreathe {
+  0%, 100% { transform: scale(0.94); box-shadow: 0 0 22px rgba(59, 130, 246, 0.2); }
+  50% { transform: scale(1.06); box-shadow: 0 0 38px rgba(59, 130, 246, 0.45); }
+}
+
+.focus-guard-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.focus-guard-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.focus-guard-copy span {
+  font-size: 12px;
+  color: rgba(203, 213, 225, 0.82);
+}
+
+.focus-guard-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.focus-guard-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease;
+}
+
+.focus-guard-btn.primary {
+  background: #f8fafc;
+  color: #090d16;
+  border-color: #f8fafc;
+}
+
+.focus-guard-btn.ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+.focus-guard-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   FIRST-LAUNCH ANIMATED ISLAND WELCOME SCREEN
+   ============================================================ */
+.island-welcome-screen {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 20px 24px 18px;
+  animation: islandWelcomeFade 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes islandWelcomeFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.island-welcome-glow {
+  position: absolute;
+  inset: -60px auto auto -30px;
+  width: 240px;
+  height: 240px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+  animation: welcomeOrbPulse 4.5s ease-in-out infinite;
+}
+
+@keyframes welcomeOrbPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.75; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+.island-welcome-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.island-welcome-avatar {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 24px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+  animation: welcomeAvatarFloat 3.4s ease-in-out infinite;
+}
+
+@keyframes welcomeAvatarFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.island-welcome-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.island-welcome-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(167, 243, 208, 0.92);
+}
+
+.island-welcome-copy h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.island-welcome-copy p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(203, 213, 225, 0.8);
+}
+
+.island-welcome-lang {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 2px;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.island-welcome-lang button {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(203, 213, 225, 0.78);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.island-welcome-lang button.active {
+  background: #f8fafc;
+  color: #090d16;
+}
+
+.island-welcome-pills {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.island-welcome-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  animation: welcomePillRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes welcomePillRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.island-welcome-pill strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.island-welcome-pill span {
+  font-size: 10.5px;
+  color: rgba(203, 213, 225, 0.72);
+}
+
+.island-welcome-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.island-welcome-btn {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.island-welcome-btn:hover {
+  transform: translateY(-1px);
+}
+
+.island-welcome-btn.primary {
+  background: #f8fafc;
+  color: #090d16;
+  border-color: #f8fafc;
+  box-shadow: 0 6px 18px rgba(255, 255, 255, 0.16);
+}
+
+.island-welcome-btn.ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+/* =========================================================
+   ROBO EXPRESSIONS — ENHANCED FLUID ANIMATIONS
+   ========================================================= */
+
+/* 1. Mutlu (Happy): neşeli yaylı zıplama ve kavisli gülümseyen gözler */
+body .robo-eyes-wrap.happy .robo-eye {
+  width: 8px;
+  height: 4.5px;
+  border-radius: 9px 9px 2px 2px;
+  background: #75ffb0;
+  box-shadow: 0 0 8px rgba(117, 255, 176, 0.92), 0 0 16px rgba(48, 209, 88, 0.52);
+  animation: roboHappyJoy 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+body .robo-eyes-wrap.happy .robo-eye.right {
+  animation-delay: 0.06s;
+}
+
+@keyframes roboHappyJoy {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+    opacity: 0.92;
+  }
+  32% {
+    transform: translateY(-2.4px) scale(1.12, 0.92);
+    opacity: 1;
+  }
+  58% {
+    transform: translateY(0.5px) scale(0.96, 1.06);
+  }
+  78% {
+    transform: translateY(-1.2px) scale(1.05, 0.98);
+  }
+}
+
+/* 2. Aşık (In love): gerçekçi çift kalp atışı (lub-dub) ve hafif eğim */
+body .robo-eyes-wrap.inlove .robo-heart-eye,
+body .robo-eyes-wrap.love .robo-heart-eye {
+  color: #ff5c93;
+  text-shadow: 0 0 8px rgba(255, 92, 147, 0.95), 0 0 16px rgba(236, 72, 153, 0.6);
+  animation: roboHeartLubDubL 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+body .robo-eyes-wrap.inlove .robo-heart-eye.right,
+body .robo-eyes-wrap.love .robo-heart-eye.right {
+  animation-name: roboHeartLubDubR;
+}
+
+@keyframes roboHeartLubDubL {
+  0%, 100% { transform: scale(1) rotate(-7deg); }
+  16% { transform: scale(1.26) rotate(-11deg); }
+  30% { transform: scale(1.02) rotate(-6deg); }
+  44% { transform: scale(1.18) rotate(-10deg); }
+  62% { transform: scale(1) rotate(-7deg); }
+}
+
+@keyframes roboHeartLubDubR {
+  0%, 100% { transform: scale(1) rotate(7deg); }
+  16% { transform: scale(1.26) rotate(11deg); }
+  30% { transform: scale(1.02) rotate(6deg); }
+  44% { transform: scale(1.18) rotate(10deg); }
+  62% { transform: scale(1) rotate(7deg); }
+}
+
+/* 3. Meraklı (Curious): asimetrik kısma/açma ve etrafa yumuşak bakış */
+body .robo-eyes-wrap.curious .robo-eye.left {
+  width: 5px;
+  height: 5.5px;
+  background: #ffd479;
+  box-shadow: 0 0 8px rgba(255, 212, 121, 0.9);
+  animation: roboCuriousScanL 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+body .robo-eyes-wrap.curious .robo-eye.right {
+  width: 7px;
+  height: 10px;
+  background: #ffe08a;
+  box-shadow: 0 0 11px rgba(255, 196, 86, 0.95), 0 0 18px rgba(255, 179, 64, 0.45);
+  animation: roboCuriousScanR 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes roboCuriousScanL {
+  0%, 100% { transform: translate(0, 0.5px) rotate(-6deg); }
+  30% { transform: translate(1.8px, -1px) rotate(-10deg) scaleY(0.88); }
+  65% { transform: translate(-1.2px, -0.5px) rotate(-4deg); }
+}
+
+@keyframes roboCuriousScanR {
+  0%, 100% { transform: translate(0, -0.5px) scale(1); }
+  30% { transform: translate(2.2px, -1.5px) scale(1.08); }
+  65% { transform: translate(-1px, -0.8px) scale(1.03); }
+}
+
+/* 4. Odaklı (Focus): keskin buz mavisi bakış ve yatay mikro tarama */
+body .robo-eyes-wrap.focus-arc .robo-eye,
+body .robo-eyes-wrap.focus .robo-eye {
+  width: 7px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #93c5fd 100%);
+  box-shadow: 0 0 8px rgba(129, 140, 248, 0.95), 0 0 15px rgba(56, 189, 248, 0.55);
+  animation: roboFocusScan 2.2s ease-in-out infinite;
+}
+
+@keyframes roboFocusScan {
+  0%, 100% { transform: translate(0, 0.5px) scaleX(1); opacity: 0.92; }
+  25% { transform: translate(1.6px, 0.5px) scaleX(1.06); opacity: 1; }
+  75% { transform: translate(-1.6px, 0.5px) scaleX(1.06); opacity: 1; }
+}
+
+/* 5. Göz kırp (Wink): sol göz hafifçe büyürken sağ göz canlı şekilde kırpar */
+body .robo-eyes-wrap.wink .robo-eye.left {
+  background: #8ecbff;
+  box-shadow: 0 0 9px rgba(142, 203, 255, 0.92), 0 0 16px rgba(56, 189, 248, 0.45);
+  animation: roboWinkLeft 1.5s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+}
+
+body .robo-eyes-wrap.wink .robo-eye.right {
+  width: 7.5px;
+  height: 7.5px;
+  background: #8ecbff;
+  box-shadow: 0 0 9px rgba(142, 203, 255, 0.92), 0 0 16px rgba(56, 189, 248, 0.45);
+  animation: roboWinkRight 1.5s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+}
+
+@keyframes roboWinkLeft {
+  0%, 15%, 85%, 100% { transform: scale(1) rotate(4deg); }
+  32%, 62% { transform: scale(1.12, 1.08) translateY(-0.5px) rotate(6deg); }
+}
+
+@keyframes roboWinkRight {
+  0%, 14%, 84%, 100% { transform: scale(0.7, 1) rotate(-4deg); border-radius: 50%; }
+  28%, 64% { transform: scale(1.12, 0.24) translateY(0.6px) rotate(-8deg); border-radius: 999px; }
+}
+
+/* 6. Üzgün (Sad): aşağı eğik hüzünlü gözler ve yumuşak iç çekme */
+body .robo-eyes-wrap.sad .robo-eye {
+  width: 5.5px;
+  height: 6px;
+  border-radius: 50% 50% 45% 45%;
+  background: #93b4ff;
+  box-shadow: 0 0 8px rgba(147, 180, 255, 0.78), 0 0 14px rgba(129, 140, 248, 0.35);
+}
+
+body .robo-eyes-wrap.sad .robo-eye.left {
+  animation: roboSadSighL 2.2s ease-in-out infinite;
+}
+
+body .robo-eyes-wrap.sad .robo-eye.right {
+  animation: roboSadSighR 2.2s ease-in-out infinite;
+}
+
+@keyframes roboSadSighL {
+  0%, 100% { transform: translateY(0.5px) rotate(-18deg) scaleY(0.92); opacity: 0.88; }
+  50% { transform: translateY(2.2px) rotate(-24deg) scaleY(0.76); opacity: 0.68; }
+}
+
+@keyframes roboSadSighR {
+  0%, 100% { transform: translateY(0.5px) rotate(18deg) scaleY(0.92); opacity: 0.88; }
+  50% { transform: translateY(2.2px) rotate(24deg) scaleY(0.76); opacity: 0.68; }
+}
+
+/* 7. Baş dönmesi (Dizzy): zıt yönlü yörüngede dönen mercan pembe gözler */
+body .robo-eyes-wrap.dizzy .robo-eye {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff6b9d;
+  box-shadow: 0 0 9px rgba(255, 107, 157, 0.95), 0 0 16px rgba(244, 63, 94, 0.5);
+}
+
+body .robo-eyes-wrap.dizzy .robo-eye.left {
+  animation: roboDizzyOrbitL 0.65s linear infinite;
+}
+
+body .robo-eyes-wrap.dizzy .robo-eye.right {
+  animation: roboDizzyOrbitR 0.65s linear infinite;
+}
+
+@keyframes roboDizzyOrbitL {
+  0%   { transform: translate(0, -2px) scale(0.92); }
+  25%  { transform: translate(2px, 0) scale(1.12); }
+  50%  { transform: translate(0, 2px) scale(0.92); }
+  75%  { transform: translate(-2px, 0) scale(1.12); }
+  100% { transform: translate(0, -2px) scale(0.92); }
+}
+
+@keyframes roboDizzyOrbitR {
+  0%   { transform: translate(0, 2px) scale(1.12); }
+  25%  { transform: translate(2px, 0) scale(0.92); }
+  50%  { transform: translate(0, -2px) scale(1.12); }
+  75%  { transform: translate(-2px, 0) scale(0.92); }
+  100% { transform: translate(0, 2px) scale(1.12); }
+}
+
+/* 8. Uykulu (DND Sleep): huzurlu nefes alıp veren kapalı gözler */
+body .robo-eyes-wrap.dnd-sleep .robo-eye {
+  width: 7.5px;
+  height: 2.4px !important;
+  border-radius: 999px;
+  background: #a5b4fc;
+  box-shadow: 0 0 7px rgba(165, 180, 252, 0.68);
+  animation: roboSleepBreathe 2.8s ease-in-out infinite;
+}
+
+@keyframes roboSleepBreathe {
+  0%, 100% {
+    transform: translateY(0.5px) scaleX(0.94);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translateY(-0.8px) scaleX(1.06);
+    opacity: 0.96;
+  }
+}
+
+/* 9. Düşünüyor (Thinking): yukarı-sağa/sola bakan sıcak kehribar gözler */
+body .robo-eyes-wrap.thinking .robo-eye {
+  background: #ffd479;
+  box-shadow: 0 0 9px rgba(255, 212, 121, 0.9), 0 0 16px rgba(250, 204, 21, 0.45);
+  animation: roboThinkEyes 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes roboThinkEyes {
+  0%, 100% { transform: translate(0, 0) scaleY(1); }
+  25% { transform: translate(2px, -1.8px) scaleY(0.92); }
+  55% { transform: translate(-1.8px, -1.5px) scaleY(0.95); }
+  80% { transform: translate(0.8px, -1px) scaleY(0.9); }
+}
+
+/* ============================================================
+   BEDO FIRST-RUN / API KEY REQUIRED — ANIMATED WELCOME STAGE
+   ============================================================ */
+.bedo-setup-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 14px 18px 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  background: radial-gradient(
+    120% 100% at 15% 10%,
+    rgba(56, 189, 248, 0.08) 0%,
+    rgba(16, 185, 129, 0.04) 42%,
+    rgba(8, 10, 16, 0.25) 100%
+  );
+}
+
+.bedo-setup-aurora {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bedo-setup-blob {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0.42;
+}
+
+.bedo-setup-blob.blob-a {
+  width: 240px;
+  height: 240px;
+  left: -58px;
+  top: -72px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, rgba(52, 211, 153, 0.14) 42%, transparent 72%);
+  animation: bedoSetupDriftA 7.5s ease-in-out infinite;
+}
+
+.bedo-setup-blob.blob-b {
+  width: 220px;
+  height: 220px;
+  right: -46px;
+  bottom: -80px;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.28) 0%, rgba(56, 189, 248, 0.1) 44%, transparent 72%);
+  animation: bedoSetupDriftB 9s ease-in-out infinite;
+}
+
+@keyframes bedoSetupDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.38; }
+  50% { transform: translate3d(24px, 12px, 0) scale(1.12); opacity: 0.56; }
+}
+
+@keyframes bedoSetupDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.32; }
+  50% { transform: translate3d(-22px, -10px, 0) scale(1.14); opacity: 0.48; }
+}
+
+.bedo-setup-hero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+}
+
+.bedo-setup-orb-wrap {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bedo-setup-orb {
+  position: relative;
+  z-index: 2;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(18, 22, 32, 0.88) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 10px 24px rgba(0, 0, 0, 0.42);
+  animation: bedoSetupFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes bedoSetupFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.bedo-setup-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bedo-setup-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bedo-setup-providers {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bedo-setup-provider-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(203, 213, 225, 0.72);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.bedo-setup-provider-btn:hover:not(.active) {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.bedo-setup-provider-btn.active {
+  background: #f8fafc;
+  color: #07090f;
+  font-weight: 700;
+}
+
+.bedo-setup-rec-tag {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.bedo-setup-provider-btn.active .bedo-setup-rec-tag {
+  background: rgba(16, 185, 129, 0.18);
+  color: #047857;
+}
+
+.bedo-setup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #a5f3fc;
+  background: rgba(56, 189, 248, 0.13);
+  border: 1px solid rgba(125, 211, 252, 0.26);
+}
+
+.bedo-setup-copy h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+  color: #f8fafc;
+}
+
+.bedo-setup-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.44;
+  color: rgba(203, 213, 225, 0.78);
+  max-width: 470px;
+}
+
+.bedo-setup-dock {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bedo-setup-input-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 5px 0 15px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bedo-setup-input-wrap:focus-within {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(125, 211, 252, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+
+.bedo-setup-input-wrap.is-error {
+  border-color: rgba(248, 113, 113, 0.65);
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.14);
+}
+
+.bedo-setup-copy p.bedo-setup-error {
+  color: #fca5a5;
+}
+
+.bedo-setup-input-icon {
+  color: rgba(148, 163, 184, 0.85);
+  flex-shrink: 0;
+}
+
+.bedo-setup-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.bedo-setup-input-wrap input::placeholder {
+  color: rgba(148, 163, 184, 0.65);
+}
+
+.bedo-setup-eye-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(203, 213, 225, 0.68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.bedo-setup-eye-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bedo-setup-submit {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 11.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: not-allowed;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.bedo-setup-submit.is-ready {
+  background: #ffffff;
+  color: #07090f;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(255, 255, 255, 0.22);
+}
+
+.bedo-setup-submit.is-ready:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.3);
+}
+
+.bedo-setup-link-btn {
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  background: rgba(56, 189, 248, 0.1);
+  color: #e0f2fe;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.bedo-setup-link-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(125, 211, 252, 0.42);
+  transform: translateY(-1px);
+}
+
+.bedo-setup-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(226, 232, 240, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.16s ease;
+}
+
+.bedo-setup-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.island-update-pill {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: rgba(16, 20, 30, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.island-update-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.island-update-btn {
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #07090f;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.island-update-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(203, 213, 225, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.island-update-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* Game Mode visual & GPU optimizations — controlled individually from Settings -> Game Optimization */
+body.game-mode-hide-island .notch-morph-shell {
+  opacity: 0;
+  transform: translate3d(0, -14px, 0) scale(calc(var(--island-scale, 1) * 0.92));
+  pointer-events: none;
+}
+
+body.game-mode-pause-anims *,
+body.game-mode-pause-anims *::before,
+body.game-mode-pause-anims *::after {
+  animation-play-state: paused !important;
+}
+
+body.game-mode-no-blur *,
+body.game-mode-no-blur *::before,
+body.game-mode-no-blur *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ==========================================================================
+   Bedo First-Launch Interactive Tour Overlay (Apple-style isolated classes)
+   ========================================================================== */
+.notch-morph-shell.state-expanded.is-tour-active,
+.notch-morph-shell.state-expanded.is-tour-active .morph-layer.layer-expanded {
+  height: 256px;
+}
+
+.notch-morph-shell.state-expanded.is-tour-active .morph-layer.layer-expanded {
+  padding: 10px 18px 12px;
+}
+
+.bedo-tour-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  gap: 6px;
+  padding: 2px 6px 2px;
+  color: #f8fafc;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: transparent;
+}
+
+.bedo-tour-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 0.55s ease;
+  z-index: 0;
+}
+
+.bedo-tour-header,
+.bedo-tour-hero,
+.bedo-tour-copy,
+.bedo-tour-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.bedo-tour-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bedo-tour-step-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.45);
+  min-width: 28px;
+}
+
+.bedo-tour-pips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bedo-tour-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease;
+}
+
+.bedo-tour-pip.is-done {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.bedo-tour-pip.is-active {
+  width: 22px;
+  background: #ffffff;
+}
+
+.bedo-tour-skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.bedo-tour-skip:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.bedo-tour-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0;
+  height: 98px;
+}
+
+.bedo-tour-eyes-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+}
+
+.bedo-tour-visual-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  width: 100%;
+}
+
+.bedo-tour-morph-demo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 34px;
+}
+
+.bedo-tour-island-sim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #05070c;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  padding: 0 12px;
+}
+
+.bedo-tour-sim-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.bedo-tour-sim-dots i {
+  display: block;
+  width: 5px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.bedo-tour-sim-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+}
+
+.bedo-tour-sim-slimline {
+  width: 48px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.bedo-tour-sim-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bedo-tour-pointer {
+  position: absolute;
+  right: -14px;
+  bottom: -6px;
+  color: #ffffff;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bedo-tour-click-ring {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  pointer-events: none;
+}
+
+.bedo-tour-gesture-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.bedo-tour-spotlight-legend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.bedo-tour-active-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  color: #ffffff;
+}
+
+.bedo-tour-active-status-pill strong {
+  font-weight: 600;
+}
+
+.bedo-tour-sep {
+  opacity: 0.4;
+}
+
+.bedo-tour-detail-txt {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.bedo-tour-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bedo-tour-color-dots-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bedo-tour-color-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.bedo-tour-color-swatch span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: block;
+}
+
+.bedo-tour-color-swatch.is-active {
+  border-color: rgba(255, 255, 255, 0.65);
+  transform: scale(1.18);
+}
+
+.bedo-tour-feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.bedo-tour-feat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.bedo-tour-feat-pill.is-highlight {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.35);
+  color: #fde047;
+}
+
+.bedo-tour-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  padding: 0 10px;
+  height: 54px;
+}
+
+.bedo-tour-copy h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.bedo-tour-copy p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.bedo-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 0;
+}
+
+.bedo-tour-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.16s ease, opacity 0.16s ease, background 0.16s ease;
+}
+
+.bedo-tour-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.bedo-tour-btn.ghost {
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.bedo-tour-btn.ghost:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.bedo-tour-btn.primary {
+  background: #ffffff;
+  color: #0b0f19;
+}
+
+.bedo-tour-btn.primary:hover {
+  transform: translateY(-1px);
+  background: #f1f5f9;
+}
+

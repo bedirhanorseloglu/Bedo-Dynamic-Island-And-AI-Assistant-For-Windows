@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
+const UNIFIED_EXE_NAME = 'bedo-win-helper.exe';
 const WATCHER_EXE_NAME = 'win-system-watcher.exe';
 const WATCHER_SCRIPT_NAME = 'win-system-watcher.ps1';
 
@@ -36,6 +37,25 @@ function resolveSystemWatcherCommand({
   const hwndArg = String(overlayHwnd || '0');
 
   if (!preferPowerShell && platform === 'win32') {
+    const unifiedPath = resolveScriptPath(UNIFIED_EXE_NAME);
+    if (unifiedPath && /\.exe$/i.test(unifiedPath)) {
+      let unifiedExists = false;
+      try {
+        unifiedExists = Boolean(fsMod.existsSync(unifiedPath));
+      } catch {
+        unifiedExists = false;
+      }
+      if (unifiedExists) {
+        return {
+          mode: 'native',
+          unified: true,
+          command: unifiedPath,
+          args: ['-ElectronPid', pidArg, '-OverlayHwnd', hwndArg],
+          executablePath: unifiedPath,
+        };
+      }
+    }
+
     const exePath = resolveScriptPath(WATCHER_EXE_NAME);
     if (exePath && /\.exe$/i.test(exePath)) {
       let exeExists = false;
@@ -47,6 +67,7 @@ function resolveSystemWatcherCommand({
       if (exeExists) {
         return {
           mode: 'native',
+          unified: false,
           command: exePath,
           args: ['-ElectronPid', pidArg, '-OverlayHwnd', hwndArg],
           executablePath: exePath,
@@ -58,6 +79,7 @@ function resolveSystemWatcherCommand({
   const scriptPath = resolveScriptPath(WATCHER_SCRIPT_NAME);
   return {
     mode: 'powershell',
+    unified: false,
     command: 'powershell.exe',
     args: [
       '-WindowStyle', 'Hidden',
@@ -73,6 +95,7 @@ function resolveSystemWatcherCommand({
 }
 
 module.exports = {
+  UNIFIED_EXE_NAME,
   WATCHER_EXE_NAME,
   WATCHER_SCRIPT_NAME,
   resolveSystemWatcherCommand,

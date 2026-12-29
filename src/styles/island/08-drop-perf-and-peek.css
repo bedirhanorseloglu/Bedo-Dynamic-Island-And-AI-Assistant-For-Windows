@@ -1,0 +1,2205 @@
+
+.robo-eyes-wrap.idle-dance .robo-mood-spark::before {
+  content: '♪';
+}
+
+.robo-eyes-wrap.idle-boop .robo-eye {
+  animation: roboBoop 360ms cubic-bezier(0.2, 0.85, 0.25, 1.3) 2 alternate;
+}
+
+.robo-eyes-wrap.idle-boop .robo-mood-spark::before {
+  content: '✦';
+}
+
+/* Give each Robo expression its own calm, readable accent.
+   Normal eyes inherit the user-selected --robo-eye-color from .notch-morph-shell. */
+.robo-eye.normal {
+  animation: roboEyeGlow 3.2s ease-in-out infinite;
+}
+
+.robo-eye.wake-flutter,
+.robo-eye.wake-closed {
+  --robo-eye-color: #ffd479;
+}
+
+.robo-eye.wake-happy,
+.robo-eye.happy {
+  --robo-eye-color: #75ffb0;
+}
+
+.robo-eye.curious {
+  --robo-eye-color: #ffd479;
+}
+
+.robo-eye.wink {
+  --robo-eye-color: #8ecbff;
+}
+
+.robo-eye.dizzy {
+  --robo-eye-color: #ff83b5;
+}
+
+.robo-eyes-wrap.idle-sleep .robo-eye {
+  --robo-eye-color: #b8a4ff;
+}
+
+.robo-eyes-wrap.idle-peek .robo-eye {
+  --robo-eye-color: #7ee7e2;
+}
+
+.robo-eyes-wrap.idle-dance .robo-eye {
+  --robo-eye-color: #a9c8ff;
+}
+
+.robo-eyes-wrap.idle-boop .robo-eye {
+  --robo-eye-color: #ff9bd2;
+}
+
+@keyframes roboEyeGlow {
+
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.robo-eyes-wrap.idle-peek .robo-mood-spark,
+.robo-eyes-wrap.idle-sleep .robo-mood-spark,
+.robo-eyes-wrap.idle-dance .robo-mood-spark,
+.robo-eyes-wrap.idle-boop .robo-mood-spark {
+  animation: roboSpark 800ms ease-out both;
+}
+
+@keyframes roboDeskDance {
+
+  0%,
+  100% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+
+  25% {
+    rotate: -8deg;
+    translate: 0 -3px;
+  }
+
+  55% {
+    rotate: 7deg;
+    translate: 0 -1px;
+  }
+
+  78% {
+    rotate: -4deg;
+    translate: 0 -2px;
+  }
+}
+
+@keyframes roboBoop {
+  from {
+    scale: 1 1;
+  }
+
+  to {
+    scale: 1.25 0.72;
+  }
+}
+
+@keyframes roboSpark {
+  0% {
+    opacity: 0;
+    transform: translate(1px, 5px) scale(0.65);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(4px, -8px) scale(1.12);
+  }
+}
+
+@keyframes providerGlow {
+
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .provider-seg-btn.active .seg-dot,
+  .robo-eyes-wrap.idle-dance,
+  .robo-eyes-wrap.idle-boop .robo-eye,
+  .robo-eyes-wrap.idle-peek .robo-mood-spark,
+  .robo-eyes-wrap.idle-sleep .robo-mood-spark,
+  .robo-eyes-wrap.idle-dance .robo-mood-spark,
+  .robo-eyes-wrap.idle-boop .robo-mood-spark,
+  .robo-eye.dizzy,
+  .robo-eye.normal,
+  .robo-heart-eye {
+    animation: none;
+  }
+
+  .provider-seg-btn,
+  .robo-search-pill,
+  .robo-send-circle,
+  .robo-chip-btn,
+  .robo-eyes-wrap,
+  .robo-eye {
+    transition: none;
+  }
+}
+
+/* Robo only moves in response to an event or a direct user poke. */
+.robo-eyes-wrap[class*="reaction-"] .robo-mood-spark {
+  animation: roboSpark 780ms ease-out both;
+}
+
+.robo-eyes-wrap[class*="reaction-"] .robo-mood-spark::before {
+  content: '✦';
+}
+
+.robo-eyes-wrap.reaction-media-start .robo-eye {
+  --robo-eye-color: #6fe4d5;
+  animation: roboReactionBounce 620ms ease-in-out 2 alternate;
+}
+
+.robo-eyes-wrap.reaction-media-start .robo-mood-spark::before {
+  content: '♪';
+}
+
+.robo-eyes-wrap.reaction-media-pause .robo-eye {
+  --robo-eye-color: #9db2c8;
+  transform: scaleY(.72);
+}
+
+.robo-eyes-wrap.reaction-media-pause .robo-mood-spark::before {
+  content: 'Ⅱ';
+}
+
+.robo-eyes-wrap.reaction-media-change .robo-eye.left {
+  translate: -2px 0;
+}
+
+.robo-eyes-wrap.reaction-media-change .robo-eye.right {
+  translate: 2px 0;
+}
+
+.robo-eyes-wrap.reaction-media-change .robo-mood-spark::before {
+  content: '♪';
+}
+
+.robo-eyes-wrap.reaction-clipboard .robo-eye {
+  --robo-eye-color: #ffd479;
+  animation: roboBoop 300ms ease-in-out 1 alternate;
+}
+
+.robo-eyes-wrap.reaction-clipboard .robo-mood-spark::before,
+.robo-eyes-wrap.reaction-success .robo-mood-spark::before {
+  content: '✓';
+}
+
+.robo-eyes-wrap.reaction-focus-start .robo-eye {
+  --robo-eye-color: #84aaff;
+  animation: roboFocusSettle 700ms ease-out both;
+}
+
+.robo-eyes-wrap.reaction-focus-start .robo-mood-spark::before {
+  content: '•';
+}
+
+.robo-eyes-wrap.reaction-focus-complete .robo-eye {
+  --robo-eye-color: #75ffb0;
+  animation: roboReactionBounce 700ms ease-out 1;
+}
+
+.robo-eyes-wrap.reaction-focus-complete .robo-mood-spark::before {
+  content: '✦';
+}
+
+.robo-eyes-wrap.reaction-notification .robo-eye,
+.robo-eyes-wrap.reaction-agent-approval .robo-eye {
+  --robo-eye-color: #ffd479;
+  animation: roboReactionAlert 460ms ease-out 1;
+}
+
+.robo-eyes-wrap.reaction-notification .robo-mood-spark::before {
+  content: '!';
+}
+
+.robo-eyes-wrap.reaction-agent-approval .robo-mood-spark::before {
+  content: '?';
+}
+
+.robo-eyes-wrap.reaction-battery-low .robo-eye {
+  --robo-eye-color: #ff6f7e;
+  transform: scaleY(.76);
+}
+
+.robo-eyes-wrap.reaction-battery-low .robo-mood-spark::before {
+  content: '!';
+}
+
+.robo-eyes-wrap.reaction-charging .robo-eye {
+  --robo-eye-color: #49e39a;
+  animation: roboReactionBounce 650ms ease-out 1;
+}
+
+.robo-eyes-wrap.reaction-charging .robo-mood-spark::before {
+  content: none;
+}
+
+.robo-eyes-wrap.reaction-thinking .robo-eye {
+  --robo-eye-color: #ffd479;
+  animation: roboFocusSettle 900ms ease-in-out infinite alternate;
+}
+
+.robo-eyes-wrap.reaction-thinking .robo-mood-spark::before {
+  content: '…';
+}
+
+.robo-eyes-wrap.reaction-error .robo-eye {
+  --robo-eye-color: #ff91ad;
+  transform: rotate(-5deg) scaleY(.8);
+}
+
+.robo-eyes-wrap.reaction-error .robo-mood-spark::before {
+  content: '×';
+}
+
+.robo-eyes-wrap.reaction-tab-change .robo-eye.left,
+.robo-eyes-wrap.reaction-app-open .robo-eye.left {
+  translate: -2px 0;
+}
+
+.robo-eyes-wrap.reaction-tab-change .robo-eye.right,
+.robo-eyes-wrap.reaction-app-open .robo-eye.right {
+  translate: 2px 0;
+}
+
+.robo-eyes-wrap.reaction-tab-change .robo-mood-spark::before {
+  content: '↗';
+}
+
+.robo-eyes-wrap.reaction-app-open .robo-mood-spark::before {
+  content: '↗';
+}
+
+.robo-eyes-wrap.reaction-success .robo-eye {
+  --robo-eye-color: #75ffb0;
+  animation: roboReactionBounce 600ms ease-out 1;
+}
+
+.robo-eyes-wrap.reaction-poke-boop .robo-eye {
+  animation: roboBoop 360ms cubic-bezier(.2, .85, .25, 1.3) 2 alternate;
+}
+
+.robo-eyes-wrap.reaction-poke-dance {
+  animation: roboDeskDance 780ms ease-in-out 1;
+}
+
+.robo-eyes-wrap.reaction-poke-boop .robo-mood-spark::before,
+.robo-eyes-wrap.reaction-poke-dance .robo-mood-spark::before {
+  content: '✦';
+}
+
+.robo-eyes-wrap.is-inactive .robo-eye,
+.robo-eyes-wrap.is-inactive .robo-mood-spark {
+  animation: none !important;
+}
+
+/* While music is playing, Robo wears headphones and dances without blinking. */
+.robo-eyes-wrap.music {
+  z-index: 1;
+  animation: roboMusicDance 1s ease-in-out infinite;
+}
+
+.robo-eyes-wrap.music::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -5px;
+  left: 3px;
+  right: 3px;
+  height: 15px;
+  border: 2px solid #6fe4d5;
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  filter: drop-shadow(0 0 4px rgba(111, 228, 213, .7));
+  pointer-events: none;
+}
+
+.robo-eyes-wrap.music .robo-mood-spark {
+  inset: 4px 2px auto;
+  height: 13px;
+  opacity: 1;
+}
+
+.robo-eyes-wrap.music .robo-mood-spark::before,
+.robo-eyes-wrap.music .robo-mood-spark::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 5px;
+  height: 12px;
+  border: 1px solid #9cf7eb;
+  border-radius: 5px;
+  background: #299f98;
+  box-shadow: 0 0 7px rgba(111, 228, 213, .72);
+}
+
+.robo-eyes-wrap.music .robo-mood-spark::before {
+  left: -2px;
+}
+
+.robo-eyes-wrap.music .robo-mood-spark::after {
+  right: -2px;
+}
+
+.robo-eyes-wrap.music .robo-eye {
+  --robo-eye-color: #6fe4d5;
+  animation: none;
+}
+
+@keyframes roboMusicDance {
+
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: -2deg;
+  }
+
+  50% {
+    translate: 0 -2px;
+    rotate: 2deg;
+  }
+}
+
+@keyframes roboReactionBounce {
+
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+
+  50% {
+    transform: translateY(-2px) scaleY(1.08);
+  }
+}
+
+@keyframes roboReactionAlert {
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes roboFocusSettle {
+  from {
+    transform: scaleY(.82);
+    filter: brightness(.88);
+  }
+
+  to {
+    transform: scaleY(1);
+    filter: brightness(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .robo-eyes-wrap[class*="reaction-"] .robo-eye,
+  .robo-eyes-wrap[class*="reaction-"] .robo-mood-spark,
+  .robo-eyes-wrap.reaction-poke-dance {
+    animation: none !important;
+  }
+
+  .robo-eyes-wrap[class*="reaction-"] .robo-mood-spark {
+    opacity: 1;
+  }
+
+  .robo-eyes-wrap.music {
+    animation: none;
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+
+/* Final sizing overrides: keep the complete answer visible within the island. */
+.robo-ask-view {
+  display: block;
+  align-items: stretch;
+  justify-content: initial;
+}
+
+.robo-answer-card {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.robo-answer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  padding: 1px 5px 2px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.robo-chat-main .robo-search-pill {
+  flex: 0 0 45px;
+  width: 100%;
+  height: 45px;
+  min-height: 45px;
+}
+
+.robo-answer-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Mail: compact inbox workspace inspired by 21st.dev category navigation. */
+.mail-tab-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 1px 7px 3px;
+}
+
+.mail-workspace {
+  display: grid;
+  grid-template-columns: 154px minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.mail-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 7px 12px 5px 0;
+  border-right: 1px solid rgba(255, 255, 255, .085);
+}
+
+.mail-sidebar-heading {
+  display: grid;
+  gap: 4px;
+  padding: 0 5px 4px;
+}
+
+.mail-sidebar-heading>span {
+  color: rgba(255, 255, 255, .38);
+  font: 650 9px/1.2 var(--font-family-code, 'JetBrains Mono', monospace);
+  letter-spacing: .15em;
+}
+
+/* Apply the Home clock's selected numeral face consistently to time and numeric readouts. */
+.topbar-date,
+.topbar-mini-clock,
+.status-metric-pill,
+.codex-jobs-counter,
+.notification-count-badge,
+.mail-folder-btn small,
+.cc-size-value,
+.home-card-big.mono,
+.recently-time,
+.music-time-label,
+.focus-done-at,
+.focus-ruler-labels,
+.focus-notch-countdown,
+.clip-time,
+.agenda-date-cell strong,
+.agenda-event-time,
+.agenda-month-day,
+.agenda-hours-row,
+.hud-notch-val,
+.cc-topbar,
+.cc-big-clock,
+.carousel-layout-counter {
+  font-family: var(--clock-number-font, var(--font-family-code, 'JetBrains Mono', monospace));
+}
+
+.mail-sidebar-heading>strong {
+  color: rgba(255, 255, 255, .9);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mail-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mail-folder-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: rgba(255, 255, 255, .56);
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: color .16s, background .16s, border-color .16s;
+}
+
+.mail-folder-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, .05);
+}
+
+.mail-folder-btn.active {
+  color: #fff;
+  border-color: rgba(234, 67, 53, .19);
+  background: linear-gradient(100deg, rgba(234, 67, 53, .12), rgba(255, 255, 255, .035));
+}
+
+.mail-folder-btn.active svg {
+  color: #f16a5e;
+}
+
+.mail-folder-btn>span {
+  flex: 1;
+  min-width: 0;
+}
+
+.mail-folder-btn small {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, .75);
+  background: rgba(255, 255, 255, .09);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.mail-connection-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: auto;
+  padding: 7px 5px 0;
+  color: rgba(255, 255, 255, .42);
+  font-size: 9px;
+}
+
+.mail-connection-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #777782;
+}
+
+.mail-connection-state.connected i {
+  background: #55d99a;
+  box-shadow: 0 0 8px rgba(85, 217, 154, .55);
+}
+
+.mail-connection-state.connected {
+  color: rgba(255, 255, 255, .64);
+}
+
+.mail-account-label {
+  overflow: hidden;
+  padding: 0 5px;
+  color: rgba(255, 255, 255, .35);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-main-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 3px 0 0;
+}
+
+.mail-main-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 35px;
+}
+
+.mail-title-block {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.mail-title-icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  border: 1px solid rgba(234, 67, 53, .18);
+  border-radius: 10px;
+  color: #f16a5e;
+  background: rgba(234, 67, 53, .09);
+}
+
+.mail-title-block>div:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mail-title-block h2 {
+  overflow: hidden;
+  color: #f7f7fa;
+  font-size: 13px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-title-block span {
+  color: rgba(255, 255, 255, .42);
+  font-size: 9px;
+}
+
+.mail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.mail-open-gmail,
+.mail-compose-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 9px;
+  color: rgba(255, 255, 255, .72);
+  background: rgba(255, 255, 255, .045);
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mail-open-gmail:hover,
+.mail-compose-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, .1);
+}
+
+.mail-compose-btn {
+  border-color: rgba(234, 67, 53, .2);
+  color: #ffd9d5;
+  background: rgba(234, 67, 53, .1);
+}
+
+.mail-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  flex: 0 0 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .085);
+  border-radius: 11px;
+  color: rgba(255, 255, 255, .42);
+  background: rgba(255, 255, 255, .035);
+}
+
+.mail-search-box:focus-within {
+  border-color: rgba(241, 106, 94, .4);
+  background: rgba(255, 255, 255, .055);
+}
+
+/* Compact date stamp: keep the day legible while the weekday and month recede. */
+.topbar-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(255, 255, 255, .5);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.topbar-date-weekday,
+.topbar-date-month {
+  font: 650 8px/1 var(--font-family-label, var(--font-family-ui, 'Inter', 'Segoe UI', sans-serif));
+  letter-spacing: .14em;
+}
+
+.topbar-date-weekday {
+  color: rgba(255, 255, 255, .54);
+}
+
+.topbar-date-day {
+  min-width: 20px;
+  padding-left: 7px;
+  border-left: 1px solid rgba(255, 255, 255, .17);
+  color: rgba(255, 255, 255, .96);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+
+.topbar-date-month {
+  align-self: flex-end;
+  margin-bottom: 2px;
+  color: rgba(255, 255, 255, .38);
+}
+
+.topbar-date.is-compact {
+  gap: 4px;
+}
+
+.topbar-date.is-compact .topbar-date-weekday,
+.topbar-date.is-compact .topbar-date-month {
+  font-size: 6.5px;
+}
+
+.topbar-date.is-compact .topbar-date-day {
+  min-width: 16px;
+  padding-left: 4px;
+  font-size: 12px;
+}
+
+.mail-search-box input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: rgba(255, 255, 255, .9);
+  background: transparent;
+  font: 10px 'Inter', sans-serif;
+}
+
+.mail-search-box input::placeholder {
+  color: rgba(255, 255, 255, .36);
+}
+
+.mail-search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.mail-search-box button {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, .55);
+  background: transparent;
+  cursor: pointer;
+}
+
+.mail-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(255, 255, 255, .7);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mail-list-heading span:last-child {
+  color: rgba(255, 255, 255, .37);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.mail-message-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1px 3px 3px 0;
+}
+
+.mail-message-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 8px;
+  border: 1px solid rgba(255, 255, 255, .055);
+  border-radius: 12px;
+  color: inherit;
+  background: rgba(255, 255, 255, .025);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+
+.mail-message-row:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .06);
+}
+
+.mail-sender-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(241, 106, 94, .72), rgba(90, 47, 63, .72));
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.mail-sender-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mail-message-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mail-message-copy strong,
+.mail-message-copy>span,
+.mail-message-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-message-copy strong {
+  color: rgba(255, 255, 255, .9);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mail-message-copy>span {
+  color: rgba(255, 255, 255, .76);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.mail-message-copy small {
+  color: rgba(255, 255, 255, .4);
+  font-size: 8.5px;
+}
+
+.mail-message-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, .34);
+}
+
+.mail-message-meta time {
+  color: rgba(255, 255, 255, .48);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.mail-message-row:hover .mail-message-meta {
+  color: rgba(255, 255, 255, .72);
+}
+
+.mail-empty-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 90px;
+  padding: 10px;
+  color: rgba(255, 255, 255, .44);
+  text-align: center;
+}
+
+.mail-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  margin-bottom: 2px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 12px;
+  color: #f18478;
+  background: rgba(234, 67, 53, .075);
+}
+
+.mail-empty-state strong {
+  color: rgba(255, 255, 255, .82);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.mail-empty-state>span:last-of-type {
+  max-width: 245px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.mail-empty-state button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 6px 9px;
+  border: 1px solid rgba(234, 67, 53, .2);
+  border-radius: 8px;
+  color: #ffd9d5;
+  background: rgba(234, 67, 53, .1);
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mail-folder-btn:focus-visible,
+.mail-message-row:focus-visible,
+.mail-open-gmail:focus-visible,
+.mail-compose-btn:focus-visible,
+.mail-empty-state button:focus-visible {
+  outline: 2px solid rgba(241, 106, 94, .72);
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  .mail-tab-view {
+    padding-right: 3px;
+    padding-left: 3px;
+  }
+
+  .mail-workspace {
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .mail-sidebar {
+    padding-right: 8px;
+  }
+
+  .mail-folder-btn {
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 9px;
+  }
+
+  .mail-open-gmail {
+    width: 30px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .mail-compose-btn {
+    width: 30px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+/* Robo: give the answer priority and keep the composer anchored below it. */
+.notch-morph-shell.state-expanded {
+  height: 286px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-chat-layout {
+  gap: 8px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-chat-main {
+  gap: 8px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 13px 16px;
+  border-color: rgba(255, 255, 255, .12);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(19, 19, 23, .94), rgba(10, 10, 12, .96));
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-header {
+  min-height: 24px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-provider {
+  color: rgba(255, 255, 255, .48);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 8px 4px 0;
+  color: rgba(255, 255, 255, .94);
+  font-size: 14px;
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 11px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-empty-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-answer-empty strong {
+  color: rgba(255, 255, 255, .62);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-chat-main .robo-search-pill {
+  flex: 0 0 48px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 14px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-chat-main .robo-search-pill input {
+  font-size: 13px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-send-circle {
+  width: 34px;
+  height: 34px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown {
+  gap: 11px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown ul,
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown ol {
+  gap: 7px;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown h1,
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown h2,
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown h3 {
+  font-size: 1.12em;
+}
+
+.notch-morph-shell.state-expanded.mode-robo .robo-markdown pre code {
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+/* Mail: a quiet category rail and a clear, full-width message list. */
+.mail-tab-view {
+  padding: 0 10px 3px;
+}
+
+.mail-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mail-main-panel {
+  flex: 1 1 auto;
+  gap: 8px;
+  padding: 0;
+}
+
+.mail-main-header {
+  min-height: 38px;
+  flex: 0 0 38px;
+  gap: 10px;
+}
+
+.mail-folder-list {
+  flex: 1 1 auto;
+  flex-direction: row;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mail-folder-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 9px;
+  border-color: rgba(255, 255, 255, .065);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .025);
+  font-size: 11px;
+}
+
+.mail-folder-btn.active {
+  border-color: rgba(241, 106, 94, .25);
+  background: linear-gradient(110deg, rgba(234, 67, 53, .14), rgba(255, 255, 255, .035));
+}
+
+.mail-folder-btn small {
+  min-width: 17px;
+  height: 17px;
+}
+
+.mail-header-actions {
+  gap: 7px;
+}
+
+.mail-connection-state {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  margin: 0 3px;
+  padding: 0;
+}
+
+.mail-connection-state i {
+  width: 7px;
+  height: 7px;
+}
+
+.mail-open-gmail,
+.mail-compose-btn {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.mail-message-list {
+  gap: 7px;
+  padding: 0 2px 3px 0;
+}
+
+.mail-message-row {
+  min-height: 62px;
+  gap: 11px;
+  padding: 9px 11px;
+  border-color: rgba(255, 255, 255, .07);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .028);
+}
+
+.mail-sender-avatar {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .08);
+  font-size: 12px;
+}
+
+.mail-message-copy {
+  gap: 3px;
+}
+
+.mail-message-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mail-message-topline strong {
+  overflow: hidden;
+  color: rgba(255, 255, 255, .88);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-message-topline time {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, .4);
+  font-size: 9px;
+}
+
+.mail-message-subject {
+  overflow: hidden;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-message-copy small {
+  display: block;
+  overflow: hidden;
+  color: rgba(255, 255, 255, .47);
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-message-open-icon {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, .35);
+  opacity: 0;
+  transition: opacity .15s ease, color .15s ease;
+}
+
+.mail-message-row:hover .mail-message-open-icon {
+  color: rgba(255, 255, 255, .75);
+  opacity: 1;
+}
+
+.mail-empty-state {
+  flex: 1 1 auto;
+  flex-direction: row;
+  gap: 9px;
+  min-height: 80px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .065);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .02);
+}
+
+.mail-empty-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  margin: 0;
+  border-radius: 10px;
+}
+
+.mail-empty-state strong {
+  font-size: 11px;
+}
+
+.mail-empty-state button {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  margin: 0 0 0 auto;
+  padding: 0;
+}
+
+/* App identity color follows the native logo through the notification history. */
+.notification-history-item {
+  border-color: rgba(var(--notif-accent-rgb, 43, 130, 246), .12);
+  background: linear-gradient(100deg, rgba(var(--notif-accent-rgb, 43, 130, 246), .075), rgba(255, 255, 255, .012) 72%);
+}
+
+.notification-history-item:hover {
+  border-color: rgba(var(--notif-accent-rgb, 43, 130, 246), .22);
+  background: linear-gradient(100deg, rgba(var(--notif-accent-rgb, 43, 130, 246), .11), rgba(255, 255, 255, .035) 72%);
+}
+
+.notification-history-item .notif-toast-avatar.is-app-avatar {
+  box-shadow: none;
+}
+
+/* Ambient notification light follows the source app's brand or live icon color. */
+.notch-morph-shell.state-notif-toast {
+  border: none;
+  --shell-border-tint: var(--notif-accent-rgb, 110, 142, 185);
+  background:
+    radial-gradient(ellipse 86% 52% at 50% 110%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), 0.24) 0%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), 0.08) 48%,
+      transparent 76%),
+    rgba(12, 15, 22, 0.44);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 5px rgba(var(--notif-accent-rgb, 110, 142, 185), 0.2),
+    0 12px 28px rgba(0, 0, 0, 0.30);
+}
+
+.notch-morph-shell.state-notif-toast:hover {
+  border: none;
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 7px rgba(var(--notif-accent-rgb, 110, 142, 185), 0.3),
+    0 12px 30px rgba(0, 0, 0, 0.34);
+}
+
+.layer-notif-toast {
+  isolation: isolate;
+}
+
+.layer-notif-toast .notif-toast-avatar.is-app-avatar {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.layer-notif-toast .notif-toast-avatar.is-app-avatar > svg,
+.layer-notif-toast .notif-toast-avatar.is-app-avatar > .notif-toast-app-logo,
+.layer-notif-toast .notif-toast-avatar.is-app-avatar > .notif-brand-mark,
+.layer-notif-toast .notif-toast-avatar.is-app-avatar > .notif-custom-app-badge,
+.layer-notif-toast .notif-toast-avatar.is-app-avatar > .notif-agent-logo {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border: none;
+  border-radius: inherit;
+  object-fit: contain;
+  filter: none;
+  box-shadow: none;
+}
+
+.layer-notif-toast .notif-toast-avatar.is-person-avatar .notif-toast-profile-image {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.layer-notif-toast .notif-toast-app-name {
+  background: linear-gradient(90deg, #ffffff 0%, color-mix(in srgb, var(--notif-accent-hex, #2b82f6) 75%, #ffffff) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.notif-custom-app-badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.notif-badge-letter {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 850;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  line-height: 1;
+}
+
+.notif-toast-app-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+}
+
+.notif-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--notif-mark-color, #5865f2);
+  font-family: Arial, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.07em;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .24);
+}
+
+.notif-agent-logo.codex {
+  display: flex;
+  width: 27px;
+  height: 27px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 8px;
+  background: linear-gradient(145deg, #6198ff, #3159a9);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .24);
+}
+
+.notif-agent-logo.codex i {
+  width: 3px;
+  height: 9px;
+  border-radius: 99px;
+  background: #07111f;
+}
+
+.notif-toast-app-chip .notif-brand-mark {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  font-size: 9px;
+  letter-spacing: -.04em;
+}
+
+.notif-toast-app-chip .notif-toast-app-logo {
+  width: 100%;
+  height: 100%;
+  padding: 1px;
+  border-radius: 50%;
+  object-fit: contain;
+}
+
+.notif-toast-app-chip>svg {
+  width: 12px;
+  height: 12px;
+}
+
+.notif-toast-avatar.is-app-avatar .notif-brand-mark {
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer-notif-toast::before {
+    animation: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .mail-tab-view {
+    padding-right: 5px;
+    padding-left: 5px;
+  }
+
+  .mail-main-header {
+    gap: 5px;
+  }
+
+  .mail-folder-list {
+    gap: 4px;
+  }
+
+  .mail-folder-btn {
+    gap: 4px;
+    padding: 0 5px;
+    font-size: 9px;
+  }
+
+  .mail-folder-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .mail-header-actions {
+    gap: 4px;
+  }
+
+  .mail-connection-state {
+    display: none;
+  }
+
+  .mail-open-gmail,
+  .mail-compose-btn {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    min-height: 30px;
+  }
+}
+
+/* ============================================================
+   MODERN SLEEK GLASS TOOLTIP SYSTEM
+   ============================================================ */
+
+.modern-tooltip-portal {
+  position: fixed;
+  z-index: 9999999;
+  pointer-events: none;
+  user-select: none;
+  left: 0;
+  top: 0;
+  transition:
+    opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    left 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+    top 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.modern-tooltip-portal.is-top {
+  transform: translate(-50%, -100%) scale(1);
+  transform-origin: center bottom;
+}
+
+.modern-tooltip-portal.is-top.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, calc(-100% + 5px)) scale(0.95);
+}
+
+.modern-tooltip-portal.is-bottom {
+  transform: translate(-50%, 0) scale(1);
+  transform-origin: center top;
+}
+
+.modern-tooltip-portal.is-bottom.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -5px) scale(0.95);
+}
+
+.modern-tooltip-portal.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modern-tooltip-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
+  background: rgba(18, 18, 24, 0.86);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 8.5px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.6),
+    0 3px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #f5f5f7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Subtle glass arrow */
+.modern-tooltip-portal.is-top .modern-tooltip-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 4.5px 4.5px 0 4.5px;
+  border-style: solid;
+  border-color: rgba(22, 22, 28, 0.9) transparent transparent transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+
+.modern-tooltip-portal.is-bottom .modern-tooltip-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 4.5px 4.5px 4.5px;
+  border-style: solid;
+  border-color: transparent transparent rgba(22, 22, 28, 0.9) transparent;
+  filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.2));
+}
+
+.modern-tooltip-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6.5px;
+}
+
+.modern-tooltip-main {
+  color: #ffffff;
+  font-weight: 550;
+}
+
+.modern-tooltip-sub {
+  color: rgba(255, 255, 255, 0.68);
+  font-weight: 450;
+}
+
+.modern-tooltip-sep {
+  color: rgba(255, 255, 255, 0.32);
+  font-size: 8px;
+}
+
+.modern-tooltip-label {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11px;
+  font-weight: 450;
+}
+
+.modern-tooltip-pill {
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 650;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 1px 6px;
+  border-radius: 5px;
+  letter-spacing: -0.01em;
+}
+
+.modern-tooltip-kbd {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 9.5px;
+  font-weight: 550;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 1.5px 5.5px;
+  border-radius: 4px;
+}
+
+
+/* =========================================================================
+   LIVE ACTIVITIES (STEAM / DOWNLOADS), MIC MUTE, RING LIGHT & APP CONTEXT
+   ========================================================================= */
+.idle-live-activity {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+  color: #e8f5ff;
+  font-size: 10.5px;
+  font-weight: 600;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.idle-live-liquid-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(56, 189, 248, 0.34));
+  border-right: 1.5px solid rgba(125, 211, 252, 0.75);
+  box-shadow: inset -4px 0 10px rgba(56, 189, 248, 0.18);
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.idle-live-liquid-fill.is-indeterminate {
+  width: 45% !important;
+  border-left: 1px solid rgba(125, 211, 252, 0.35);
+  animation: liveIndeterminate 1.4s ease-in-out infinite;
+}
+
+.idle-live-activity.is-done .idle-live-liquid-fill {
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.18), rgba(74, 222, 128, 0.32));
+  border-right-color: transparent;
+  box-shadow: none;
+}
+
+.idle-live-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  color: #7dd3fc;
+  flex-shrink: 0;
+  animation: livePulse 1.6s ease-in-out infinite;
+}
+
+.idle-live-activity.is-done .idle-live-icon {
+  color: #4ade80;
+  animation: none;
+}
+
+.idle-live-title {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.idle-live-pct {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #bae6fd;
+  animation: livePulse 1.6s ease-in-out infinite;
+}
+
+.idle-live-activity.is-done .idle-live-pct {
+  color: #86efac;
+  animation: none;
+}
+
+.home-live-activity-card {
+  width: 100%;
+  padding: 8px 11px;
+  margin-bottom: 8px;
+  border-radius: 13px;
+  background: rgba(56, 189, 248, 0.09);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.home-live-activity-card.is-done {
+  background: rgba(74, 222, 128, 0.09);
+  border-color: rgba(74, 222, 128, 0.25);
+}
+
+.home-live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  margin-bottom: 3px;
+}
+
+.home-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.home-live-stats {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 10px;
+}
+
+.home-live-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
+}
+
+.home-live-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.home-live-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8, #818cf8);
+  background-size: 200% 100%;
+  transition: width 0.35s ease;
+  animation: liveShimmer 1.8s linear infinite;
+}
+
+.home-live-progress-fill.is-indeterminate {
+  width: 45% !important;
+  animation: liveIndeterminate 1.4s ease-in-out infinite;
+}
+
+.home-context-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.home-context-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-ctx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.home-ctx-btn.is-muted {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(0.92); }
+}
+
+@keyframes liveShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes liveIndeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+
+/* =========================================================================
+   PERFORMANCE MONITOR TAB (Task Manager Style - Minimal & Animated)
+   ========================================================================= */
+.perf-tab-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.perf-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.perf-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 8px 12px 7px;
+  /* Concentric with expanded shell (24px outer radius - 10px bottom inset = 14px) */
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.perf-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.perf-card.is-clickable {
+  cursor: pointer;
+}
+
+.perf-card.is-clickable:active {
+  transform: scale(0.985);
+}
+
+.perf-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 1px;
+}
+
+.perf-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.perf-cpu .perf-label  { color: #7dd3fc; }
+.perf-ram .perf-label  { color: #c4b5fd; }
+.perf-gpu .perf-label  { color: #f9a8d4; }
+.perf-dgpu .perf-label { color: #fdba74; }
+.perf-dgpu.is-eco .perf-label { color: rgba(255, 255, 255, 0.45); }
+.perf-dgpu.is-eco .perf-value { color: rgba(255, 255, 255, 0.48); font-size: 15px; }
+
+.perf-sub {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.56);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.perf-temp.is-temp-warm {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.perf-temp.is-temp-hot {
+  color: #fb7185;
+  font-weight: 600;
+}
+
+.perf-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffffff;
+  margin-bottom: 2px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.perf-net-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ecfdf5;
+  margin: 4px 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.perf-net-icon {
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+.perf-net-sep {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.perf-sparkline-wrap {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  padding-right: 3px;
+}
+
+.perf-sparkline-wrap.is-muted {
+  opacity: 0.42;
+}
+
+.perf-sparkline {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.perf-spark-guide {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.perf-live-dot {
+  position: absolute;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(0, -50%);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, currentColor 24%, transparent),
+              0 0 8px color-mix(in srgb, currentColor 65%, transparent);
+  pointer-events: none;
+  transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* =========================================================================
+   MINIMAL ANIMATED APPLICATION NOTIFICATION TOAST
+   ========================================================================= */
+.layer-notif-toast.is-visible .notif-toast-hero {
+  animation: notifHeroPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.layer-notif-toast.is-visible .notif-kinetic-title {
+  animation: notifTextSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.layer-notif-toast.is-visible .notif-kinetic-sub {
+  animation: notifTextSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.09s both;
+}
+
+.notif-toast-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
+  transform: translateX(-100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.layer-notif-toast.is-visible .notif-toast-sheen {
+  animation: notifEntrySheen 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.08s 1 forwards;
+}
+
+@keyframes notifEntrySheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+
+.notif-kinetic-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  font-family: var(--font-family-body, var(--font-family-ui, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif));
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+.notif-kinetic-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.018em;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-kinetic-title .notification-emoji-image {
+  width: 1.08em;
+  height: 1.08em;
+  margin: 0 0.05em;
+  vertical-align: -0.15em;
+}
+
+.notif-kinetic-sub {
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1.28;
+  letter-spacing: -0.008em;
+  color: rgba(255, 255, 255, 0.74);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes notifHeroPop {
+  from {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes notifTextSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================================
+   CONTEXT-AWARE ROBO PROPS & EYE STATES (Non-random, state-driven)
+   ========================================================================= */
+.robo-prop-focus-visor {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 24px;
+  height: 9.5px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(10, 14, 26, 0.94) 0%, rgba(22, 30, 52, 0.88) 100%);
+  border: 1px solid rgba(165, 180, 252, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 10px rgba(99, 102, 241, 0.42);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.robo-prop-focus-visor::after {
+  content: '';
+  position: absolute;
+  inset: -2px auto -2px -12px;
+  width: 10px;
+  background: linear-gradient(90deg, transparent, rgba(199, 210, 254, 0.42), transparent);
+  transform: skewX(-22deg);
+  animation: roboFocusVisorSweep 3.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}

@@ -47,6 +47,9 @@ test('memory-policy boot switches apply expected Chromium memory budgets', () =>
   assert.equal(byName['force-gpu-mem-available-mb'], '32');
   assert.equal(byName['gpu-rasterization-msaa-sample-count'], '0');
   assert.equal(byName['num-raster-threads'], '1');
+  assert.equal(byName['default-tile-width'], '256');
+  assert.equal(byName['default-tile-height'], '256');
+  assert.ok(Object.prototype.hasOwnProperty.call(byName, 'disable-2d-canvas-image-chromium'));
   assert.equal(byName['js-flags'], '--expose-gc --max-old-space-size=128');
   assert.ok(byName['disable-features'].includes('BackForwardCache'));
   assert.ok(byName['disable-features'].includes('SkiaGraphite'));
@@ -219,7 +222,7 @@ test('system-watcher-launcher prefers native exe on win32 and falls back to ps1 
 });
 
 test('renderer memoryHygiene guards idle hibernation and collapsed layer mounting', () => {
-  assert.equal(EXPANDED_IDLE_HIBERNATE_MS, 45000);
+  assert.equal(EXPANDED_IDLE_HIBERNATE_MS, 15000);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'idle' }), true);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'idle-live' }), true);
   assert.equal(shouldHibernateExpandedLayer({ islandMode: 'music-bar' }), true);

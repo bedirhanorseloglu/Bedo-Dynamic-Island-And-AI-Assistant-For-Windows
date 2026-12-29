@@ -1,0 +1,1081 @@
+/* =========================================================
+   Wardrobe Page — Liquid Glass & Glassmorphism Redesign
+   ========================================================= */
+.wardrobe-lg-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.wardrobe-lg-preview {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 26px 18px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
+.wardrobe-lg-preview-glow {
+  position: absolute;
+  inset: -30% auto auto 50%;
+  width: 200px;
+  height: 180px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(251, 191, 36, 0.16) 0%, rgba(167, 139, 250, 0.08) 50%, transparent 72%);
+  filter: blur(20px);
+  pointer-events: none;
+}
+
+.wardrobe-lg-preview-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.wardrobe-lg-preview-meta strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.wardrobe-lg-preview-meta span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.wardrobe-lg-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.wardrobe-lg-group-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 0 10px;
+}
+
+.wardrobe-lg-group-head strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.wardrobe-lg-group-head span {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.wardrobe-lg-outfit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding-bottom: 14px;
+}
+
+.wardrobe-lg-outfit-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.018) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wardrobe-lg-outfit-btn:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.035) 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.wardrobe-lg-outfit-btn.is-selected {
+  background: linear-gradient(155deg, rgba(251, 191, 36, 0.18) 0%, rgba(167, 139, 250, 0.1) 100%);
+  border-color: rgba(253, 230, 138, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 18px rgba(251, 191, 36, 0.15);
+}
+
+.wardrobe-lg-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.wardrobe-lg-outfit-btn strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.wardrobe-lg-check {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fde047;
+  color: #111827;
+}
+
+.wardrobe-lg-spheres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.wardrobe-lg-sphere-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.wardrobe-lg-sphere-item small {
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.wardrobe-lg-sphere {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wardrobe-lg-sphere-item:hover .wardrobe-lg-sphere {
+  transform: scale(1.1);
+}
+
+.wardrobe-lg-sphere.is-selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.24);
+  transform: scale(1.08);
+}
+
+@media (max-width: 820px) {
+  .wardrobe-lg-layout {
+    grid-template-columns: 1fr;
+  }
+  .wardrobe-lg-outfit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =========================================================
+   General Page — Liquid Glass & Glassmorphism Redesign
+   ========================================================= */
+.general-lg-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.general-lg-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
+.general-lg-hero-glow {
+  position: absolute;
+  inset: -45% -6% auto auto;
+  width: 340px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(148, 163, 184, 0.2) 0%, rgba(56, 189, 248, 0.1) 45%, transparent 72%);
+  filter: blur(24px);
+  pointer-events: none;
+}
+
+.general-lg-eyebrow {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(186, 230, 253, 0.85);
+  margin-bottom: 6px;
+}
+
+.general-lg-hero h2 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.general-lg-hero h2 span {
+  color: rgba(186, 230, 253, 0.78);
+}
+
+.general-lg-hero p {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.56);
+  margin: 8px 0 0;
+  max-width: 470px;
+}
+
+.general-lg-shortcuts-head {
+  padding: 14px 0 12px;
+}
+
+.general-lg-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 14px;
+  transition: opacity 0.2s ease;
+}
+
+.general-lg-shortcuts-grid.is-disabled {
+  opacity: 0.42;
+}
+
+.general-lg-shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.016) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.general-lg-shortcut-item span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.general-lg-kbd {
+  font-family: var(--font-family-code, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .general-lg-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .general-lg-shortcuts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
+   Typography Page — Liquid Glass & Glassmorphism Redesign
+   ========================================================= */
+.typo-lg-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.typo-lg-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
+.typo-lg-hero-glow {
+  position: absolute;
+  inset: -45% -6% auto auto;
+  width: 340px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(244, 114, 182, 0.18) 0%, rgba(167, 139, 250, 0.1) 45%, transparent 72%);
+  filter: blur(24px);
+  pointer-events: none;
+}
+
+.typo-lg-eyebrow {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(249, 168, 212, 0.88);
+  margin-bottom: 6px;
+}
+
+.typo-lg-hero h2 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.typo-lg-hero h2 span {
+  color: rgba(249, 168, 212, 0.78);
+}
+
+.typo-lg-hero p {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.56);
+  margin: 8px 0 0;
+  max-width: 470px;
+}
+
+.typo-lg-live-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.typo-lg-live-pill span {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.typo-lg-live-pill strong {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+}
+
+.typo-lg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.typo-lg-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.018) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.92);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.typo-lg-tile:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.035) 100%);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.typo-lg-tile.is-active {
+  background: linear-gradient(155deg, rgba(244, 114, 182, 0.18) 0%, rgba(167, 139, 250, 0.1) 100%);
+  border-color: rgba(249, 168, 212, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 18px rgba(244, 114, 182, 0.16);
+}
+
+.typo-lg-preview {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 2px;
+}
+
+.typo-lg-num-preview {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  margin-bottom: 2px;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+}
+
+.typo-lg-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typo-lg-sample {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.52);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typo-lg-check {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(249, 168, 212, 0.25);
+  border: 1px solid rgba(249, 168, 212, 0.52);
+  color: #fce7f3;
+}
+
+.typo-lg-code-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-code, 'JetBrains Mono', monospace);
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.88);
+  flex-shrink: 0;
+}
+
+@media (max-width: 820px) {
+  .typo-lg-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .typo-lg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =========================================================
+   Notifications Page — Liquid Glass & Glassmorphism Redesign
+   ========================================================= */
+.notif-lg-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.notif-lg-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
+.notif-lg-hero-glow {
+  position: absolute;
+  inset: -45% -6% auto auto;
+  width: 340px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(59, 130, 246, 0.2) 0%, rgba(56, 189, 248, 0.1) 45%, transparent 72%);
+  filter: blur(24px);
+  pointer-events: none;
+}
+
+.notif-lg-eyebrow {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(147, 197, 253, 0.88);
+  margin-bottom: 6px;
+}
+
+.notif-lg-hero h2 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.notif-lg-hero h2 span {
+  color: rgba(147, 197, 253, 0.78);
+}
+
+.notif-lg-hero p {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.56);
+  margin: 8px 0 0;
+  max-width: 470px;
+}
+
+.notif-lg-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse 85% 110% at 50% 105%, rgba(59, 130, 246, 0.16) 0%, rgba(255, 255, 255, 0.025) 60%, transparent 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+.notif-lg-preview-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, 100%);
+  padding: 11px 15px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(16, 20, 30, 0.9) 0%, rgba(10, 12, 18, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+.notif-lg-preview-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(155deg, rgba(59, 130, 246, 0.35), rgba(37, 99, 235, 0.18));
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  color: #dbeafe;
+  flex-shrink: 0;
+}
+
+.notif-lg-bridge-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notif-lg-bridge-msg {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(110, 231, 183, 0.9);
+  margin-top: 3px;
+}
+
+.notif-lg-bridge-msg.is-error {
+  color: #f87171;
+}
+
+.notif-lg-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.notif-lg-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.notif-lg-link-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+@media (max-width: 820px) {
+  .notif-lg-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ============================================================
+   ISLAND (ADA) LIQUID GLASS STUDIO
+   ============================================================ */
+.island-lg-page,
+.settings-page-body.narrow-body.island-lg-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: none;
+  width: 100%;
+}
+
+.island-lg-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 22px 18px;
+  border-radius: 22px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%),
+    rgba(8, 8, 10, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 42px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+}
+
+.island-lg-hero-glow {
+  position: absolute;
+  inset: -45% -15% auto auto;
+  width: 280px;
+  height: 280px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.22) 0%, rgba(168, 85, 247, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.island-lg-hero-top {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.island-lg-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.island-lg-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: rgba(191, 219, 254, 0.9);
+}
+
+.island-lg-hero-copy h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.island-lg-hero-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(203, 213, 225, 0.78);
+  max-width: 480px;
+}
+
+.island-lg-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.92);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.island-lg-sep {
+  opacity: 0.45;
+}
+
+.island-lg-preview-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 58px;
+  padding: 0 16px 14px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.24), transparent 65%),
+    linear-gradient(135deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.72) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.island-lg-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 136px;
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.22s ease, margin-top 0.22s ease, border-radius 0.22s ease, background 0.22s ease;
+  transform-origin: top center;
+}
+
+.island-lg-preview-pill.is-attached {
+  margin-top: 0;
+  border-top: none;
+  border-radius: 0 0 13px 13px;
+}
+
+.island-lg-preview-pill.is-floating {
+  margin-top: 10px;
+  border-radius: 999px;
+}
+
+.island-lg-preview-eyes {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.island-lg-preview-eyes i {
+  display: block;
+  width: 6px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.island-lg-preview-bar {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.island-lg-preview-slot {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(244, 244, 248, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.island-lg-preview-slot.is-battery {
+  color: #55e6a5;
+}
+
+.island-lg-preview-slot.is-net {
+  color: #8dbbff;
+}
+
+@media (max-width: 820px) {
+  .island-lg-hero-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ============================================================
+   FOCUS GUARD (ODAK KORUMA) LIQUID GLASS
+   ============================================================ */
+.fg-lg-page,
+.settings-page-body.narrow-body.fg-lg-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: none;
+  width: 100%;
+}
+
+.fg-lg-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 22px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%),
+    rgba(8, 8, 10, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 42px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+}
+
+.fg-lg-hero-glow {
+  position: absolute;
+  inset: -45% -15% auto auto;
+  width: 260px;
+  height: 260px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.2) 0%, rgba(59, 130, 246, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.fg-lg-hero-main {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.fg-lg-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fg-lg-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: rgba(167, 243, 208, 0.92);
+}
+
+.fg-lg-hero-copy h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+}
+
+.fg-lg-hero-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(203, 213, 225, 0.78);
+  max-width: 480px;
+}
+
+.fg-lg-status-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(203, 213, 225, 0.85);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fg-lg-status-pill.is-on {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+
+.fg-lg-stats-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fg-lg-stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fg-lg-stat-chip strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-lg-stat-chip span {
+  font-size: 11.5px;
+  color: rgba(203, 213, 225, 0.76);
+}
+
+.fg-lg-reset-btn {
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 232, 240, 0.88);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.fg-lg-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.fg-lg-site-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 360px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.fg-lg-site-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(226, 232, 240, 0.88);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.fg-lg-site-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.fg-lg-site-chip.active {
+  background: #f8fafc;
+  color: #090d16;
+  border-color: #f8fafc;
+  box-shadow: 0 6px 18px rgba(255, 255, 255, 0.16);
+}
+
+.fg-lg-site-logo {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+@media (max-width: 820px) {
+  .fg-lg-hero-main {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .fg-lg-site-grid {
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+

@@ -1,0 +1,484 @@
+/* ==========================================================================
+   BEDO v1.0.15 — 1:1 REAL-UI "WHAT'S NEW" SCENES
+   ========================================================================== */
+
+.wn15-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
+  overflow: hidden;
+}
+
+.wn15-mini-eyes {
+  width: 34px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transform: scale(0.76);
+}
+
+/* 1. Live Lyrics & Tab Jump */
+.wn15-music-stage .wn15-ambient-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 44% at 32% 50%, rgba(96, 165, 250, 0.2), transparent 70%),
+    radial-gradient(ellipse 44% 42% at 68% 50%, rgba(167, 139, 250, 0.14), transparent 70%);
+  pointer-events: none;
+}
+
+.wn15-music-card {
+  position: relative;
+  width: 288px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.94), rgba(8, 10, 14, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+.wn15-cover-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.wn15-cover-art {
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 55%, #ec4899 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 18px rgba(37, 99, 235, 0.32);
+}
+
+.wn15-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.wn15-lyrics-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wn15-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wn15-track-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  letter-spacing: -0.01em;
+}
+
+.wn15-lyrics-viewport {
+  height: 30px;
+  overflow: hidden;
+}
+
+.wn15-lyrics-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wn15-lyric-primary {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wn15-lyric-secondary {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wn15-progress-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.wn15-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #93c5fd, #ffffff);
+}
+
+/* 2. Control Center & Clock Studio */
+.wn15-cc-popover {
+  width: 244px;
+  padding: 11px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(24, 26, 32, 0.94), rgba(12, 13, 18, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 16px 32px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wn15-vol-slider {
+  position: relative;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.wn15-vol-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.88), #ffffff);
+}
+
+.wn15-vol-icon {
+  position: relative;
+  z-index: 1;
+  color: #0b0c10;
+  display: inline-flex;
+  align-items: center;
+}
+
+.wn15-vol-pct {
+  position: relative;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+
+.wn15-cc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.wn15-cc-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.wn15-cc-tile.is-active {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.wn15-clock-studio {
+  width: 244px;
+  padding: 12px 15px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(20, 22, 28, 0.94), rgba(10, 11, 15, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 30px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wn15-clock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wn15-clock-numerals {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.wn15-clock-swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wn15-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+}
+
+.wn15-swatch.is-selected {
+  box-shadow: 0 0 0 2px #0c0d12, 0 0 0 3.5px #ffffff;
+}
+
+.wn15-font-chip {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 3. Notes Canvas & Notification Depth Stack */
+.wn15-notes-card {
+  width: 266px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(22, 24, 30, 0.94), rgba(10, 12, 16, 0.98));
+  border: 1px solid rgba(96, 165, 250, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wn15-notes-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wn15-notes-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.65);
+}
+
+.wn15-notes-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.wn15-notes-ai-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  color: #bfdbfe;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.wn15-notes-body {
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.wn15-notif-stack {
+  position: relative;
+  width: 266px;
+  padding-bottom: 14px;
+}
+
+.wn15-notif-primary {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(22, 24, 30, 0.96), rgba(11, 12, 16, 0.99));
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 26px rgba(0, 0, 0, 0.56);
+}
+
+.wn15-notif-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wn15-notif-app {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.wn15-notif-msg {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.62);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wn15-notif-time {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.wn15-notif-depth-1,
+.wn15-notif-depth-2 {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 22px;
+  border-radius: 0 0 18px 18px;
+  background: rgba(18, 20, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: none;
+}
+
+.wn15-notif-depth-1 {
+  z-index: 2;
+  width: 92%;
+  bottom: 6px;
+}
+
+.wn15-notif-depth-2 {
+  z-index: 1;
+  width: 84%;
+  bottom: 0;
+  opacity: 0.65;
+}
+
+/* 4. Compact Focus Bar & Native Efficiency */
+.wn15-focus-stage {
+  gap: 12px;
+}
+
+.wn15-focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(16, 17, 22, 0.96), rgba(6, 7, 10, 0.99));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.wn15-focus-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wn15-focus-time {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.wn15-focus-media {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  color: #bfdbfe;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.wn15-efficiency-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.wn15-eff-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+}

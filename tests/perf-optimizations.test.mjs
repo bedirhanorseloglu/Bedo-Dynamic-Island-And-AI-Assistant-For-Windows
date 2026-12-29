@@ -124,7 +124,13 @@ test('main.cjs, styles.css, and watcher scripts enforce CPU/GPU optimization inv
   const watcherSrc = fs.readFileSync(path.join(ROOT, 'electron', 'win-system-watcher.ps1'), 'utf8');
   const bridgeHostSrc = fs.readFileSync(path.join(ROOT, 'electron', 'ghelper-bridge-host.ps1'), 'utf8');
   const bridgeModSrc = fs.readFileSync(path.join(ROOT, 'electron', 'ghelper-notification-bridge.psm1'), 'utf8');
-  const cssSrc = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  const readCssWithImports = (entryPath) => {
+    const raw = fs.readFileSync(entryPath, 'utf8');
+    return raw.replace(/@import\s+['"]([^'"]+)['"]\s*;/g, (_m, rel) =>
+      readCssWithImports(path.resolve(path.dirname(entryPath), rel))
+    );
+  };
+  const cssSrc = readCssWithImports(path.join(ROOT, 'src', 'styles.css'));
 
   // 1. Native occlusion must NOT be disabled
   assert.ok(!mainSrc.includes('CalculateNativeWinOcclusion'), 'CalculateNativeWinOcclusion must remain enabled');

@@ -1696,6 +1696,14 @@ internal static class SystemWatcherProgram {
                 sb.Append('}');
                 Emit(sb.ToString());
             }
+        } else if (line == "peek-start") {
+            BedoPeekModule.Start(Emit);
+        } else if (line == "peek-stop") {
+            BedoPeekModule.Stop();
+        } else if (line == "osd-start") {
+            BedoOsdSuppressorModule.Start(Emit);
+        } else if (line == "osd-stop") {
+            BedoOsdSuppressorModule.Stop();
         } else if (line == "toggle-mute") {
             if (WinAudioHelper.ToggleMute()) {
                 bool muted;
@@ -1729,6 +1737,15 @@ internal static class SystemWatcherProgram {
             bool forceThumb = m.Groups[2].Value == "1";
             string src = m.Groups[3].Value;
             InvokeFastMediaCommand(seq, "status", -1.0, src, forceThumb);
+        } else if ((m = Regex.Match(line, "^notif-com:(\\d+):(.*)$")).Success) {
+            int seq = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            BedoNotificationActivatorModule.HandleComCommand(seq, m.Groups[2].Value, Emit);
+        } else if ((m = Regex.Match(line, "^notif-ac:(\\d+):(.*)$")).Success) {
+            int seq = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            BedoNotificationActivatorModule.HandleActionCenterCommand(seq, m.Groups[2].Value, Emit);
+        } else if ((m = Regex.Match(line, "^notif-raise:(\\d+):(.*)$")).Success) {
+            int seq = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            BedoNotificationActivatorModule.HandleRaiseAppCommand(seq, m.Groups[2].Value, Emit);
         } else if ((m = Regex.Match(line, "^overlay-hwnd:(-?\\d+)$")).Success) {
             long parsed;
             if (long.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed)) {
@@ -2158,6 +2175,8 @@ internal static class SystemWatcherProgram {
                 WakeEvent.WaitOne(sleepMs);
             }
         } finally {
+            try { BedoPeekModule.Stop(); } catch { }
+            try { BedoOsdSuppressorModule.Stop(); } catch { }
             ghelperBridge.Dispose();
             WinBrightnessHelper.Reset();
             WinAudioHelper.InvalidateAudioEndpoint();

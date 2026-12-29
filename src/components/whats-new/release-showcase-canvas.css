@@ -1,0 +1,162 @@
+/* ==========================================================================
+   BEDO v1.0.15 — 1:1 REAL-APP RELEASE SHOWCASE CANVAS (FOR GIF CAPTURE)
+   ========================================================================== */
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #07080b;
+}
+
+.rsc-root {
+  position: relative;
+  width: 760px;
+  height: 420px;
+  padding: 18px;
+  box-sizing: border-box;
+  background: #07080b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+  color: #f4f4f5;
+  overflow: hidden;
+}
+
+.rsc-ambient-top {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 520px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08), transparent 70%);
+  pointer-events: none;
+}
+
+.rsc-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 26px;
+  padding: 20px 24px 22px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(20, 21, 26, 0.96) 0%, rgba(10, 11, 15, 0.99) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 24px 64px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rsc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rsc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rsc-brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.rsc-version-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  letter-spacing: -0.01em;
+}
+
+.rsc-pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rsc-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+}
+
+.rsc-pip.is-done {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.rsc-pip.is-active {
+  width: 24px;
+  background: #ffffff;
+}
+
+.rsc-viewport {
+  flex: 1;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.06), rgba(6, 7, 10, 0.96) 76%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.rsc-scene-zoom {
+  width: 360px;
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1.42);
+  transform-origin: center center;
+}
+
+.rsc-footer {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.rsc-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rsc-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.rsc-subtitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.64);
+  letter-spacing: -0.01em;
+}

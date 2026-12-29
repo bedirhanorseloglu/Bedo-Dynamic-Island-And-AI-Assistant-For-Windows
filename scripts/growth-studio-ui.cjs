@@ -16,7 +16,7 @@ let cachedModules = null;
 
 async function loadGrowthModules() {
   if (cachedModules) return cachedModules;
-  const base = path.join(ROOT_DIR, 'src', 'growth');
+  const base = path.join(ROOT_DIR, 'tools', 'growth');
   const [channels, draftGenerator, approvalGate, publishers, auditRubric] = await Promise.all([
     import(pathToFileURL(path.resolve(base, 'channels.mjs')).href),
     import(pathToFileURL(path.resolve(base, 'draftGenerator.mjs')).href),

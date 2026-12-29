@@ -1,4 +1,4 @@
-export const EXPANDED_IDLE_HIBERNATE_MS = 45000;
+export const EXPANDED_IDLE_HIBERNATE_MS = 15000;
 
 export const HIBERNATABLE_COLLAPSED_MODES = Object.freeze(
   new Set(['idle', 'idle-live', 'music-bar', 'mini-progress', 'focus-bar', 'focus-bar-media'])

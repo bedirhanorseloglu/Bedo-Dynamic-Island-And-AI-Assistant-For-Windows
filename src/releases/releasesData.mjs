@@ -3,6 +3,10 @@
  * Keep copy ultra-concise (Apple style: 2-5 word title, 1 short sentence).
  *
  * Supported visual presets:
+ * - 'live-lyrics-tab-jump'
+ * - 'control-center-clock-apps'
+ * - 'notes-canvas-peek'
+ * - 'native-memory-efficiency'
  * - 'operator-agent'
  * - 'contextual-peek'
  * - 'music-studio-layouts'
@@ -17,6 +21,81 @@
  * - 'agent-bridge'
  */
 export const RELEASES = [
+  {
+    version: '1.0.15',
+    date: '2026-12-27',
+    headline: { tr: 'Daha akıcı, daha zarif.', en: 'More fluid, more refined.' },
+    highlights: [
+      {
+        id: 'live-lyrics-tab-jump',
+        preset: 'live-lyrics-tab-jump',
+        title: {
+          tr: 'Canlı Şarkı Sözleri ve Anında Sekme',
+          en: 'Live Lyrics & Instant Tab Jump',
+        },
+        subtitle: {
+          tr: 'Müzikte eşzamanlı şarkı sözleri, pürüzsüz kapak geçişleri ve tek tıkla çalan tarayıcı sekmesine geçiş.',
+          en: 'Time-synced lyrics, fluid cover transitions, and one-tap jumps straight to the playing browser tab.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'island',
+          label: { tr: 'İncele', en: 'Explore' },
+        },
+      },
+      {
+        id: 'control-center-clock-apps',
+        preset: 'control-center-clock-apps',
+        title: {
+          tr: 'Denetim Merkezi, Saat ve Uygulamalar',
+          en: 'Control Center, Clock & All Apps',
+        },
+        subtitle: {
+          tr: 'Yeni Denetim Merkezi, Windows ses/parlaklık pop-up gizleyici, saat özelleştirici ve Tüm Uygulamalar menüsü.',
+          en: 'New Control Center, clean HUD without Windows pop-ups, Clock studio, and All Apps launcher.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'island',
+          label: { tr: 'Ayarla', en: 'Configure' },
+        },
+      },
+      {
+        id: 'notes-canvas-peek',
+        preset: 'notes-canvas-peek',
+        title: {
+          tr: 'Yeni Notlar, Bildirim Yığını ve Peek',
+          en: 'Notes Canvas, Depth Stack & Peek',
+        },
+        subtitle: {
+          tr: 'Yapay zekâ destekli Liquid Glass Notlar, Bedo’dan açılan derinlikli bildirim yığını ve yenilenen Peek kartları.',
+          en: 'AI-powered Liquid Glass Notes, Bedo-origin depth notification stack, and redesigned Contextual Peek.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'island',
+          label: { tr: 'Keşfet', en: 'Discover' },
+        },
+      },
+      {
+        id: 'native-memory-efficiency',
+        preset: 'native-memory-efficiency',
+        title: {
+          tr: 'Kompakt Odak ve Daha Hafif Altyapı',
+          en: 'Compact Focus & Lighter Engine',
+        },
+        subtitle: {
+          tr: 'Yeni yerel izleyici, çok daha düşük bellek kullanımı, kompakt Odak çubuğu ve rafine takvim deneyimi.',
+          en: 'New native engine, dramatically lower memory use, compact Focus bar, and refined Calendar.',
+        },
+        action: {
+          type: 'navigate',
+          tab: 'gameopt',
+          label: { tr: 'Gör', en: 'View' },
+        },
+      },
+    ],
+  },
   {
     version: '1.0.14',
     date: '2026-12-22',

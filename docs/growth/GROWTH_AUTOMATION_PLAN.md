@@ -44,7 +44,7 @@ This plan establishes a **production-ready, fail-closed Growth & Distribution Au
 
 ## 3. Verified 18-Channel Research Matrix & Playbooks
 
-All channel definitions below are codified read-only in `src/growth/channels.mjs` and verified against current official documentation.
+All channel definitions below are codified read-only in `tools/growth/channels.mjs` and verified against current official documentation.
 
 | # | Channel ID | Platform | Mechanism | Live Adapter | Rate Limits & Quotas | Spam / Policy Risk | Voice Mode |
 |---|---|---|---|---|---|---|---|
@@ -267,7 +267,7 @@ All channel definitions below are codified read-only in `src/growth/channels.mjs
 
 ## 4. Fail-Closed Pre-Publish Human Approval Gate
 
-No draft may ever reach an external network endpoint or handoff export without passing the **Pre-Publish Human Approval Gate** implemented in `src/growth/approvalGate.mjs`:
+No draft may ever reach an external network endpoint or handoff export without passing the **Pre-Publish Human Approval Gate** implemented in `tools/growth/approvalGate.mjs`:
 
 ### 4.1 State Machine
 ```text
@@ -343,7 +343,7 @@ All consumer-facing copy obeys `AGENTS.md`: **pure Apple marketing voice** (huma
 Aligned with `AGENTS.md`, growth automation is completely isolated from the Electron runtime and renderer bundles (`src/App.jsx`, `src/SettingsApp.jsx`, `electron/main.cjs` remain untouched):
 
 ```text
-src/growth/
+tools/growth/
   channels.mjs          # Frozen 18-channel verified registry
   templates.mjs         # Bilingual (en primary + tr support) formatters & guardrails
   draftGenerator.mjs    # Reads package.json + src/releases/releasesData.mjs (read-only)
@@ -391,15 +391,15 @@ tests/
 
 ---
 
-## 8. Objective Evaluation Rubric (`src/growth/auditRubric.mjs`)
+## 8. Objective Evaluation Rubric (`tools/growth/auditRubric.mjs`)
 
 Every release readiness check runs `node scripts/growth-studio.cjs audit` and `node --test tests/growth-automation.test.mjs tests/growth-approval-gate.test.mjs tests/release-state.test.mjs`:
 
 | Rubric Dimension | Objective Verification Criteria |
 |---|---|
-| **1. Channel Completeness** | All 18 channels registered in `src/growth/channels.mjs` and documented in `docs/growth/GROWTH_AUTOMATION_PLAN.md` with mechanism (`api`, `webhook`, `semi_auto`), rate limits, spam risk, content formats, and risk mitigations. |
+| **1. Channel Completeness** | All 18 channels registered in `tools/growth/channels.mjs` and documented in `docs/growth/GROWTH_AUTOMATION_PLAN.md` with mechanism (`api`, `webhook`, `semi_auto`), rate limits, spam risk, content formats, and risk mitigations. |
 | **2. Verified Sources** | Every channel has >= 1 exact verified `https://` official documentation URL. |
 | **3. Fail-Closed Approval Gate** | Live dispatch blocked by default (`dryRun: true`, `confirmLive: false`), SHA-256 `contentHash` catches post-approval edits to copy, media, target, or visibility flags, and static audit confirms zero unguarded network calls outside `publishers.mjs`. |
 | **4. Language Requirement** | Primary theme is English (`primaryLanguage: 'en'`) with full Turkish (`'tr'`) variants, audience profiles, and localized strategy on every channel and draft. |
 | **5. Brand & Copy Guardrails** | Zero decorative star emojis or AI cliché icons anywhere; zero engineering jargon on `apple_consumer` channels; 1:1 real-app visual references (`docs/bedo-launch.mp4`, `build/icon.png`, `scripts/generate-release-gif.py`). |
-| **6. Repo Compatibility & Tests** | Clean modular `.mjs`/`.cjs` layout under `src/growth/` and `scripts/`, zero edits to core Electron/React app files, `.growth-queue/` ignored in `.gitignore`, and 100% passing unit + static security tests. |
+| **6. Repo Compatibility & Tests** | Clean modular `.mjs`/`.cjs` layout under `tools/growth/` and `scripts/`, zero edits to core Electron/React app files, `.growth-queue/` ignored in `.gitignore`, and 100% passing unit + static security tests. |

@@ -8,6 +8,7 @@
     [int]$TargetPid = 0,
     [switch]$NotificationMode,
     [switch]$FocusOnly,
+    [switch]$SkipIfAppForeground,
     [switch]$IsPlaying,
     [switch]$CheckOnly
 )
@@ -646,6 +647,16 @@ if ($CheckOnly -and $appWindows.Count -eq 0) {
     exit 0
 }
 
+# If COM / protocol activation already brought one of the target app's windows to the
+# foreground, do not steal focus away to a different window of the same app.
+if ($SkipIfAppForeground -and -not $CheckOnly -and $fgHwnd -ne [IntPtr]::Zero -and $appWindows.Count -gt 0) {
+    $alreadyFgWin = $appWindows | Where-Object { $_.Hwnd -eq $fgHwnd -and -not $_.IsMinimized } | Select-Object -First 1
+    if ($null -ne $alreadyFgWin) {
+        Write-Output (@{ ok = $true; alreadyActive = $true; method = 'already-foreground'; title = $alreadyFgWin.Title } | ConvertTo-Json -Compress)
+        exit 0
+    }
+}
+
 function Test-IsWindowActive([IntPtr]$hwnd) {
     if ([WinFocusHelper]::IsIconic($hwnd)) { return $false }
     if ($NotificationMode -or $FocusOnly) {
@@ -674,6 +685,31 @@ foreach ($w in $appWindows) {
             $null = [WinFocusHelper]::FocusWindow($w.Hwnd)
         }
         Write-Output (@{ ok = $true; alreadyActive = $alreadyActive; method = 'window-title'; title = $w.Title } | ConvertTo-Json -Compress)
+        exit 0
+    }
+}
+
+# 1b. Multi-window token-overlap match in NotificationMode (e.g., VS Code / Antigravity / Cursor /
+#     Discord / Slack / browser windows whose title contains keywords from Title, Body, or SiteHint).
+if ($NotificationMode -and -not $CheckOnly -and $appWindows.Count -gt 1) {
+    $bestWin = $null
+    $bestWinScore = 0
+    foreach ($w in $appWindows) {
+        $sTitle = Get-TokenOverlapScore $w.Title $Title
+        $sBody = Get-TokenOverlapScore $w.Title $Artist
+        $sSite = if (-not [string]::IsNullOrWhiteSpace($SiteHint) -and (ConvertTo-NormalizedMatchText $w.Title).Contains((ConvertTo-NormalizedMatchText $SiteHint))) { 45 } else { 0 }
+        $score = [Math]::Max($sTitle, [Math]::Max($sBody, $sSite))
+        if ($score -gt $bestWinScore) {
+            $bestWinScore = $score
+            $bestWin = $w
+        }
+    }
+    if ($null -ne $bestWin -and $bestWinScore -ge 35) {
+        $alreadyActive = Test-IsWindowActive $bestWin.Hwnd
+        if (-not $alreadyActive) {
+            $null = [WinFocusHelper]::FocusWindow($bestWin.Hwnd)
+        }
+        Write-Output (@{ ok = $true; alreadyActive = $alreadyActive; method = 'window-title-tokens'; title = $bestWin.Title; score = $bestWinScore } | ConvertTo-Json -Compress)
         exit 0
     }
 }

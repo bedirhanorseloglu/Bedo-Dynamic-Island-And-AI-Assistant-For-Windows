@@ -1,6 +1,26 @@
 import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import './styles.css';
+import { useDominantColor, hslToRgb } from './hooks/useDominantColor';
+import NotifToastLayer from './components/island/NotifToastLayer';
+import OperatorLiveLayer from './components/island/OperatorLiveLayer';
+import SystemHudLayer from './components/island/SystemHudLayer';
+import BatteryAlertLayer from './components/island/BatteryAlertLayer';
+import RoboTabView from './components/island/RoboTabView';
+import HomeTabView from './components/island/HomeTabView';
+import ClipsTabView from './components/island/ClipsTabView';
+import CodeTabView from './components/island/CodeTabView';
+import {
+  generateAppGradient,
+  resolveNotifBrand,
+  resolveNotificationPresentation,
+  isSafeNotificationImage,
+  formatNotifTime,
+  NotificationAvatar,
+  getAppLogoCacheKey,
+  resolveCachedAppLogo,
+  NotifBrandIcon,
+} from './notifications/notificationVisuals';
 import RealAppIcon from './RealAppIcon';
 import {
   EXPANDED_IDLE_HIBERNATE_MS,
@@ -235,772 +255,6 @@ import { playRoboSound, playNotifSound } from './sounds';
 import { LanguageProvider, createTranslator, getLocale, normalizeLanguage } from './i18n';
 import { useIslandFrameBudget } from './components/performance/useIslandFrameBudget';
 
-// Extract vibrant dominant RGB color from live album/video thumbnail
-// When nothing is playing (no thumbnail), defaults to the crimson/burgundy placeholder glow
-// matching the original TwoCode app (media_1794022256939_a2c228a1.jpg)
-function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
-  const [accent, setAccent] = useState({
-    rgb: '110, 142, 185',
-    hex: '#6e8eb9',
-    hasColor: true,
-    isLiveCover: false,
-  });
-  const extractedTrackKeyRef = useRef('');
-
-  useEffect(() => {
-    if (!imageSrc) {
-      if (hasSession) {
-        return;
-      }
-      extractedTrackKeyRef.current = '';
-      setAccent({
-        rgb: '110, 142, 185',
-        hex: '#6e8eb9',
-        hasColor: true,
-        isLiveCover: false,
-      });
-      return;
-    }
-    // Skip re-extraction when the SAME track upgrades from low-res SMTC to HD URL
-    // so the shell's bottom ambient glow and inset border do not strobe twice.
-    if (trackKey && extractedTrackKeyRef.current === trackKey) {
-      return;
-    }
-    let cancelled = false;
-    const img = new Image();
-    if (/^https?:\/\//i.test(imageSrc)) img.crossOrigin = 'Anonymous';
-    img.onload = () => {
-      if (cancelled) return;
-      try {
-        const canvas = document.createElement('canvas');
-        const size = 28;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, size, size);
-        const data = ctx.getImageData(0, 0, size, size).data;
-        canvas.width = 0;
-        canvas.height = 0;
-
-        let rSum = 0;
-        let gSum = 0;
-        let bSum = 0;
-        let weightSum = 0;
-
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
-          const max = Math.max(r, g, b);
-          const min = Math.min(r, g, b);
-          const lum = (max + min) / 2;
-          const sat = max === 0 ? 0 : (max - min) / max;
-
-          // Weight colorful, mid-bright pixels heavily over black/grey/white bars
-          if (lum < 18 || lum > 246) continue;
-          const weight = (0.25 + sat * 2.6) * (lum > 35 && lum < 225 ? 1.4 : 0.4);
-          rSum += r * weight;
-          gSum += g * weight;
-          bSum += b * weight;
-          weightSum += weight;
-        }
-
-        if (weightSum > 0) {
-          let r = Math.round(rSum / weightSum);
-          let g = Math.round(gSum / weightSum);
-          let b = Math.round(bSum / weightSum);
-
-          // Boost saturation slightly so ambient glow looks vivid
-          const avg = (r + g + b) / 3;
-          r = Math.min(255, Math.max(0, Math.round(avg + (r - avg) * 1.28)));
-          g = Math.min(255, Math.max(0, Math.round(avg + (g - avg) * 1.28)));
-          b = Math.min(255, Math.max(0, Math.round(avg + (b - avg) * 1.28)));
-
-          // Ensure enough brightness for dark notch background
-          const minBri = 145;
-          const peak = Math.max(r, g, b, 1);
-          if (peak < minBri) {
-            const scale = minBri / peak;
-            r = Math.min(255, Math.round(r * scale));
-            g = Math.min(255, Math.round(g * scale));
-            b = Math.min(255, Math.round(b * scale));
-          }
-
-          const toHex = (n) => n.toString(16).padStart(2, '0');
-          if (trackKey) {
-            extractedTrackKeyRef.current = trackKey;
-          }
-          setAccent({
-            rgb: `${r}, ${g}, ${b}`,
-            hex: `#${toHex(r)}${toHex(g)}${toHex(b)}`,
-            hasColor: true,
-            isLiveCover: true,
-          });
-        }
-      } catch { } finally {
-        img.onload = null;
-        img.onerror = null;
-        img.src = '';
-      }
-    };
-    img.src = imageSrc;
-    return () => {
-      cancelled = true;
-      img.onload = null;
-      img.onerror = null;
-      img.src = '';
-    };
-  }, [imageSrc, hasSession, trackKey]);
-
-  return accent;
-}
-
-function hslToRgb(h, s, l) {
-  s /= 100;
-  l /= 100;
-  const k = (n) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
-}
-
-function generateAppGradient(name) {
-  let hash = 0;
-  const str = String(name || 'App').trim();
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  const hue1 = Math.abs(hash) % 360;
-  const hue2 = (hue1 + 42) % 360;
-  const rgb1 = hslToRgb(hue1, 92, 54);
-  const rgb2 = hslToRgb(hue2, 92, 42);
-  const toHex = (n) => n.toString(16).padStart(2, '0');
-  return {
-    rgb: `${rgb1[0]}, ${rgb1[1]}, ${rgb1[2]}`,
-    hex: `#${toHex(rgb1[0])}${toHex(rgb1[1])}${toHex(rgb1[2])}`,
-    secondaryRgb: `${rgb2[0]}, ${rgb2[1]}, ${rgb2[2]}`,
-    secondaryHex: `#${toHex(rgb2[0])}${toHex(rgb2[1])}${toHex(rgb2[2])}`,
-  };
-}
-
-// Brand color definitions with rich primary + secondary gradients
-const NOTIFICATION_BRANDS = [
-  { match: /gmail|google.?mail|com\.google\.android\.gm/, rgb: '234, 67, 53', hex: '#EA4335', secondaryRgb: '66, 133, 244', secondaryHex: '#4285F4', brand: 'gmail' },
-  { match: /google.?calendar|calendar|takvim|ajanda/, rgb: '66, 133, 244', hex: '#4285F4', secondaryRgb: '52, 168, 83', secondaryHex: '#34A853', brand: 'calendar' },
-  { match: /outlook|microsoft\.office\.outlook/, rgb: '0, 120, 212', hex: '#0078D4', secondaryRgb: '0, 90, 158', secondaryHex: '#005A9E', brand: 'outlook' },
-  { match: /teams|msteams/, rgb: '98, 100, 167', hex: '#6264A7', secondaryRgb: '70, 71, 117', secondaryHex: '#464775', brand: 'teams' },
-  { match: /whatsapp/, rgb: '37, 211, 102', hex: '#25D366', secondaryRgb: '18, 140, 126', secondaryHex: '#128C7E', brand: 'whatsapp' },
-  { match: /discord/, rgb: '88, 101, 242', hex: '#5865F2', secondaryRgb: '71, 82, 196', secondaryHex: '#4752C4', brand: 'discord' },
-  { match: /telegram/, rgb: '42, 171, 238', hex: '#2AABEE', secondaryRgb: '34, 158, 217', secondaryHex: '#229ED9', brand: 'telegram' },
-  { match: /spotify/, rgb: '30, 215, 96', hex: '#1ED760', secondaryRgb: '29, 185, 84', secondaryHex: '#1DB954', brand: 'spotify' },
-  { match: /youtube|ytmusic/, rgb: '255, 0, 51', hex: '#FF0033', secondaryRgb: '196, 48, 43', secondaryHex: '#C4302B', brand: 'youtube' },
-  { match: /instagram/, rgb: '225, 48, 108', hex: '#E1306C', secondaryRgb: '253, 29, 29', secondaryHex: '#FD1D1D', brand: 'instagram' },
-  { match: /slack/, rgb: '97, 31, 105', hex: '#611F69', secondaryRgb: '236, 178, 46', secondaryHex: '#ECB22E', brand: 'slack' },
-  { match: /twitter|(^|[\s._-])x($|[\s._-])/, rgb: '29, 155, 240', hex: '#1D9BF0', secondaryRgb: '15, 20, 25', secondaryHex: '#0F1419', brand: 'x' },
-  { match: /linkedin/, rgb: '10, 102, 194', hex: '#0A66C2', secondaryRgb: '0, 65, 130', secondaryHex: '#004182', brand: 'linkedin' },
-  { match: /facebook|messenger|meta/, rgb: '8, 102, 255', hex: '#0866FF', secondaryRgb: '0, 198, 255', secondaryHex: '#00C6FF', brand: 'facebook' },
-  { match: /tiktok/, rgb: '254, 44, 85', hex: '#FE2C55', secondaryRgb: '37, 244, 238', secondaryHex: '#25F4EE', brand: 'tiktok' },
-  { match: /snapchat/, rgb: '255, 252, 0', hex: '#FFFC00', secondaryRgb: '230, 220, 0', secondaryHex: '#E6DC00', brand: 'snapchat' },
-  { match: /steam/, rgb: '102, 192, 244', hex: '#66C0F4', secondaryRgb: '27, 40, 56', secondaryHex: '#1B2838', brand: 'steam' },
-  { match: /epic\s*games|epicgames/, rgb: '0, 120, 242', hex: '#0078F2', secondaryRgb: '49, 49, 49', secondaryHex: '#313131', brand: 'epic' },
-  { match: /github/, rgb: '110, 64, 201', hex: '#6E40C9', secondaryRgb: '36, 41, 47', secondaryHex: '#24292F', brand: 'github' },
-  { match: /claude|anthropic/, rgb: '217, 119, 87', hex: '#D97757', secondaryRgb: '193, 95, 60', secondaryHex: '#C15F3C', brand: 'claude' },
-  { match: /chatgpt|openai/, rgb: '16, 163, 127', hex: '#10A37F', secondaryRgb: '26, 127, 100', secondaryHex: '#1A7F64', brand: 'openai' },
-  { match: /codex/, rgb: '97, 152, 255', hex: '#6198FF', secondaryRgb: '138, 92, 246', secondaryHex: '#8A5CF6', brand: 'codex' },
-  { match: /antigravity/, rgb: '73, 218, 202', hex: '#49DACA', secondaryRgb: '42, 157, 143', secondaryHex: '#2A9D8F', brand: 'antigravity' },
-  { match: /ghelper|g-helper/, rgb: '56, 166, 255', hex: '#38A6FF', secondaryRgb: '0, 184, 116', secondaryHex: '#00B874', brand: 'ghelper' },
-  { match: /\bbedo\b|com\.bedo\.assistant/, rgb: '212, 212, 216', hex: '#D4D4D8', secondaryRgb: '113, 113, 122', secondaryHex: '#71717A', brand: 'bedo' },
-  { match: /twocode|two.?code/, rgb: '97, 152, 255', hex: '#6198FF', secondaryRgb: '138, 92, 246', secondaryHex: '#8A5CF6', brand: 'twocode' },
-  { match: /chrome|google chrome/, rgb: '66, 133, 244', hex: '#4285F4', secondaryRgb: '234, 67, 53', secondaryHex: '#EA4335', brand: 'chrome' },
-  { match: /microsoft edge|\bedge\b/, rgb: '10, 155, 140', hex: '#0A9B8C', secondaryRgb: '0, 120, 212', secondaryHex: '#0078D4', brand: 'edge' },
-  { match: /firefox|mozilla/, rgb: '255, 113, 57', hex: '#FF7139', secondaryRgb: '255, 59, 48', secondaryHex: '#FF3B30', brand: 'firefox' },
-  { match: /visual studio code|vscode/, rgb: '0, 122, 204', hex: '#007ACC', secondaryRgb: '0, 152, 255', secondaryHex: '#0098FF', brand: 'vscode' },
-  { match: /onedrive/, rgb: '0, 120, 212', hex: '#0078D4', secondaryRgb: '35, 144, 235', secondaryHex: '#2390EB', brand: 'onedrive' },
-  { match: /güç\s*&?\s*pil|power\s*&?\s*battery|enerji\s*tasarrufu|energy\s*saver|battery\s*saver|pil\s*tasarrufu|windows\.systemtoast\.power/i, rgb: '52, 211, 153', hex: '#34D399', secondaryRgb: '16, 185, 129', secondaryHex: '#10B981', brand: 'power' },
-  { match: /windows security|defender/, rgb: '0, 164, 239', hex: '#00A4EF', secondaryRgb: '0, 102, 204', secondaryHex: '#0066CC', brand: 'security' },
-  { match: /windows|system|ayarlar|settings|explorer|dosya yöneticisi|terminal|cmd|powershell/, rgb: '0, 120, 212', hex: '#0078D4', secondaryRgb: '0, 199, 253', secondaryHex: '#00C7FD', brand: 'windows' },
-  { match: /brave/, rgb: '251, 84, 43', hex: '#FB542B', secondaryRgb: '255, 26, 85', secondaryHex: '#FF1A55', brand: 'brave' },
-  { match: /notion/, rgb: '35, 35, 35', hex: '#232323', secondaryRgb: '0, 0, 0', secondaryHex: '#000000', brand: 'notion' },
-  { match: /riot|valorant|league of legends/, rgb: '235, 0, 41', hex: '#EB0029', secondaryRgb: '20, 20, 20', secondaryHex: '#141414', brand: 'riot' },
-  { match: /nvidia|geforce|nvapp/, rgb: '118, 185, 0', hex: '#76B900', secondaryRgb: '68, 114, 0', secondaryHex: '#447200', brand: 'nvidia' },
-];
-
-function resolveNotifBrand(banner, logoAccent) {
-  const appIdentity = `${banner?.app || ''} ${banner?.appId || ''}`.toLowerCase();
-  const genericApp = /^(windows|notification|unknown|app)?\s*$/i.test(banner?.app || '');
-  const fallbackText = genericApp ? `${banner?.title || ''} ${banner?.body || ''}` : '';
-  const identity = `${appIdentity} ${fallbackText}`;
-
-  if (isFocusCompletionNotification(banner)) {
-    return {
-      rgb: '176, 133, 245',
-      hex: '#B085F5',
-      secondaryRgb: '139, 92, 246',
-      secondaryHex: '#8B5CF6',
-      brand: 'focus-complete',
-    };
-  }
-
-  const knownBrand = NOTIFICATION_BRANDS.find(({ match }) => match.test(identity));
-  const customAccentRgb = String(banner?.accentRgb || '');
-  const customAccentHex = String(banner?.accentHex || '');
-  const customAccentSecondaryRgb = String(banner?.accentSecondaryRgb || '');
-  const customAccentSecondaryHex = String(banner?.accentSecondaryHex || '');
-  const validAccentRgb = (rgb) => /^\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*$/.test(rgb) && rgb.split(',').every((part) => Number(part.trim()) <= 255);
-  if (
-    /ghelper|g-helper/i.test(appIdentity) &&
-    validAccentRgb(customAccentRgb) &&
-    /^#[\da-f]{6}$/i.test(customAccentHex) &&
-    validAccentRgb(customAccentSecondaryRgb) &&
-    /^#[\da-f]{6}$/i.test(customAccentSecondaryHex)
-  ) {
-    return { rgb: customAccentRgb, hex: customAccentHex, secondaryRgb: customAccentSecondaryRgb, secondaryHex: customAccentSecondaryHex, brand: 'ghelper' };
-  }
-  if (knownBrand) {
-    return {
-      ...knownBrand,
-      secondaryRgb: knownBrand.secondaryRgb || knownBrand.rgb,
-      secondaryHex: knownBrand.secondaryHex || knownBrand.hex,
-    };
-  }
-  if (logoAccent?.isLiveCover) {
-    return {
-      rgb: logoAccent.rgb,
-      hex: logoAccent.hex,
-      secondaryRgb: logoAccent.rgb,
-      secondaryHex: logoAccent.hex,
-      brand: 'native-logo',
-    };
-  }
-
-  // Dynamic consistent gradient generation for any app
-  const appName = banner?.app || banner?.appId || 'Notification';
-  const dynamic = generateAppGradient(appName);
-  return {
-    ...dynamic,
-    brand: 'generated-app',
-  };
-}
-
-function resolveNotificationPresentation(banner, lang = 'tr') {
-  const app = String(banner?.app || 'Windows');
-  const title = String(banner?.title || app);
-  const rawBody = String(banner?.body || '');
-  const body = isCalendarNotification(banner)
-    ? formatCalendarNotificationText(rawBody, { lang })
-    : rawBody;
-  const identity = `${app} ${banner?.appId || ''}`.toLowerCase();
-  const text = `${title} ${body}`.toLowerCase();
-  const videoCall = /video call|video calling|görüntülü arama|görüntülü arıyor|görüntülü çağrı|görüntülü görüşme/.test(text);
-  const audioCall = /voice call|audio call|calling you|incoming call|sesli arama|sesli arıyor|sesli çağrı|seni arıyor|aranıyor/.test(text);
-  const call = banner?.notificationKind === 'call' || videoCall || audioCall;
-  const chatApp = /whatsapp|telegram|messenger|facebook|instagram|discord|slack|teams|signal|messages|gmail|google.?mail|com\.google\.android\.gm/.test(identity);
-  const titleLooksLikeApp = title.toLowerCase() === app.toLowerCase() || /^(incoming|missed|video|voice|audio) (call|arama)|^(new message|message from|\d+ new messages?)\b|^(google mail|gmail|google calendar|whatsapp|telegram|messenger|microsoft teams)(\s|\(|:|$)/i.test(title);
-  const bodySender = body.match(/^(.*?)\s+(?:is calling|seni arıyor|arıyor)(?=$|\s|[.,!?])/i)?.[1]?.trim()
-    || body.match(/(?:from|arayan|şu kişiden)\s*:?\s*([^\n]+)/i)?.[1]?.trim()
-    || body.match(/^([^:–—\n]{1,70})\s*[:–—]\s*\S/)?.[1]?.trim()
-    || body.split(/[\n:]/)[0];
-  const sender = String(banner?.sender || ((call || chatApp) && titleLooksLikeApp ? bodySender : title))
-    .replace(/\s*\((?:gmail|whatsapp|telegram|messenger)\)\s*$/i, '')
-    .trim();
-  const hasPerson = Boolean(banner?.profileImage || (sender && sender.toLowerCase() !== app.toLowerCase() && (chatApp || call)));
-  const kind = call ? (videoCall || banner?.callKind === 'video' ? 'video' : 'audio') : chatApp ? 'message' : 'notification';
-  const titleText = hasPerson ? sender : title;
-  const subtitle = call
-    ? `${kind === 'video' ? (lang === 'tr' ? 'Görüntülü arama' : 'Video call') : (lang === 'tr' ? 'Sesli arama' : 'Voice call')} · ${app}`
-    : body;
-
-  return { app, title: titleText, subtitle, sender, hasPerson, kind };
-}
-
-function isSafeNotificationImage(src) {
-  if (typeof src !== 'string' || !src.trim()) return false;
-  return (
-    /^data:image\//i.test(src) ||
-    /^https?:\/\//i.test(src) ||
-    /^file:\/\//i.test(src) ||
-    /^[a-zA-Z]:[/\\]/i.test(src)
-  );
-}
-
-function formatNotifTime(timestamp, lang = 'tr') {
-  const isTr = lang === 'tr';
-  if (!timestamp) return isTr ? 'şimdi' : 'now';
-  const now = Date.now();
-  const time = typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
-  if (isNaN(time)) return isTr ? 'şimdi' : 'now';
-  const diffSec = Math.max(0, Math.floor((now - time) / 1000));
-  if (diffSec < 45) return isTr ? 'şimdi' : 'now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return isTr ? `${diffMin} dk` : `${diffMin}m`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return isTr ? `${diffHours} sa` : `${diffHours}h`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return isTr ? 'dün' : 'yesterday';
-  if (diffDays < 7) return isTr ? `${diffDays} gün` : `${diffDays}d`;
-  const d = new Date(time);
-  return d.toLocaleDateString(isTr ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'short' });
-}
-
-function NotificationAvatar({ banner, brand, presentation, roboAppearance }) {
-  const profileImage = isSafeNotificationImage(banner?.profileImage) ? banner.profileImage : '';
-  const initials = presentation.sender
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0]?.toLocaleUpperCase('tr-TR') || '')
-    .join('');
-  const personAvatar = Boolean(profileImage);
-
-  return (
-    <div className={`notif-toast-avatar ${personAvatar ? 'is-person-avatar' : 'is-app-avatar'} ${presentation.kind === 'audio' || presentation.kind === 'video' ? 'is-call-avatar' : ''}`}>
-      {profileImage ? (
-        <>
-          <span className="notif-toast-initials is-image-fallback">{initials || '?'}</span>
-          <img className="notif-toast-profile-image" src={profileImage} alt={`${presentation.sender} profil fotoğrafı`} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
-          <span className="notif-toast-app-chip" aria-label={`${presentation.app} logosu`}>
-            <NotifBrandIcon key={`${brand}-${banner?.logo || 'brand'}`} brand={brand} logo={banner?.logo} appName={presentation.app || banner?.app} banner={banner} roboAppearance={roboAppearance} />
-          </span>
-        </>
-      ) : (
-        <NotifBrandIcon key={`${brand}-${banner?.logo || 'brand'}`} brand={brand} logo={banner?.logo} appName={presentation.app || banner?.app} banner={banner} roboAppearance={roboAppearance} />
-      )}
-    </div>
-  );
-}
-
-const resolvedAppLogoCache = new Map();
-const resolvedAppLogoInFlight = new Map();
-
-function getAppLogoCacheKey(appName, appId) {
-  return `${String(appId || '').trim()}|${String(appName || '').trim()}`.toLowerCase();
-}
-
-function resolveCachedAppLogo(appName, appId, title) {
-  const key = getAppLogoCacheKey(appName, appId);
-  if (!key || key === '|' || !window.twocode?.resolveAppLogo) {
-    return Promise.resolve(null);
-  }
-  if (resolvedAppLogoCache.has(key)) {
-    return Promise.resolve(resolvedAppLogoCache.get(key));
-  }
-  if (resolvedAppLogoInFlight.has(key)) {
-    return resolvedAppLogoInFlight.get(key);
-  }
-  const promise = window.twocode
-    .resolveAppLogo({ app: appName, appId, title })
-    .then((dataUri) => {
-      const valid = isSafeNotificationImage(dataUri) ? dataUri : null;
-      resolvedAppLogoCache.set(key, valid);
-      return valid;
-    })
-    .catch(() => null)
-    .finally(() => {
-      resolvedAppLogoInFlight.delete(key);
-    });
-  resolvedAppLogoInFlight.set(key, promise);
-  return promise;
-}
-
-function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance }) {
-  const [logoFailed, setLogoFailed] = useState(false);
-  const resolvedAppName = appName || banner?.app || '';
-  const resolvedAppId = banner?.appId || '';
-  const isInternalVirtualApp = isInternalVirtualAppId(resolvedAppId);
-  const cacheKey = getAppLogoCacheKey(resolvedAppName, resolvedAppId);
-  const [resolvedLogo, setResolvedLogo] = useState(
-    () => (isInternalVirtualApp ? '' : resolvedAppLogoCache.get(cacheKey) || '')
-  );
-
-  useEffect(() => {
-    setLogoFailed(false);
-  }, [logo]);
-
-  useEffect(() => {
-    if (isInternalVirtualApp) {
-      setResolvedLogo('');
-      return;
-    }
-    const hasDirectLogo = Boolean(logo && isSafeNotificationImage(logo) && !logoFailed);
-    if (hasDirectLogo) {
-      setResolvedLogo('');
-      return;
-    }
-    const cached = resolvedAppLogoCache.get(cacheKey);
-    if (cached !== undefined) {
-      setResolvedLogo(cached || '');
-      return;
-    }
-    let cancelled = false;
-    resolveCachedAppLogo(resolvedAppName, resolvedAppId, banner?.title).then((dataUri) => {
-      if (!cancelled && dataUri) {
-        setResolvedLogo(dataUri);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isInternalVirtualApp, logo, logoFailed, cacheKey, resolvedAppName, resolvedAppId, banner?.title]);
-
-  const powerIdentity = `${resolvedAppName} ${resolvedAppId} ${banner?.title || ''} ${banner?.body || ''}`;
-  const isPowerNotif =
-    brand === 'power' ||
-    /güç\s*&?\s*pil|power\s*&?\s*battery|windows\.systemtoast\.power/i.test(`${resolvedAppName} ${resolvedAppId}`);
-  if (isPowerNotif) {
-    const isLowBattery = /düşük|zayıf|kritik|low\s*battery|critical/i.test(powerIdentity);
-    const bg = isLowBattery
-      ? 'linear-gradient(145deg, #F59E0B, #EF4444)'
-      : 'linear-gradient(145deg, #34D399, #059669)';
-    return (
-      <div
-        className="notif-custom-app-badge"
-        style={{
-          background: bg,
-          boxShadow: isLowBattery
-            ? 'inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 12px rgba(239,68,68,0.32)'
-            : 'inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 12px rgba(16,185,129,0.32)',
-        }}
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2.5" y="6.5" width="16.5" height="11" rx="3" stroke="#ffffff" strokeWidth="1.9" />
-          <path d="M20.8 10v4" stroke="#ffffff" strokeWidth="2.1" strokeLinecap="round" />
-          <path d="M11.6 8.6L8.8 12.2h2.6l-.8 3.2 3-3.6h-2.6l.6-3.2z" fill="#ffffff" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (brand === 'focus-complete' || isFocusCompletionNotification(banner)) {
-    return <FocusCompleteBadge key={banner?.id || 'focus-complete'} />;
-  }
-
-  const b = String(brand || '').toLowerCase();
-  if (b === 'bedo' || /\bbedo\b|com\.bedo\.assistant/i.test(`${resolvedAppName} ${resolvedAppId}`)) {
-    return <BedoLogoMark size={28} appearance={roboAppearance} />;
-  }
-  if (b === 'gemini' || /gemini/i.test(`${resolvedAppName} ${resolvedAppId}`)) {
-    return <RealAppIcon sc={{ id: 'gemini-agent-mark', type: 'gemini' }} size={26} />;
-  }
-
-  const effectiveLogo = (!logoFailed && logo && isSafeNotificationImage(logo) ? logo : '') || resolvedLogo;
-  if (effectiveLogo && isSafeNotificationImage(effectiveLogo)) {
-    return <img src={effectiveLogo} alt="" className="notif-toast-app-logo" onError={() => { if (!logoFailed && logo) setLogoFailed(true); else setResolvedLogo(''); }} />;
-  }
-  const name = String(appName || banner?.app || banner?.title || '').toLowerCase();
-
-  if (b === 'gmail' || /gmail|google.?mail/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="2" y="3" width="20" height="18" rx="4" fill="#ffffff" />
-        <path d="M4.5 17.5V7.2l7.5 5.5 7.5-5.5v10.3" fill="none" stroke="#EA4335" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M4.5 7.2v10.3" stroke="#4285F4" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M19.5 7.2v10.3" stroke="#34A853" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M12 12.7 19.5 7.2" stroke="#FBBC04" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (b === 'calendar' || /calendar|takvim|ajanda/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="17" rx="4" fill="#ffffff" />
-        <path d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V10H3z" fill="#4285F4" />
-        <path d="M7 2.5v3.5M17 2.5v3.5" stroke="#EA4335" strokeWidth="2" strokeLinecap="round" />
-        <text x="12" y="18" textAnchor="middle" fontFamily="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" fontSize="8.5" fontWeight="800" fill="#4285F4">31</text>
-      </svg>
-    );
-  }
-  if (b === 'whatsapp' || /whatsapp/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-wa-grad)" />
-        <defs>
-          <linearGradient id="gh-wa-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#25D366" />
-            <stop offset="1" stopColor="#128C7E" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M12 4.2C7.7 4.2 4.2 7.7 4.2 12c0 1.4.4 2.8 1.1 4L4 20l4.2-1.1c1.2.6 2.5 1 3.8 1 4.3 0 7.8-3.5 7.8-7.8S16.3 4.2 12 4.2zm4.6 11.1c-.2.6-1.1 1-1.5 1.1-.4.1-.9.1-1.5-.1-.4-.1-.8-.3-1.4-.5-2.4-1-3.9-3.4-4-3.6-.1-.2-.9-1.3-.9-2.5 0-1.2.6-1.7.8-2 .2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5.2.5.7 1.7.8 1.8.1.1.1.3 0 .4s-.2.3-.3.4l-.3.3c-.1.1-.2.2 0 .5.2.3.7 1.1 1.4 1.8 1 .9 1.8 1.1 2 .1.2-.2.7-.8.9-1.1.2-.3.4-.2.6-.1.2.1 1.4.7 1.6.8.2.1.4.2.5.3 0 .2 0 .7-.4 1.3z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
-  }
-  if (b === 'discord' || /discord/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#5865F2" />
-        <path
-          d="M17.4 6.8c-.9-.4-1.9-.7-2.9-.9-.1.3-.3.6-.4.9-1.1-.2-2.2-.2-3.3 0-.1-.3-.3-.6-.4-.9-1 .2-2 .5-2.9.9-1.8 2.7-2.3 5.4-2.1 8.1 1.2.9 2.4 1.5 3.6 1.8.3-.4.6-.8.8-1.3-.4-.2-.8-.4-1.2-.6.1-.1.2-.2.3-.2 2.3 1.1 4.8 1.1 7.1 0 .1.1.2.2.3.2-.4.2-.8.4-1.2.6.2.4.5.9.8 1.3 1.2-.4 2.4-.9 3.6-1.8.3-3.1-.5-5.7-2.2-8.1zm-7.2 6.4c-.7 0-1.3-.6-1.3-1.4 0-.8.6-1.4 1.3-1.4.7 0 1.3.6 1.3 1.4 0 .8-.6 1.4-1.3 1.4zm3.6 0c-.7 0-1.3-.6-1.3-1.4 0-.8.6-1.4 1.3-1.4.7 0 1.3.6 1.3 1.4 0 .8-.6 1.4-1.3 1.4z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
-  }
-  if (b === 'telegram' || /telegram/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-tg-grad)" />
-        <defs>
-          <linearGradient id="gh-tg-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#2AABEE" />
-            <stop offset="1" stopColor="#229ED9" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M18.8 5.6L4.5 11.1c-1 .4-1 1-.2 1.2l3.7 1.1 8.5-5.4c.4-.2.8-.1.5.2l-6.9 6.2h-.1l-.2 3.8c.4 0 .5-.2.7-.4l1.8-1.7 3.7 2.7c.7.4 1.2.2 1.4-.6l2.4-11.5c.3-1-.4-1.5-1-.9z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
-  }
-  if (b === 'spotify' || /spotify/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#1ED760" />
-        <path
-          d="M16.5 9.7c-2.9-1.7-7.6-1.9-10.3-1.1-.4.1-.9-.1-1-.5-.1-.4.1-.9.5-1 3.1-.9 8.3-.7 11.5 1.2.4.2.5.7.3 1.1-.2.4-.6.5-1 .3zm-.9 3.6c-.2.3-.6.4-1 .2-2-.9-5.1-1.3-7.5-.6-.3.1-.7-.1-.8-.4-.1-.3.1-.7.4-.8 2.7-.8 6.1-.4 8.4.6.4.2.5.7.3 1zm-1.1 2.3c-.2.2-.5.3-.7.1-1.8-1.1-4-1.3-6.5-.7-.3.1-.5-.1-.6-.4-.1-.3.1-.5.4-.6 2.8-.6 5.3-.4 7.3.9.2.2.3.5.1.7z"
-          fill="#000000"
-        />
-      </svg>
-    );
-  }
-  if (b === 'youtube' || /youtube|ytmusic/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#FF0000" />
-        <polygon points="9.5,7.5 16.5,12 9.5,16.5" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-  if (b === 'instagram' || /instagram/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-ig-grad)" />
-        <defs>
-          <linearGradient id="gh-ig-grad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#FCB045" />
-            <stop offset="0.5" stopColor="#FD1D1D" />
-            <stop offset="1" stopColor="#833AB4" />
-          </linearGradient>
-        </defs>
-        <rect x="5.5" y="5.5" width="13" height="13" rx="3.5" stroke="#FFFFFF" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="3" stroke="#FFFFFF" strokeWidth="1.8" />
-        <circle cx="15.5" cy="8.5" r="0.9" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-  if (b === 'x' || /twitter|\bx\b/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#000000" />
-        <path
-          d="M16.5 5.5h2.1l-4.6 5.3 5.4 7.2h-4.3l-3.3-4.4-3.8 4.4H5.9l4.9-5.6L5.5 5.5h4.4l3 4 3.6-4zm-.7 11.2h1.2L8.3 6.7H7L15.8 16.7z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
-  }
-  if (b === 'steam' || /steam/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-steam-grad)" />
-        <defs>
-          <linearGradient id="gh-steam-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#1B2838" />
-            <stop offset="1" stopColor="#2A475E" />
-          </linearGradient>
-        </defs>
-        <circle cx="14.5" cy="8.5" r="3.2" stroke="#66C0F4" strokeWidth="1.8" fill="none" />
-        <circle cx="9" cy="15.5" r="2.2" stroke="#66C0F4" strokeWidth="1.6" fill="none" />
-        <path d="M12.5 10.5L8.5 14" stroke="#66C0F4" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (b === 'vscode' || /visual studio code|vscode/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#1E1E1E" />
-        <path d="M17.5 4.5l-6 5.5-4-3-3 1.5 3 3.5-3 3.5 3 1.5 4-3 6 5.5 2.5-1V5.5l-2.5-1zM15 15.5l-4-3.5 4-3.5v7z" fill="#007ACC" />
-      </svg>
-    );
-  }
-  if (b === 'chrome' || /chrome/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#FFFFFF" />
-        <circle cx="12" cy="12" r="4" fill="#4285F4" />
-        <path d="M12 4a8 8 0 0 1 6.9 4H12z" fill="#EA4335" />
-        <path d="M18.9 8A8 8 0 0 1 15.5 18.5L12 12z" fill="#FBBC04" />
-        <path d="M15.5 18.5A8 8 0 0 1 5.1 8H12z" fill="#34A853" />
-      </svg>
-    );
-  }
-  if (b === 'edge' || /microsoft edge|\bedge\b/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-edge-grad)" />
-        <defs>
-          <linearGradient id="gh-edge-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#0A9B8C" />
-            <stop offset="1" stopColor="#0078D4" />
-          </linearGradient>
-        </defs>
-        <path d="M12 5a7 7 0 0 1 7 7c0 4-3 7-7 7s-7-3-7-7c0-2 1-4 3-5 .5 1.5 1.5 2.5 3 2.5 2 0 3-1.5 3-3.5 0-1-.3-1.8-.8-2.4C10.7 5.2 11.3 5 12 5z" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-  if (b === 'firefox' || /firefox|mozilla/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-ff-grad)" />
-        <defs>
-          <linearGradient id="gh-ff-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#FF7139" />
-            <stop offset="1" stopColor="#FF3B30" />
-          </linearGradient>
-        </defs>
-        <circle cx="12" cy="12" r="5" fill="#FFCC00" />
-        <circle cx="12" cy="12" r="3.5" fill="#007ACC" />
-      </svg>
-    );
-  }
-  if (b === 'github' || /github/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#24292F" />
-        <path
-          d="M12 4.5a7.5 7.5 0 0 0-2.4 14.6c.4.1.5-.2.5-.4v-1.4c-2.1.5-2.5-.9-2.5-.9-.3-.8-.8-1-.8-1-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.8.8 2.2.6.1-.5.3-.8.5-1-1.7-.2-3.4-.8-3.4-3.7 0-.8.3-1.5.8-2-.1-.2-.4-1 .1-2 0 0 .6-.2 2.1.8a7.2 7.2 0 0 1 3.8 0c1.5-1 2.1-.8 2.1-.8.5 1 .2 1.8.1 2 .5.5.8 1.2.8 2 0 2.9-1.8 3.5-3.5 3.7.3.3.6.8.6 1.6v2.4c0 .2.1.5.5.4A7.5 7.5 0 0 0 12 4.5z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
-  }
-  if (b === 'slack' || /slack/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#FFFFFF" />
-        <path d="M6 10.5a1.5 1.5 0 1 1 1.5-1.5v1.5H6zm2.5 0a1.5 1.5 0 1 1 3 0v4a1.5 1.5 0 1 1-3 0v-4z" fill="#36C5F0" />
-        <path d="M13.5 6a1.5 1.5 0 1 1 1.5 1.5H13.5V6zm0 2.5a1.5 1.5 0 1 1 0 3h-4a1.5 1.5 0 1 1 0-3h4z" fill="#2EB67D" />
-        <path d="M18 13.5a1.5 1.5 0 1 1-1.5 1.5v-1.5H18zm-2.5 0a1.5 1.5 0 1 1-3 0v-4a1.5 1.5 0 1 1 3 0v4z" fill="#ECB22E" />
-        <path d="M10.5 18a1.5 1.5 0 1 1-1.5-1.5h1.5V18zm0-2.5a1.5 1.5 0 1 1 0-3h4a1.5 1.5 0 1 1 0 3h-4z" fill="#E01E5A" />
-      </svg>
-    );
-  }
-  if (b === 'teams' || /teams|msteams/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#6264A7" />
-        <circle cx="15.5" cy="8.5" r="2" fill="#FFFFFF" opacity="0.85" />
-        <path d="M13.5 12h4c1 0 2 .8 2 1.8V15h-8v-1.2c0-1 1-1.8 2-1.8z" fill="#FFFFFF" opacity="0.85" />
-        <circle cx="9.5" cy="9.5" r="2.5" fill="#FFFFFF" />
-        <path d="M7 14h5c1.1 0 2 .9 2 2v1.5H5V16c0-1.1.9-2 2-2z" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-  if (b === 'outlook' || /outlook/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#0078D4" />
-        <path d="M5 8l7 4.5L19 8v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z" fill="#FFFFFF" opacity="0.4" />
-        <rect x="4.5" y="6" width="9" height="12" rx="2" fill="#FFFFFF" />
-        <text x="9" y="14.5" textAnchor="middle" fontFamily="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" fontSize="8" fontWeight="850" fill="#0078D4">O</text>
-      </svg>
-    );
-  }
-  if (b === 'linkedin' || /linkedin/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#0A66C2" />
-        <text x="12" y="16.5" textAnchor="middle" fontFamily="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" fontSize="13" fontWeight="850" fill="#FFFFFF">in</text>
-      </svg>
-    );
-  }
-  if (b === 'facebook' || /facebook|meta|messenger/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#0866FF" />
-        <path d="M13 18v-5.5h2l.3-2.3H13V8.8c0-.7.2-1.1 1.2-1.1h1.1V5.7c-.2 0-.9-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.5H8.5v2.3H10.5V18H13z" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-  if (b === 'tiktok' || /tiktok/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#000000" />
-        <path d="M16.5 8.5c-1-.2-1.9-.9-2.2-1.8h-2.1v9c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2 1-2.2 2.2-2.2c.3 0 .5 0 .8.1v-2.2c-.3 0-.5-.1-.8-.1-2.4 0-4.3 1.9-4.3 4.4s1.9 4.4 4.3 4.4 4.3-1.9 4.3-4.4v-4.8c1.1.8 2.4 1.2 3.8 1.2V10.2c-1.3 0-2.4-.7-2.9-1.7h1.6V8.5z" fill="#25F4EE" />
-        <path d="M15.5 7.5c-1-.2-1.9-.9-2.2-1.8h-2.1v9c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2 1-2.2 2.2-2.2c.3 0 .5 0 .8.1v-2.2c-.3 0-.5-.1-.8-.1-2.4 0-4.3 1.9-4.3 4.4s1.9 4.4 4.3 4.4 4.3-1.9 4.3-4.4v-4.8c1.1.8 2.4 1.2 3.8 1.2V9.2c-1.3 0-2.4-.7-2.9-1.7h1.6V7.5z" fill="#FE2C55" opacity="0.8" />
-      </svg>
-    );
-  }
-  if (b === 'windows' || b === 'security' || /windows|system|ayarlar|settings|defender|explorer/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-win-grad)" />
-        <defs>
-          <linearGradient id="gh-win-grad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#0078D4" />
-            <stop offset="1" stopColor="#00C7FD" />
-          </linearGradient>
-        </defs>
-        <rect x="5.5" y="5.5" width="5.8" height="5.8" rx="1" fill="#FFFFFF" />
-        <rect x="12.7" y="5.5" width="5.8" height="5.8" rx="1" fill="#FFFFFF" />
-        <rect x="5.5" y="12.7" width="5.8" height="5.8" rx="1" fill="#FFFFFF" />
-        <rect x="12.7" y="12.7" width="5.8" height="5.8" rx="1" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-  if (b === 'claude' || /claude|anthropic/.test(name)) {
-    return <AiProviderLogo provider="claude" size={26} />;
-  }
-  if (b === 'openai' || /chatgpt|openai/.test(name)) {
-    return <AiProviderLogo provider="ChatGPT" size={26} />;
-  }
-  if (b === 'codex' || b === 'twocode' || /twocode|codex/.test(name)) {
-    return (
-      <div className="notif-custom-app-badge" style={{ background: 'linear-gradient(135deg, #6198FF, #8A5CF6)' }}>
-        <span className="notif-badge-letter">2</span>
-      </div>
-    );
-  }
-  if (b === 'antigravity' || /antigravity/.test(name)) {
-    return <RealAppIcon sc={{ id: 'antigravity-agent-mark', type: 'antigravity' }} size={26} />;
-  }
-  if (b === 'gemini' || /gemini/.test(name)) {
-    return <RealAppIcon sc={{ id: 'gemini-agent-mark', type: 'gemini' }} size={26} />;
-  }
-  if (b === 'ghelper' || /ghelper|g-helper/.test(name)) {
-    return (
-      <div className="notif-custom-app-badge" style={{ background: 'linear-gradient(135deg, #38A6FF, #00B874)' }}>
-        <span className="notif-badge-letter">G</span>
-      </div>
-    );
-  }
-  if (b === 'mail' || /mail|posta/.test(name)) {
-    return (
-      <div className="notif-custom-app-badge" style={{ background: 'linear-gradient(135deg, #0078D4, #4285F4)' }}>
-        <Mail size={17} strokeWidth={2.4} color="#ffffff" />
-      </div>
-    );
-  }
-
-  // Universal dynamic monogram tile for all other applications
-  const effectiveName = appName || banner?.app || banner?.title || 'App';
-  const initial = String(effectiveName).trim().charAt(0).toLocaleUpperCase('tr-TR') || 'A';
-  const grad = generateAppGradient(effectiveName);
-
-  return (
-    <div
-      className="notif-custom-app-badge"
-      style={{
-        background: `linear-gradient(135deg, ${grad.hex}, ${grad.secondaryHex})`,
-      }}
-    >
-      <span className="notif-badge-letter">{initial}</span>
-    </div>
-  );
-}
 function RoboDockIcon({ size = 15 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 18 18" fill="none">
@@ -4947,6 +4201,24 @@ export default function App() {
       showIslandNotificationRef.current?.(notif);
     });
 
+    const unsubWinNotifMeta = window.twocode.onWindowsNotificationMetaUpdate?.((patch) => {
+      const targetId = String(patch?.id || '').trim();
+      if (!targetId) return;
+      const applyPatch = (entry) => {
+        if (!entry || String(entry.id || '') !== targetId) return entry;
+        return {
+          ...entry,
+          targetUrl: entry.targetUrl || patch.targetUrl || '',
+          toastLaunch: entry.toastLaunch || patch.toastLaunch || '',
+          toastActivationType: entry.toastActivationType || patch.toastActivationType || '',
+        };
+      };
+      setToastBanner((curr) => applyPatch(curr));
+      setToastNotifStack((items) => items.map(applyPatch));
+      setExpandedNotifStack((items) => items.map(applyPatch));
+      setNotificationHistory((items) => items.map(applyPatch));
+    });
+
     return () => {
       if (deferredCollapseTimerRef.current) clearTimeout(deferredCollapseTimerRef.current);
       if (unsubSettings) unsubSettings();
@@ -4971,6 +4243,7 @@ export default function App() {
       if (unsubAgent) unsubAgent();
       if (unsubHud) unsubHud();
       if (unsubWinNotif) unsubWinNotif();
+      if (unsubWinNotifMeta) unsubWinNotifMeta();
       // if (unsubGoogle) unsubGoogle(); // Mail is paused.
       if (unsubAgenda) unsubAgenda();
     };
@@ -6208,275 +5481,34 @@ export default function App() {
         {/* ============================================================
             COLLAPSED LAYER 2: BATTERY ALERT NOTCH (Charging & Low Battery)
             ============================================================ */}
-        <div
-          className={`morph-layer layer-battery ${islandMode === 'battery' ? 'is-visible' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : 'is-low'}`}
-          onClick={() => setIslandMode(resolvedCollapsedModeRef.current)}
-        >
-          {islandMode === 'battery' && (
-            <>
-              <div className="battery-alert-left">
-                <div className="battery-icon-badge">
-                  {batteryAlertKind === 'charging' ? (
-                    <div className="battery-charging-graphic">
-                      <svg className="battery-capsule-svg" width="32" height="18" viewBox="0 0 32 18" fill="none">
-                        <rect x="1" y="1" width="26" height="16" rx="4.5" stroke="#30D158" strokeWidth="2" />
-                        <rect x="3.5" y="3.5" width={Math.max(3.5, (21 * Math.min(100, Math.max(0, batteryPercent))) / 100)} height="11" rx="2.5" fill="#30D158" className="battery-fill-rect" />
-                        <path d="M29 6.5V11.5" stroke="#30D158" strokeWidth="2.2" strokeLinecap="round" />
-                      </svg>
-                    </div>
-                  ) : (
-                    <div className="battery-low-graphic">
-                      <svg className="battery-capsule-svg" width="32" height="18" viewBox="0 0 32 18" fill="none">
-                        <rect x="1" y="1" width="26" height="16" rx="4.5" stroke="#FF453A" strokeWidth="2" />
-                        <rect x="3.5" y="3.5" width={Math.max(3.5, (21 * Math.min(25, Math.max(0, batteryPercent))) / 100)} height="11" rx="2.5" fill="#FF453A" className="battery-low-fill-rect" />
-                        <path d="M29 6.5V11.5" stroke="#FF453A" strokeWidth="2.2" strokeLinecap="round" />
-                      </svg>
-                      <div className="battery-warning-mark">!</div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="battery-alert-center">
-                <div className="battery-alert-headline">
-                  <strong>
-                    {batteryAlertKind === 'charging' ? t('battery.charging') : t('battery.low')}
-                  </strong>
-                  <span className="battery-alert-pct-pill">
-                    {langCode === 'tr' ? `%${batteryPercent}` : `${batteryPercent}%`}
-                  </span>
-                </div>
-                <span className="battery-alert-sub">
-                  {batteryAlertKind === 'charging' ? t('battery.powerConnected') : t('battery.plugCharger')}
-                </span>
-              </div>
-
-              <div className="battery-alert-right">
-                <div className="battery-mini-bar-wrap">
-                  <div className="battery-mini-bar-track">
-                    <div
-                      className="battery-mini-bar-fill"
-                      style={{ width: `${Math.min(100, Math.max(5, batteryPercent))}%` }}
-                    >
-                      {batteryAlertKind === 'charging' && <div className="battery-bar-shimmer" />}
-                    </div>
-                  </div>
-                  <span className="battery-mini-bar-label">
-                    {batteryAlertKind === 'charging' ? t('battery.chargingPill') : t('battery.criticalPill')}
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <BatteryAlertLayer
+          batteryAlertKind={batteryAlertKind}
+          batteryPercent={batteryPercent}
+          islandMode={islandMode}
+          langCode={langCode}
+          resolvedCollapsedModeRef={resolvedCollapsedModeRef}
+          setIslandMode={setIslandMode}
+          t={t}
+        />
 
         {/* ============================================================
             COLLAPSED LAYER 2B: SYSTEM VOLUME / BRIGHTNESS HUD NOTCH
             ============================================================ */}
-        <div
-          className={`morph-layer layer-hud ${hudOverlay.type === 'ghelper' ? 'is-ghelper' : ''} ${hudOverlay.type === 'phone-upload' ? `is-phone-upload phase-${hudOverlay.phase || 'done'}` : ''} ${hudOverlay.ghelper?.category === 'aura' ? `is-aura effect-${hudOverlay.ghelper.effectType || 'static'}` : ''} ${isWheelAdjustableHudType(hudOverlay.type) ? 'is-wheel-adjustable' : ''} ${isHudHovered ? 'is-hovered' : ''} ${islandMode === 'hud' || (islandMode === 'expanded' && isSystemHudVisible) ? 'is-visible' : ''}`}
-          onMouseEnter={() => handleHudHoverChange(true)}
-          onMouseLeave={() => handleHudHoverChange(false)}
-          onWheel={handleHudWheel}
-        >
-          {hudOverlay.type === 'phone-upload' && hudOverlay.file ? (
-            (() => {
-              const f = hudOverlay.file;
-              const isReceiving = hudOverlay.phase === 'receiving';
-              const ext = String(f.ext || '').toLowerCase();
-              const isDoc = ['.pdf', '.doc', '.docx', '.txt', '.md', '.rtf', '.xlsx', '.csv', '.pptx'].includes(ext);
-              const sizeNum = Number(f.size) || 0;
-              const sizeLabel = sizeNum <= 0
-                ? ''
-                : sizeNum < 1024
-                  ? `${sizeNum} B`
-                  : sizeNum < 1024 * 1024
-                    ? `${(sizeNum / 1024).toFixed(0)} KB`
-                    : `${(sizeNum / (1024 * 1024)).toFixed(1)} MB`;
-              const titleText = isReceiving
-                ? t('hud.transferring')
-                : f.isImage
-                  ? t('hud.imageReceived')
-                  : isDoc
-                    ? t('hud.docReceived')
-                    : t('hud.fileReceived');
-
-              return (
-                <div key={`${hudOverlay.seq || 0}-${hudOverlay.phase || 'done'}`} className={`hud-phone-upload-wrap ${isReceiving ? 'is-receiving' : 'is-done'}`}>
-                  <div className="hud-phone-shimmer" aria-hidden="true" />
-                  <div className="hud-phone-icon-orb">
-                    <span className="hud-phone-orb-ring" aria-hidden="true" />
-                    <span className="hud-phone-orb-core">
-                      {f.isImage ? (
-                        <ImageIcon size={14} strokeWidth={2.2} />
-                      ) : isDoc ? (
-                        <FileText size={14} strokeWidth={2.2} />
-                      ) : (
-                        <FileIcon size={14} strokeWidth={2.2} />
-                      )}
-                    </span>
-                  </div>
-                  <div className="hud-phone-label-row">
-                    <span className="hud-phone-title">{titleText}</span>
-                    {!isReceiving && sizeLabel && (
-                      <span className="hud-phone-size">{sizeLabel}</span>
-                    )}
-                  </div>
-                  <div className="hud-phone-badge" aria-hidden="true">
-                    {isReceiving ? (
-                      <div className="hud-phone-wave">
-                        <span />
-                        <span />
-                        <span />
-                      </div>
-                    ) : (
-                      <svg className="hud-phone-check-svg" viewBox="0 0 24 24" fill="none">
-                        <path
-                          className="hud-phone-check-path"
-                          d="M5.5 12.5L10 17L18.5 7.5"
-                          stroke="currentColor"
-                          strokeWidth="2.6"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    )}
-                  </div>
-                </div>
-              );
-            })()
-          ) : hudOverlay.type === 'ghelper' && hudOverlay.ghelper ? (
-            hudOverlay.ghelper.category === 'aura' ? (
-              <div className={`hud-aura-clean effect-${hudOverlay.ghelper.effectType || 'static'}`}>
-                {/* 1. Frameless Mode-Reactive Keyboard Icon */}
-                <div
-                  className="hud-aura-icon-box"
-                  style={{
-                    '--glow-color': hudOverlay.ghelper.color || '#00e5ff',
-                    '--glow-color2': hudOverlay.ghelper.color2 || hudOverlay.ghelper.color || '#ff007f',
-                  }}
-                >
-                  <Keyboard size={18} strokeWidth={2.2} className="hud-aura-icon" />
-                </div>
-
-                {/* 2. Clean Glassmorphism Typography */}
-                <div className="hud-aura-text-row">
-                  <span className="hud-aura-label">AURA</span>
-                  <span className="hud-aura-val">{hudOverlay.ghelper.valueText || t('hud.kb.staticFallback')}</span>
-                </div>
-
-                {/* 3. Frosted Glass Spectrum Pill */}
-                <div
-                  className={`hud-aura-pill effect-${hudOverlay.ghelper.effectType || 'static'}`}
-                  style={{
-                    '--pill-color': hudOverlay.ghelper.color || '#00e5ff',
-                    '--pill-color2': hudOverlay.ghelper.color2 || hudOverlay.ghelper.color || '#ff007f',
-                    '--pill-gradient': hudOverlay.ghelper.gradient || `linear-gradient(90deg, ${hudOverlay.ghelper.color || '#00e5ff'}, ${hudOverlay.ghelper.color2 || hudOverlay.ghelper.color || '#ff007f'})`,
-                  }}
-                >
-                  <div className="hud-aura-pill-flow" />
-                  <div className="hud-aura-pill-sheen" />
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`hud-ghelper-wrap cat-${hudOverlay.ghelper.category} ${hudOverlay.ghelper.category === 'mode'
-                  ? `perf-mode-${typeof hudOverlay.ghelper.modeIndex === 'number' ? hudOverlay.ghelper.modeIndex : ghelperStatus.performanceMode}`
-                  : hudOverlay.ghelper.category === 'gpu'
-                    ? `gpu-mode-${typeof hudOverlay.ghelper.gpuIndex === 'number' ? hudOverlay.ghelper.gpuIndex : ghelperStatus.gpuMode}`
-                    : ''
-                  } ${hudOverlay.ghelper.category === 'backlight' && hudOverlay.ghelper.level === 0 ? 'is-off' : ''}`}
-                style={{
-                  ...(hudOverlay.ghelper.category === 'mode' ? {
-                    '--mode-perf-color': (GHELPER_PERF_MODES[typeof hudOverlay.ghelper.modeIndex === 'number' ? hudOverlay.ghelper.modeIndex : ghelperStatus.performanceMode] || GHELPER_PERF_MODES[0]).color,
-                  } : {}),
-                  ...(hudOverlay.ghelper.category === 'gpu' ? {
-                    '--mode-gpu-color': (GHELPER_GPU_MODES[typeof hudOverlay.ghelper.gpuIndex === 'number' ? hudOverlay.ghelper.gpuIndex : ghelperStatus.gpuMode] || GHELPER_GPU_MODES[0]).color,
-                  } : {}),
-                }}
-              >
-                <div
-                  className={`hud-notch-icon is-ghelper-icon ${hudOverlay.ghelper.category === 'mic' && hudOverlay.ghelper.isMuted ? 'is-mic-muted' : ''}`}
-                >
-                  {hudOverlay.ghelper.icon === 'backlight' ? (
-                    <Sunrise size={18} strokeWidth={2.4} />
-                  ) : hudOverlay.ghelper.icon === 'mic-mute' ? (
-                    <MicOff size={18} strokeWidth={2.4} />
-                  ) : hudOverlay.ghelper.icon === 'mic' ? (
-                    <Mic size={18} strokeWidth={2.4} />
-                  ) : hudOverlay.ghelper.category === 'mode' || hudOverlay.ghelper.icon === 'mode' ? (
-                    (() => {
-                      const mIdx = typeof hudOverlay.ghelper.modeIndex === 'number' ? hudOverlay.ghelper.modeIndex : ghelperStatus.performanceMode;
-                      const ModeIcon = (GHELPER_PERF_MODES[mIdx] || GHELPER_PERF_MODES[0]).icon;
-                      return <ModeIcon size={18} strokeWidth={2.4} />;
-                    })()
-                  ) : hudOverlay.ghelper.category === 'gpu' || hudOverlay.ghelper.icon === 'gpu' ? (
-                    (() => {
-                      const gIdx = typeof hudOverlay.ghelper.gpuIndex === 'number' ? hudOverlay.ghelper.gpuIndex : ghelperStatus.gpuMode;
-                      const GpuIcon = (GHELPER_GPU_MODES[gIdx] || GHELPER_GPU_MODES[0]).icon;
-                      return <GpuIcon size={18} strokeWidth={2.4} />;
-                    })()
-                  ) : hudOverlay.ghelper.icon === 'touchpad' ? (
-                    <TouchpadIcon size={18} strokeWidth={2.4} />
-                  ) : hudOverlay.ghelper.icon === 'lock' ? (
-                    <Lock size={18} strokeWidth={2.4} />
-                  ) : (
-                    <Palette size={18} strokeWidth={2.4} />
-                  )}
-                </div>
-                <div className="hud-ghelper-info">
-                  <span className="hud-ghelper-label">{hudOverlay.ghelper.label}</span>
-                  <div className="hud-ghelper-val-row">
-                    {/* Backlight Level Dots */}
-                    {hudOverlay.ghelper.category === 'backlight' && typeof hudOverlay.ghelper.level === 'number' && (
-                      <div className="hud-level-dots">
-                        {[1, 2, 3].map((step) => (
-                          <span
-                            key={step}
-                            className={`hud-level-dot ${hudOverlay.ghelper.level >= step ? 'is-active' : ''}`}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Mic Pulsing State Dot */}
-                    {hudOverlay.ghelper.category === 'mic' && (
-                      <span className={`hud-mic-state-dot ${hudOverlay.ghelper.isMuted ? 'is-muted' : 'is-live'}`} />
-                    )}
-
-                    <span className={`hud-ghelper-val cat-${hudOverlay.ghelper.category}`}>
-                      {hudOverlay.ghelper.valueText}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )
-          ) : (
-            <>
-              <div className="hud-notch-icon">
-                {hudOverlay.type === 'brightness' ? (
-                  <Sun size={17} strokeWidth={2.2} />
-                ) : hudOverlay.muted || hudOverlay.value === 0 ? (
-                  <VolumeX size={17} strokeWidth={2.2} />
-                ) : (
-                  <Volume2 size={17} strokeWidth={2.2} />
-                )}
-              </div>
-              <span className="hud-notch-label">{hudOverlay.type === 'brightness' ? t('hud.brightness') : t('hud.volume')}</span>
-              <div className="hud-notch-track">
-                <div
-                  className={`hud-notch-fill ${hudOverlay.type === 'brightness' ? 'is-brightness' : ''}`}
-                  style={{
-                    width: `${hudOverlay.muted ? 0 : Math.min(100, Math.max(0, hudOverlay.value))}%`,
-                  }}
-                />
-              </div>
-              <span className="hud-notch-val">
-                {hudOverlay.muted ? 'Sessiz' : `${Math.round(hudOverlay.value)}%`}
-              </span>
-            </>
-          )}
-        </div>
+        <SystemHudLayer
+          FileIcon={FileIcon}
+          GHELPER_GPU_MODES={GHELPER_GPU_MODES}
+          GHELPER_PERF_MODES={GHELPER_PERF_MODES}
+          Sunrise={Sunrise}
+          TouchpadIcon={TouchpadIcon}
+          ghelperStatus={ghelperStatus}
+          handleHudHoverChange={handleHudHoverChange}
+          handleHudWheel={handleHudWheel}
+          hudOverlay={hudOverlay}
+          isHudHovered={isHudHovered}
+          isSystemHudVisible={isSystemHudVisible}
+          islandMode={islandMode}
+          t={t}
+        />
 
         {/* ============================================================
             COLLAPSED LAYER 2C: WINDOWS SYSTEM NOTIFICATION BANNER NOTCH
@@ -6520,141 +5552,48 @@ export default function App() {
         </div>
 
         {/* [Bedo Operator] */}
-        <div className={`morph-layer layer-operator-live ${islandMode === 'operator-live' ? 'is-visible' : ''}`}>
-          {shouldMountCollapsedLayer('operator-live', islandMode) && (
-          <OperatorLiveStrip
-            operatorState={operatorState}
-            settings={islandSettings}
-            t={t}
-            voiceSteerActive={voiceSteerActive}
-            onToggleSteeringOpen={(open) =>
-              setOperatorState((prev) =>
-                reduceOperatorStatus(prev, { type: 'set_steering_open', open: Boolean(open) })
-              )
-            }
-            onSteer={({ text, referenceImageDataUrl }) =>
-              steerOperatorTask({
-                text,
-                referenceImageDataUrl,
-                language: langCode,
-                source: 'live_strip_steer',
-                setBedoUserTranscript,
-                setRoboReply,
-                setRoboReplyProvider,
-                setRoboMood,
-              })
-            }
-            onToggleVoiceSteer={() => {
-              const next = !voiceSteerActiveRef.current;
-              voiceSteerActiveRef.current = next;
-              setVoiceSteerActive(next);
-              if (next) {
-                if (bedoStatus.muted) {
-                  window.twocode?.bedoSetMuted?.(false);
-                }
-                window.twocode?.bedoSetPaused?.(false);
-              } else {
-                window.twocode?.bedoSetPaused?.(true);
-              }
-            }}
-            onExpandToBedo={() => {
-              setOperatorState((prev) =>
-                reduceOperatorStatus(prev, { type: 'set_steering_open', open: false })
-              );
-              setShowMenu(false);
-              setNotificationHistoryOpen(false);
-              setIslandOverlay(null);
-              setActiveTab('robo');
-              setSelectedAiProvider('Bedo');
-              islandModeRef.current = 'expanded';
-              setIslandMode('expanded');
-            }}
-            onApprove={(approval) =>
-              window.twocode?.operatorResolveApproval?.({
-                taskId: operatorState.taskId,
-                approvalId: approval?.approvalId,
-                approved: true,
-              })
-            }
-            onReject={(approval) =>
-              window.twocode?.operatorResolveApproval?.({
-                taskId: operatorState.taskId,
-                approvalId: approval?.approvalId,
-                approved: false,
-              })
-            }
-            onStop={(source = 'stop_button') => {
-              setVoiceSteerActive(false);
-              window.twocode?.operatorStopTask?.(source);
-            }}
-          />
-          )}
-        </div>
+        <OperatorLiveLayer
+          bedoStatus={bedoStatus}
+          islandMode={islandMode}
+          islandModeRef={islandModeRef}
+          islandSettings={islandSettings}
+          langCode={langCode}
+          operatorState={operatorState}
+          setActiveTab={setActiveTab}
+          setBedoUserTranscript={setBedoUserTranscript}
+          setIslandMode={setIslandMode}
+          setIslandOverlay={setIslandOverlay}
+          setNotificationHistoryOpen={setNotificationHistoryOpen}
+          setOperatorState={setOperatorState}
+          setRoboMood={setRoboMood}
+          setRoboReply={setRoboReply}
+          setRoboReplyProvider={setRoboReplyProvider}
+          setSelectedAiProvider={setSelectedAiProvider}
+          setShowMenu={setShowMenu}
+          setVoiceSteerActive={setVoiceSteerActive}
+          steerOperatorTask={steerOperatorTask}
+          t={t}
+          voiceSteerActive={voiceSteerActive}
+          voiceSteerActiveRef={voiceSteerActiveRef}
+        />
         {/* [/Bedo Operator] */}
 
-        <div
-          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${isNotifStackHovered ? 'is-paused' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(activeToastBanner) ? 'is-focus-complete' : ''}`}
-          role="button"
-          tabIndex={0}
-          title={t('topbar.openApp')}
-          style={{ '--notif-stay-ms': `${toastStayMs}ms` }}
-          onMouseEnter={() => handleToastStackHoverChange(true)}
-          onMouseLeave={() => handleToastStackHoverChange(false)}
-          onWheel={(event) => {
-            if (toastNotifStack.length <= 1) return;
-            event.stopPropagation();
-            handleCycleToastStack(event.deltaY >= 0 ? 1 : -1);
-          }}
-          onClick={(event) => {
-            event.stopPropagation();
-            openNotification(activeToastBanner);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              event.stopPropagation();
-              openNotification(activeToastBanner);
-            }
-          }}
-        >
-          {shouldMountCollapsedLayer('notif-toast', islandMode) && (
-          <NotifToastContent
-            notifKey={activeToastBanner.id || activeToastBanner.title}
-            avatarNode={
-              <NotificationAvatar
-                banner={activeToastBanner}
-                brand={notifBrand.brand}
-                presentation={notifPresentation}
-                roboAppearance={islandSettings}
-              />
-            }
-            presentation={notifPresentation}
-            stackCount={toastNotifStack.length}
-            trailingPreviewNodes={toastNotifStack.slice(1, 3).map((item) => {
-              const accent = resolveNotifBrand(item, item?.logoAccent);
-              return (
-                <NotifBrandIcon
-                  key={item.id}
-                  brand={accent?.brand}
-                  logo={item.logo}
-                  appName={item.app}
-                  banner={item}
-                  roboAppearance={islandSettings}
-                />
-              );
-            })}
-            onCycleStack={() => handleCycleToastStack(1)}
-            onDismiss={() => handleDismissToastNotification(activeToastBanner.id)}
-            dismissLabel={t('notif.dismissAria')}
-            cycleLabel={t('notif.stackCycleTitle')}
-            trailingNode={
-              isFocusCompletionNotification(activeToastBanner) && activeToastBanner.durationLabel ? (
-                <span className="focus-complete-pill">{activeToastBanner.durationLabel}</span>
-              ) : null
-            }
-          />
-          )}
-        </div>
+        <NotifToastLayer
+          activeToastBanner={activeToastBanner}
+          handleCycleToastStack={handleCycleToastStack}
+          handleDismissToastNotification={handleDismissToastNotification}
+          handleToastStackHoverChange={handleToastStackHoverChange}
+          isNotifStackHovered={isNotifStackHovered}
+          islandMode={islandMode}
+          islandSettings={islandSettings}
+          notifBrand={notifBrand}
+          notifPresentation={notifPresentation}
+          openNotification={openNotification}
+          resolveNotifBrand={resolveNotifBrand}
+          t={t}
+          toastNotifStack={toastNotifStack}
+          toastStayMs={toastStayMs}
+        />
 
         <div className={`morph-layer layer-peek ${islandMode === 'peek' && peekData ? 'is-visible' : ''}`}>
           {shouldMountCollapsedLayer('peek', islandMode, Boolean(islandMode === 'peek' && peekData)) && (
@@ -7722,369 +6661,60 @@ export default function App() {
                         1. HOME TAB (Supports Clock / Grid / Dial / Minimal + Clock Customizer)
                         ============================================================ */}
                     {activeTab === 'home' && (
-                      <div className={`home-view ${isCustomizingClock ? 'is-clock-customizing' : `is-layout-${currentLayoutId}`}`}>
-                        {!isCustomizingClock && currentLayoutId === 'grid' ? (
-                          <GridHomeLayout
-                            now={now}
-                            currentMedia={currentMedia}
-                            timerSeconds={timerSeconds}
-                            timerRunning={timerRunning}
-                            focusMinutes={focusMinutes}
-                            agendaItems={agendaItems}
-                            notesList={notesList}
-                            bedoStatus={bedoStatus}
-                            bedoMicLevel={bedoMicLevel}
-                            roboMood={roboMood}
-                            roboReaction={roboReaction}
-                            islandSettings={islandSettings}
-                            documentVisible={documentVisible}
-                            islandMode={islandMode}
-                            langCode={langCode}
-                            t={t}
-                            onOpenMusic={() => {
-                              if (!currentMedia.hasSession) {
-                                playRoboSound('tap', islandSettings.soundEffects !== false);
-                              }
-                              setActiveTab('music');
-                            }}
-                            onTogglePlayPause={handlePlayPause}
-                            onOpenTimer={() => setActiveTab('timer')}
-                            onToggleTimer={() => {
-                              playRoboSound('tap', islandSettings.soundEffects !== false);
-                              setTimerRunning((r) => !r);
-                            }}
-                            onOpenBedo={() => {
-                              if (bedoStatus.paused) {
-                                lastBedoWakeAtRef.current = Date.now();
-                                window.twocode?.bedoSetPaused?.(false);
-                                setRoboMood('listening');
-                                triggerRoboReaction('happy', 5, 1100);
-                                playRoboSound('curious', islandSettings.soundEffects !== false);
-                              } else {
-                                playRoboSound('tap', islandSettings.soundEffects !== false);
-                              }
-                              setSelectedAiProvider('Bedo');
-                              setActiveTab('robo');
-                            }}
-                            onOpenAgenda={() => setActiveTab('agenda')}
-                            onOpenNotes={() => setActiveTab('note')}
-                          />
-                        ) : !isCustomizingClock && currentLayoutId === 'dial' ? (
-                          <DialHomeLayout
-                            now={now}
-                            clockDisplay={clockDisplay}
-                            clockColor={effectiveClockColor}
-                            timerRunning={timerRunning}
-                            timerSeconds={timerSeconds}
-                            focusMinutes={focusMinutes}
-                            currentMedia={currentMedia}
-                            langCode={langCode}
-                            t={t}
-                            onCustomizeClock={() => setIsCustomizingClock(true)}
-                            onOpenTab={(tab) => setActiveTab(tab)}
-                            onToggleTimer={() => {
-                              playRoboSound('tap', islandSettings.soundEffects !== false);
-                              setTimerRunning((r) => !r);
-                            }}
-                            onSelectFocusMinutes={(mins) => {
-                              playRoboSound('tap', islandSettings.soundEffects !== false);
-                              setFocusMinutes(mins);
-                              setTimerSeconds(mins * 60);
-                            }}
-                            onTogglePlayPause={handlePlayPause}
-                          />
-                        ) : !isCustomizingClock && currentLayoutId === 'minimal' ? (
-                          <MinimalHomeLayout
-                            clockDisplay={clockDisplay}
-                            clockFontIndex={clockFontIndex}
-                            clockColor={effectiveClockColor}
-                            clockSizePercent={clockSizePercent}
-                            timerRunning={timerRunning}
-                            timerSeconds={timerSeconds}
-                            currentMedia={currentMedia}
-                            onCustomizeClock={() => setIsCustomizingClock(true)}
-                            onOpenTab={(tab) => setActiveTab(tab)}
-                          />
-                        ) : (
-                        <>
-                        <HeroClock
-                          timeStr={clockDisplay.time}
-                          suffix={clockDisplay.suffix}
-                          fontIndex={clockFontIndex}
-                          color={effectiveClockColor}
-                          sizePercent={clockSizePercent}
-                          onClick={() => setIsCustomizingClock((value) => !value)}
-                        />
-
-                        {isCustomizingClock ? (
-                          <Suspense fallback={null}>
-                          <ClockCustomizerPanel
-                            clockFontIndex={clockFontIndex}
-                            onSelectFont={setClockFontIndex}
-                            textFontIndex={textFontIndex}
-                            onSelectTextFont={handleSelectTextFont}
-                            clockSizePercent={clockSizePercent}
-                            onChangeSizePercent={setClockSizePercent}
-                            onResetSize={() => setClockSizePercent(DEFAULT_CLOCK_SIZE_PERCENT)}
-                            clockColor={clockColor}
-                            userPickedClockColor={userPickedClockColor}
-                            onSelectPresetColor={(hex) => {
-                              setClockColor(hex);
-                              setUserPickedClockColor(true);
-                            }}
-                            onSelectAdaptiveColor={() => {
-                              setUserPickedClockColor(false);
-                              setClockColor('#7ea6d8');
-                            }}
-                            onSelectCustomColor={(hex) => {
-                              setClockColor(hex);
-                              setUserPickedClockColor(true);
-                            }}
-                            clock24Hour={clock24Hour}
-                            onChangeClock24Hour={setClock24Hour}
-                            onResetAll={() => {
-                              setClockFontIndex(CLOCK_DEFAULT_PREFERENCES.fontIndex);
-                              handleSelectTextFont(CLOCK_DEFAULT_PREFERENCES.textFontIndex);
-                              setClockSizePercent(CLOCK_DEFAULT_PREFERENCES.sizePercent);
-                              setUserPickedClockColor(false);
-                              setClockColor('#7ea6d8');
-                              setClock24Hour(CLOCK_DEFAULT_PREFERENCES.clock24Hour);
-                            }}
-                            onDone={() => setIsCustomizingClock(false)}
-                            t={t}
-                          />
-                          </Suspense>
-                        ) : (
-                          <>
-                            <HomeLiveAndContextStrip
-                              liveActivity={null}
-                              appContext={appContext}
-                              onOpenMirror={() => setIslandOverlay('mirror')}
-                            />
-                            <div className="home-cards-row">
-                              {/* Left Card: Bedo Live Liquid Glass Quick Card */}
-                              <div
-                                className={`home-card jobs-card bedo-home-card ${bedoStatus.paused ? 'is-sleeping' : `tone-${bedoStatus.jarvisState === 'SPEAKING' ? 'speaking' : bedoStatus.jarvisState === 'THINKING' ? 'thinking' : 'listening'}`}`}
-                                onClick={() => {
-                                  if (bedoStatus.paused) {
-                                    lastBedoWakeAtRef.current = Date.now();
-                                    window.twocode?.bedoSetPaused?.(false);
-                                    setRoboMood('listening');
-                                    triggerRoboReaction('happy', 5, 1100);
-                                    playRoboSound('curious', islandSettings.soundEffects !== false);
-                                  } else {
-                                    playRoboSound('tap', islandSettings.soundEffects !== false);
-                                  }
-                                  setSelectedAiProvider('Bedo');
-                                  setActiveTab('robo');
-                                }}
-                                title="Bedo"
-                              >
-                                <div className="bedo-home-orb" aria-hidden="true">
-                                  <RoboEyes
-                                    mood={bedoStatus.paused ? 'sleepy' : roboMood}
-                                    reaction={roboReaction}
-                                    micLevel={bedoMicLevel}
-                                    showMouth={true}
-                                    size="mini"
-                                    trackCursor={false}
-                                    blinkingEnabled={islandSettings.blinkingEnabled !== false}
-                                    outfit={islandSettings.outfit || 'None'}
-                                    seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
-                    countryCode={islandSettings.countryCode || 'AUTO'}
-                                    active={documentVisible && islandMode === 'expanded' && activeTab === 'home'}
-                                  />
-                                </div>
-                                <div className="home-card-meta">
-                                  <strong className="bedo-home-name">Bedo</strong>
-                                  <span className="home-card-sub bedo-home-status">
-                                    {(() => {
-                                      const hasGem = Boolean(islandSettings.geminiApiKey?.trim());
-                                      const hasOai = Boolean((islandSettings.codexApiKey || islandSettings.openaiApiKey)?.trim());
-                                      const hasCl = Boolean(islandSettings.claudeApiKey?.trim());
-                                      if (!hasGem && !hasOai && !hasCl && !bedoStatus.running) {
-                                        return langCode === 'tr' ? 'API Anahtarı Gerekli' : 'API Key Needed';
-                                      }
-                                      if (!bedoStatus.running && hasGem) {
-                                        if (pythonBootstrapStatus.state === 'downloading-python' || pythonBootstrapStatus.state === 'installing-deps') {
-                                          return langCode === 'tr' ? 'Ses Kuruluyor...' : 'Setting Up Voice...';
-                                        }
-                                        return langCode === 'tr' ? 'Gemini · Metin' : 'Gemini · Text';
-                                      }
-                                      if (!bedoStatus.running && !hasGem) {
-                                        if (hasOai) return langCode === 'tr' ? 'GPT · Metin' : 'GPT · Text';
-                                        if (hasCl) return langCode === 'tr' ? 'Claude · Metin' : 'Claude · Text';
-                                      }
-                                      if (bedoStatus.paused) return langCode === 'tr' ? 'Uyku Modu' : 'Sleep Mode';
-                                      if (!bedoStatus.running) return langCode === 'tr' ? 'Çevrimdışı' : 'Offline';
-                                      if (bedoStatus.jarvisState === 'SPEAKING') return langCode === 'tr' ? 'Konuşuyor' : 'Speaking';
-                                      if (bedoStatus.jarvisState === 'THINKING') return langCode === 'tr' ? 'Düşünüyor' : 'Thinking';
-                                      return langCode === 'tr' ? 'Dinliyor' : 'Listening';
-                                    })()}
-                                  </span>
-                                </div>
-                                <span className="bedo-home-chevron" aria-hidden="true">
-                                  <ChevronRight size={14} strokeWidth={2.1} />
-                                </span>
-                              </div>
-
-                              {/* Middle Card: Live Windows Media with crimson placeholder & ambient color */}
-                              <div
-                                className={`home-card media-mini-card ${musicAccent.hasColor ? 'tinted-media-card' : ''
-                                  } ${!currentMedia.hasSession ? 'is-nothing-playing' : ''} ${!currentMedia.hasSession && showMusicServicePicker
-                                    ? 'service-picker-open'
-                                    : ''
-                                  }`}
-                                onClick={() => {
-                                  if (!currentMedia.hasSession) {
-                                    playRoboSound('tap', islandSettings.soundEffects !== false);
-                                    setShowMusicServicePicker((p) => !p);
-                                  } else {
-                                    setActiveTab('music');
-                                  }
-                                }}
-                                title={
-                                  !currentMedia.hasSession
-                                    ? t('home.startMusicHint')
-                                    : t('home.openMusicView')
-                                }
-                              >
-                                {!currentMedia.hasSession && showMusicServicePicker ? (
-                                  <div
-                                    className="music-service-picker-row"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <button
-                                      type="button"
-                                      className="music-service-logo-btn spotify-btn"
-                                      onClick={(e) => handleLaunchMusicService(e, 'spotify')}
-                                      title={t('home.openSpotify')}
-                                    >
-                                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-                                        <circle cx="12" cy="12" r="11" fill="#1ED760" />
-                                        <path
-                                          d="M16.9 10.6C13.9 8.8 8.9 8.6 6.1 9.5C5.6 9.6 5.1 9.4 5 8.9C4.9 8.4 5.1 7.9 5.6 7.8C8.9 6.8 14.4 7 17.9 9.1C18.3 9.3 18.5 9.9 18.2 10.3C18 10.7 17.4 10.9 16.9 10.6ZM16.8 13.5C16.6 13.9 16.1 14 15.7 13.7C13.2 12.2 9.4 11.7 6.5 12.6C6.1 12.7 5.6 12.5 5.5 12.1C5.4 11.7 5.6 11.2 6 11.1C9.4 10.1 13.6 10.6 16.5 12.4C16.9 12.6 17 13.1 16.8 13.5ZM15.5 16.3C15.3 16.6 14.9 16.7 14.6 16.5C12.4 15.2 9.7 14.9 6.6 15.6C6.3 15.7 5.9 15.5 5.8 15.1C5.7 14.8 5.9 14.4 6.3 14.3C9.8 13.5 12.8 13.8 15.3 15.3C15.6 15.5 15.7 16 15.5 16.3Z"
-                                          fill="#000000"
-                                        />
-                                      </svg>
-                                      <span>Spotify</span>
-                                    </button>
-
-                                    <button
-                                      type="button"
-                                      className="music-service-logo-btn ytmusic-btn"
-                                      onClick={(e) => handleLaunchMusicService(e, 'ytmusic')}
-                                      title={t('home.openYtMusic')}
-                                    >
-                                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-                                        <circle cx="12" cy="12" r="11" fill="#FF0033" />
-                                        <circle
-                                          cx="12"
-                                          cy="12"
-                                          r="6.2"
-                                          stroke="#FFFFFF"
-                                          strokeWidth="1.4"
-                                        />
-                                        <polygon points="10.4,9.3 15.2,12 10.4,14.7" fill="#FFFFFF" />
-                                      </svg>
-                                      <span>YT Music</span>
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <>
-                                    {currentMedia.thumbnail ? (
-                                      <img
-                                        src={currentMedia.thumbnail}
-                                        alt=""
-                                        className="mini-card-cover"
-                                        onClick={currentMedia.hasSession ? handleOpenMediaSource : undefined}
-                                        title={currentMedia.hasSession ? t('home.openMediaSource') : undefined}
-                                        style={currentMedia.hasSession ? { cursor: 'pointer' } : undefined}
-                                      />
-                                    ) : (
-                                      <div
-                                        className="mini-card-cover crimson-placeholder-cover"
-                                        onClick={currentMedia.hasSession ? handleOpenMediaSource : undefined}
-                                        title={currentMedia.hasSession ? t('home.openMediaSource') : undefined}
-                                        style={currentMedia.hasSession ? { cursor: 'pointer' } : undefined}
-                                      />
-                                    )}
-                                    <div className="home-card-meta truncate">
-                                      <strong className="home-card-title">
-                                        {currentMedia.title}
-                                      </strong>
-                                      {currentMedia.hasSession && currentMedia.artist && (
-                                        <span className="home-card-sub">
-                                          {currentMedia.artist}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <button
-                                      type="button"
-                                      className={`circle-white-btn ${!currentMedia.hasSession ? 'nothing-play-btn' : ''
-                                        }`}
-                                      onClick={handlePlayPause}
-                                      aria-label="Play or Pause"
-                                    >
-                                      {currentMedia.isPlaying ? (
-                                        <Pause size={13} fill="currentColor" color="currentColor" strokeWidth={2.2} />
-                                      ) : (
-                                        <Play
-                                          size={13}
-                                          fill="currentColor"
-                                          color="currentColor"
-                                          strokeWidth={2.2}
-                                          style={{ marginLeft: 1 }}
-                                        />
-                                      )}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-
-                              {/* Right Card: Focus Timer */}
-                              <div
-                                className="home-card focus-mini-card"
-                                onClick={() => setActiveTab('timer')}
-                                title={t('home.openFocusTimer')}
-                              >
-                                <div className="home-card-meta">
-                                  <strong className="home-card-big mono">
-                                    {formatTimerBig(timerSeconds)}
-                                  </strong>
-                                  <span className="home-card-sub">
-                                    {t('home.focusLabel')}
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  className="circle-white-btn"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    playRoboSound('tap', islandSettings.soundEffects !== false);
-                                    setTimerRunning((r) => !r);
-                                  }}
-                                  aria-label={t('home.startOrPauseFocus')}
-                                >
-                                  {timerRunning ? (
-                                    <Pause size={14} fill="currentColor" color="currentColor" strokeWidth={2.2} />
-                                  ) : (
-                                    <Play
-                                      size={14}
-                                      fill="currentColor"
-                                      color="currentColor"
-                                      strokeWidth={2.2}
-                                      style={{ marginLeft: 1 }}
-                                    />
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          </>
-                        )}
-                        </>
-                        )}
-                      </div>
+                      <HomeTabView
+                        activeTab={activeTab}
+                        agendaItems={agendaItems}
+                        appContext={appContext}
+                        bedoMicLevel={bedoMicLevel}
+                        bedoStatus={bedoStatus}
+                        clock24Hour={clock24Hour}
+                        clockColor={clockColor}
+                        clockDisplay={clockDisplay}
+                        clockFontIndex={clockFontIndex}
+                        clockSizePercent={clockSizePercent}
+                        currentLayoutId={currentLayoutId}
+                        currentMedia={currentMedia}
+                        documentVisible={documentVisible}
+                        effectiveClockColor={effectiveClockColor}
+                        focusMinutes={focusMinutes}
+                        formatTimerBig={formatTimerBig}
+                        handleLaunchMusicService={handleLaunchMusicService}
+                        handleOpenMediaSource={handleOpenMediaSource}
+                        handlePlayPause={handlePlayPause}
+                        handleSelectTextFont={handleSelectTextFont}
+                        isCustomizingClock={isCustomizingClock}
+                        islandMode={islandMode}
+                        islandSettings={islandSettings}
+                        langCode={langCode}
+                        lastBedoWakeAtRef={lastBedoWakeAtRef}
+                        musicAccent={musicAccent}
+                        notesList={notesList}
+                        now={now}
+                        pythonBootstrapStatus={pythonBootstrapStatus}
+                        roboMood={roboMood}
+                        roboReaction={roboReaction}
+                        setActiveTab={setActiveTab}
+                        setClock24Hour={setClock24Hour}
+                        setClockColor={setClockColor}
+                        setClockFontIndex={setClockFontIndex}
+                        setClockSizePercent={setClockSizePercent}
+                        setFocusMinutes={setFocusMinutes}
+                        setIsCustomizingClock={setIsCustomizingClock}
+                        setIslandOverlay={setIslandOverlay}
+                        setRoboMood={setRoboMood}
+                        setSelectedAiProvider={setSelectedAiProvider}
+                        setShowMusicServicePicker={setShowMusicServicePicker}
+                        setTimerRunning={setTimerRunning}
+                        setTimerSeconds={setTimerSeconds}
+                        setUserPickedClockColor={setUserPickedClockColor}
+                        showMusicServicePicker={showMusicServicePicker}
+                        t={t}
+                        textFontIndex={textFontIndex}
+                        timerRunning={timerRunning}
+                        timerSeconds={timerSeconds}
+                        triggerRoboReaction={triggerRoboReaction}
+                        userPickedClockColor={userPickedClockColor}
+                      />
                     )}
 
                     {activeTab === 'drop' && <Suspense fallback={null}><DropShareTab /></Suspense>}
@@ -8093,191 +6723,24 @@ export default function App() {
                         2. CODEX / CLAUDE TAB
                         ============================================================ */}
                     {activeTab === 'code' && (
-                      <div className="codex-view">
-                        <div className="codex-left-col">
-                          <div
-                            className="codex-giant-eyes"
-                            onClick={() => playRoboSound('happy', islandSettings.soundEffects !== false)}
-                            title="Robo"
-                          >
-                            <span className="giant-eye" />
-                            <span className="giant-eye" />
-                          </div>
-                          {activeThinkingCount > 0 && (
-                            <span className="codex-active-badge">
-                              <i />
-                              {t('agents.activeCount', { count: activeThinkingCount })}
-                            </span>
-                          )}
-                          <div className="codex-jobs-counter">{jobsToday}</div>
-                          <div className="codex-jobs-label">
-                            <i className="codex-white-sq" />
-                            <span>{t('agents.jobsToday')}</span>
-                          </div>
-                          {agentBreakdown.total > 0 && (
-                            <div
-                              className="codex-breakdown-bar"
-                              title={agentBreakdown.items.map((b) => `${b.label}: ${b.count}`).join(' · ')}
-                            >
-                              {agentBreakdown.items.map((b) => (
-                                <span
-                                  key={b.key}
-                                  style={{
-                                    width: `${(b.count / agentBreakdown.total) * 100}%`,
-                                    background: b.color,
-                                  }}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="codex-right-col">
-                          <div className="codex-header-row">
-                            <h3 className="codex-title" title={t('agents.titleTooltip')}>{t('agents.title')}</h3>
-                            <div className="codex-header-actions">
-                              {pendingApproval ? (
-                                <div className="approval-inline-btns">
-                                  <button type="button" className="btn-allow-sm" onClick={() => handleApprovalDecision(true)}>{t('agents.allow')}</button>
-                                  <button type="button" className="btn-deny-sm" onClick={() => handleApprovalDecision(false)}>{t('agents.deny')}</button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="codex-bridge-pill"
-                                  onClick={() => window.twocode?.openSettingsWindow?.('agents')}
-                                  title={t('agents.bridgeTooltip')}
-                                >
-                                  <span className={`bridge-dot ${agentIntegration.codexConnected ? 'is-on' : ''}`} />
-                                  <span>Codex</span>
-                                  <span className={`bridge-dot ${agentIntegration.antigravityConnected ? 'is-on' : ''}`} />
-                                  <span>Antigravity</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          {pendingApproval && (pendingApproval.command || pendingApproval.file || pendingApproval.title) && (
-                            <div className="codex-approval-banner">
-                              <strong>{t('agents.wantsApproval', { agent: pendingApproval.agent || 'Agent' })}</strong>
-                              <span>{pendingApproval.command || pendingApproval.file || pendingApproval.title}</span>
-                            </div>
-                          )}
-                          <div className="codex-recently-card">
-                            <div className="recently-heading-row">
-                              <span className="recently-heading">{t('agents.activityHeading')}</span>
-                              {selectedAgentJob ? (
-                                <button
-                                  type="button"
-                                  className="recently-back-btn"
-                                  onClick={() => setSelectedAgentJobId(null)}
-                                >
-                                  {t('agents.backToList')}
-                                </button>
-                              ) : agentBreakdown.items.length > 1 ? (
-                                <div className="codex-filter-pills">
-                                  <button
-                                    type="button"
-                                    className={`codex-filter-pill ${agentFilter === 'all' ? 'is-active' : ''}`}
-                                    onClick={() => setAgentFilter('all')}
-                                  >
-                                    {t('agents.all')}
-                                  </button>
-                                  {agentBreakdown.items.map((b) => (
-                                    <button
-                                      key={b.key}
-                                      type="button"
-                                      className={`codex-filter-pill ${agentFilter === b.key ? 'is-active' : ''}`}
-                                      onClick={() => setAgentFilter(b.key)}
-                                    >
-                                      {b.label === 'Antigravity' ? 'AGY' : b.label}
-                                    </button>
-                                  ))}
-                                </div>
-                              ) : null}
-                            </div>
-                            {selectedAgentJob ? (
-                              <div className="recently-detail-box">
-                                <div className="recently-detail-meta">
-                                  <span>{selectedAgentJob.agent || 'Agent'}</span>
-                                  <span>{selectedAgentJob.time}</span>
-                                </div>
-                                <p className="recently-detail-text">
-                                  {selectedAgentJob.detail || selectedAgentJob.title}
-                                </p>
-                                {(selectedAgentJob.command || selectedAgentJob.file) && (
-                                  <div className="recently-detail-context">
-                                    <code>{selectedAgentJob.command || selectedAgentJob.file}</code>
-                                  </div>
-                                )}
-                                <div className="recently-detail-actions">
-                                  <button
-                                    type="button"
-                                    className="recently-action-btn"
-                                    onClick={() => {
-                                      const text = selectedAgentJob.detail || selectedAgentJob.title || '';
-                                      navigator.clipboard?.writeText(text);
-                                      setCopiedAgentJobId(selectedAgentJob.id);
-                                      setTimeout(() => setCopiedAgentJobId(null), 1400);
-                                    }}
-                                    >
-                                      {copiedAgentJobId === selectedAgentJob.id ? t('agents.copied') : t('agents.copy')}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="recently-action-btn"
-                                      onClick={() => window.twocode?.focusAgentWindow?.({
-                                        agent: selectedAgentJob.agent,
-                                        file: selectedAgentJob.file,
-                                        title: selectedAgentJob.title,
-                                      })}
-                                    >
-                                      {t('agents.goToWindow')}
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="recently-list">
-                                  {filteredAgentJobs.length === 0 ? (
-                                    <div className="recently-row">
-                                      <span className="recently-prompt-text" style={{ opacity: 0.5 }}>
-                                        {agentIntegration.codexConnected || agentIntegration.antigravityConnected
-                                          ? t('agents.emptyConnected')
-                                          : t('agents.emptyDisconnected')}
-                                      </span>
-                                    </div>
-                                  ) : (
-                                    filteredAgentJobs.slice(0, 4).map((job) => {
-                                      const elapsedSec = job.type === 'thinking' && job.timestamp
-                                        ? Math.max(0, Math.floor((agentNowTick - job.timestamp) / 1000))
-                                        : null;
-                                      return (
-                                        <button
-                                          key={job.id}
-                                          type="button"
-                                          className="recently-row recently-row-btn"
-                                          onClick={() => setSelectedAgentJobId(job.id)}
-                                          title={t('agents.viewDetail')}
-                                        >
-                                          <span className={`recently-check-circle ${job.type === 'thinking' ? 'is-agent-thinking' : job.type === 'error' ? 'is-agent-error' : job.type === 'interrupted' ? 'is-agent-interrupted' : ''}`}>
-                                            {job.type === 'thinking' ? <i /> : job.type === 'error' ? <span>!</span> : <Check size={11} strokeWidth={3.2} color="#000000" />}
-                                          </span>
-                                          <span className="recently-prompt-wrap">
-                                            <span className="recently-prompt-text">{job.title}</span>
-                                            {(job.command || job.file) && (
-                                              <span className="recently-sub-meta">{job.command || job.file}</span>
-                                            )}
-                                          </span>
-                                          <span className="recently-time">
-                                            {job.agent} · {job.type === 'thinking' ? `${t('agents.thinking')}${elapsedSec !== null ? ` · ${elapsedSec}s` : ''}` : job.type === 'error' ? t('agents.error') : job.type === 'interrupted' ? t('agents.interrupted') : job.time}
-                                          </span>
-                                      </button>
-                                    );
-                                  })
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                      <CodeTabView
+                        islandSettings={islandSettings}
+                        activeThinkingCount={activeThinkingCount}
+                        t={t}
+                        jobsToday={jobsToday}
+                        agentBreakdown={agentBreakdown}
+                        pendingApproval={pendingApproval}
+                        handleApprovalDecision={handleApprovalDecision}
+                        agentIntegration={agentIntegration}
+                        selectedAgentJob={selectedAgentJob}
+                        setSelectedAgentJobId={setSelectedAgentJobId}
+                        agentFilter={agentFilter}
+                        setAgentFilter={setAgentFilter}
+                        copiedAgentJobId={copiedAgentJobId}
+                        setCopiedAgentJobId={setCopiedAgentJobId}
+                        filteredAgentJobs={filteredAgentJobs}
+                        agentNowTick={agentNowTick}
+                      />
                     )}
 
                     {/* ============================================================
@@ -8324,165 +6787,45 @@ export default function App() {
                         4. ROBO TAB
                         ============================================================ */}
                     {activeTab === 'robo' && (
-                      <Suspense fallback={null}>
-                      <BedoStage
-                        status={bedoStatus}
-                        systemMicMuted={systemMicMuted}
-                        speakerVolume={
-                          Number.isFinite(Number(bedoStatus.speakerVolume))
-                            ? Number(bedoStatus.speakerVolume)
-                            : Number.isFinite(Number(islandSettings.bedoSpeakerVolume))
-                              ? Number(islandSettings.bedoSpeakerVolume)
-                              : 1
-                        }
-                        speakerMuted={
-                          typeof bedoStatus.speakerMuted === 'boolean'
-                            ? bedoStatus.speakerMuted
-                            : Boolean(islandSettings.bedoSpeakerMuted)
-                        }
-                        webcamFrame={bedoWebcamFrame}
-                        micLevel={bedoMicLevel}
-                        roboMood={roboMood}
-                        roboReaction={roboReaction}
-                        outfit={islandSettings.outfit || 'None'}
-                        seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
-                    countryCode={islandSettings.countryCode || 'AUTO'}
-                        blinkingEnabled={islandSettings.blinkingEnabled !== false}
-                        documentVisible={documentVisible && islandMode === 'expanded'}
-                        userTranscript={bedoUserTranscript}
-                        reply={roboReply}
-                        loading={roboLoading}
-                        researchState={roboResearchState}
-                        isStreaming={roboStreaming}
-                        question={roboQuestion}
-                        pendingBuddyImage={pendingBuddyImage}
-                        hasApiKey={Boolean(
-                          islandSettings.geminiApiKey?.trim() ||
-                          islandSettings.codexApiKey?.trim() ||
-                          islandSettings.openaiApiKey?.trim() ||
-                          islandSettings.claudeApiKey?.trim()
-                        )}
-                        activeProvider={
-                          islandSettings.geminiApiKey?.trim()
-                            ? 'gemini'
-                            : (islandSettings.codexApiKey || islandSettings.openaiApiKey)?.trim()
-                              ? 'openai'
-                              : islandSettings.claudeApiKey?.trim()
-                                ? 'claude'
-                                : null
-                        }
-                        pythonBootstrapStatus={pythonBootstrapStatus}
+                      <RoboTabView
+                        bedoMicLevel={bedoMicLevel}
+                        bedoStatus={bedoStatus}
+                        bedoUserTranscript={bedoUserTranscript}
+                        bedoWebcamFrame={bedoWebcamFrame}
+                        documentVisible={documentVisible}
+                        islandMode={islandMode}
+                        islandModeRef={islandModeRef}
+                        islandSettings={islandSettings}
                         langCode={langCode}
+                        lastVisionContextRef={lastVisionContextRef}
+                        operatorActive={operatorActive}
                         operatorState={operatorState}
-                        operatorAgentMode={Boolean(operatorState.agentModeEnabled)}
-                        operatorBusy={operatorActive}
+                        operatorStateRef={operatorStateRef}
+                        pendingBuddyImage={pendingBuddyImage}
+                        pythonBootstrapStatus={pythonBootstrapStatus}
+                        roboLoading={roboLoading}
+                        roboMood={roboMood}
+                        roboQuestion={roboQuestion}
+                        roboReaction={roboReaction}
+                        roboReply={roboReply}
+                        roboResearchState={roboResearchState}
+                        roboStreaming={roboStreaming}
+                        setBedoStatus={setBedoStatus}
+                        setBedoUserTranscript={setBedoUserTranscript}
+                        setIslandMode={setIslandMode}
+                        setIslandSettings={setIslandSettings}
+                        setOperatorState={setOperatorState}
+                        setPendingBuddyImage={setPendingBuddyImage}
+                        setRoboQuestion={setRoboQuestion}
+                        setRoboReply={setRoboReply}
+                        setSelectedAiProvider={setSelectedAiProvider}
+                        setSystemMicMuted={setSystemMicMuted}
+                        setVoiceSteerActive={setVoiceSteerActive}
+                        submitRoboPrompt={submitRoboPrompt}
+                        systemMicMuted={systemMicMuted}
                         t={t}
-                        onToggleOperatorAgentMode={(next) => {
-                          const enabled = Boolean(next);
-                          setOperatorState((prev) =>
-                            reduceOperatorStatus(prev, { type: 'set_agent_mode', enabled })
-                          );
-                          window.twocode?.operatorSetAgentMode?.(enabled);
-                        }}
-                        onAttachBuddyImage={(dataUrl) => {
-                          if (dataUrl) {
-                            setSelectedAiProvider('Bedo');
-                            setPendingBuddyImage(dataUrl);
-                          }
-                        }}
-                        onOperatorStop={(source = 'stop_button') => {
-                          setVoiceSteerActive(false);
-                          window.twocode?.operatorStopTask?.(source);
-                        }}
-                        onOperatorApprove={(approval) =>
-                          window.twocode?.operatorResolveApproval?.({
-                            taskId: operatorState.taskId,
-                            approvalId: approval?.approvalId,
-                            approved: true,
-                          })
-                        }
-                        onOperatorReject={(approval) =>
-                          window.twocode?.operatorResolveApproval?.({
-                            taskId: operatorState.taskId,
-                            approvalId: approval?.approvalId,
-                            approved: false,
-                          })
-                        }
-                        onMinimizeToOperatorPill={() => {
-                          if (isOperatorActive(operatorStateRef.current)) {
-                            islandModeRef.current = 'operator-live';
-                            setIslandMode('operator-live');
-                          }
-                        }}
-                        onQuestionChange={setRoboQuestion}
-                        onSubmit={() => submitRoboPrompt()}
-                        onClearBuddyImage={() => setPendingBuddyImage(null)}
-                        onValidateApiKey={(provider, apiKey) =>
-                          window.twocode?.validateApiKey?.({ provider, apiKey })
-                        }
-                        onSaveApiKey={async (provider, key) => {
-                          if (provider === 'openai') {
-                            setIslandSettings((prev) => ({ ...prev, codexApiKey: key }));
-                            await window.twocode?.saveSettings?.({ codexApiKey: key });
-                          } else if (provider === 'claude') {
-                            setIslandSettings((prev) => ({ ...prev, claudeApiKey: key }));
-                            await window.twocode?.saveSettings?.({ claudeApiKey: key });
-                          } else {
-                            setIslandSettings((prev) => ({ ...prev, geminiApiKey: key }));
-                            await window.twocode?.saveSettings?.({ geminiApiKey: key });
-                            await window.twocode?.bedoStart?.({ apiKey: key, startPaused: false });
-                          }
-                          triggerRoboReaction('happy', 3, 1800);
-                          playRoboSound('happy', islandSettings.soundEffects !== false);
-                        }}
-                        onOpenApiKeyPage={(url) => {
-                          window.twocode?.openExternal?.(url || 'https://aistudio.google.com/apikey');
-                        }}
-                        onOpenSettings={() => {
-                          window.twocode?.openSettingsWindow?.('connections');
-                        }}
-                        onToggleMute={() => {
-                          if (systemMicMuted) {
-                            window.twocode?.setSystemMicMuted?.(false).then((res) => {
-                              if (typeof res === 'boolean') setSystemMicMuted(res);
-                              else setSystemMicMuted(false);
-                            });
-                            window.twocode?.bedoSetSystemMicMuted?.(false);
-                            if (bedoStatus.muted) window.twocode?.bedoSetMuted?.(false);
-                            return;
-                          }
-                          window.twocode?.bedoSetMuted?.(!bedoStatus.muted);
-                        }}
-                        onSpeakerVolumeChange={(vol) => {
-                          setBedoStatus((prev) => ({ ...prev, speakerVolume: vol }));
-                          setIslandSettings((prev) => ({ ...prev, bedoSpeakerVolume: vol }));
-                          window.twocode?.bedoSetSpeakerVolume?.(vol);
-                        }}
-                        onToggleSpeakerMute={(nextMuted) => {
-                          const flag = Boolean(nextMuted);
-                          setBedoStatus((prev) => ({ ...prev, speakerMuted: flag }));
-                          setIslandSettings((prev) => ({ ...prev, bedoSpeakerMuted: flag }));
-                          window.twocode?.bedoSetSpeakerMuted?.(flag);
-                        }}
-                        onTogglePause={() => window.twocode?.bedoSetPaused?.(!bedoStatus.paused)}
-                        onToggleWebcam={() => window.twocode?.bedoSetWebcam?.(!bedoStatus.webcamActive)}
-                        onStartBuddy={() => window.twocode?.startBedoBuddy?.()}
-                        onCopyReply={() => {
-                          if (roboReply) window.twocode?.copyText(roboReply);
-                          playRoboSound('tap', islandSettings.soundEffects !== false);
-                        }}
-                        onClearReply={() => {
-                          setRoboReply(null);
-                          setBedoUserTranscript('');
-                          lastVisionContextRef.current = { imageDataUrl: null, turns: [] };
-                          window.twocode?.newBedoChatSession?.();
-                        }}
-                        onPokeEyes={() => {
-                          triggerRoboReaction('happy', 3, 1200);
-                          playRoboSound('happy', islandSettings.soundEffects !== false);
-                        }}
+                        triggerRoboReaction={triggerRoboReaction}
                       />
-                      </Suspense>
                     )}
 
                     {/* ============================================================
@@ -8553,158 +6896,17 @@ export default function App() {
                         8. CLIPS TAB (Minimal Glassmorphism + Image & Text Clips)
                         ============================================================ */}
                     {activeTab === 'clips' && (
-                      <div className="clips-glass-stage">
-                        {clipPreview ? (
-                          <div className="note-glass-card">
-                            <div className="note-glass-lightbox">
-                              <img
-                                src={clipPreview.thumb}
-                                alt={t('clips.copiedImageAlt')}
-                                className="note-lightbox-img"
-                              />
-                              <div className="note-lightbox-bar">
-                                <span className="note-lightbox-name">
-                                  {clipPreview.dims || t('clips.image')} · {clipPreview.time}
-                                </span>
-                                <div className="note-lightbox-btns">
-                                  <button
-                                    type="button"
-                                    className="note-glass-orb"
-                                    onClick={() => handleCopyClip(clipPreview)}
-                                    title={t('clips.copyImage')}
-                                    aria-label={t('clips.copyImage')}
-                                  >
-                                    {copiedId === clipPreview.id ? <Check size={12} /> : <Copy size={12} />}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="note-glass-orb"
-                                    onClick={() => setClipPreview(null)}
-                                    title={t('common.close')}
-                                    aria-label={t('clips.closePreview')}
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="clips-glass-topbar">
-                              <div className="clips-glass-filters">
-                                <button
-                                  type="button"
-                                  className={`clips-filter-pill ${clipsFilter === 'all' ? 'is-active' : ''}`}
-                                  onClick={() => setClipsFilter('all')}
-                                >
-                                  {t('clips.all')}
-                                </button>
-                                <button
-                                  type="button"
-                                  className={`note-glass-orb ${clipsFilter === 'image' ? 'is-active' : ''}`}
-                                  onClick={() => setClipsFilter('image')}
-                                  title={t('clips.images')}
-                                  aria-label={t('clips.images')}
-                                >
-                                  <span className="clips-apple-emoji"><NotificationText text="🖼️" /></span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className={`note-glass-orb ${clipsFilter === 'text' ? 'is-active' : ''}`}
-                                  onClick={() => setClipsFilter('text')}
-                                  title={t('clips.texts')}
-                                  aria-label={t('clips.texts')}
-                                >
-                                  <span className="clips-apple-emoji"><NotificationText text="📝" /></span>
-                                </button>
-                              </div>
-
-                              {clips.length > 0 && (
-                                <button
-                                  type="button"
-                                  className="note-glass-orb is-danger"
-                                  onClick={() => {
-                                    setClips([]);
-                                    setClipPreview(null);
-                                    window.twocode?.clearClips?.();
-                                  }}
-                                  title={t('common.clear')}
-                                  aria-label={t('clips.clearClipboard')}
-                                >
-                                  <Trash2 size={12} />
-                                </button>
-                              )}
-                            </div>
-
-                            {(() => {
-                              const visibleClips = clips.filter((c) => {
-                                const kind = c.kind || 'text';
-                                return clipsFilter === 'all' || kind === clipsFilter;
-                              });
-                              if (visibleClips.length === 0) {
-                                return (
-                                  <div className="clips-glass-empty">
-                                    <span className="clips-empty-emoji"><NotificationText text="📋" /></span>
-                                    <span>{t('clips.empty')}</span>
-                                  </div>
-                                );
-                              }
-                              return (
-                                <div className="clips-glass-list">
-                                  {visibleClips.map((c) => {
-                                    const isImage = c.kind === 'image' && c.thumb;
-                                    const isCopied = copiedId === c.id;
-                                    if (isImage) {
-                                      return (
-                                        <div
-                                          key={c.id}
-                                          className={`clips-glass-card is-image ${isCopied ? 'is-copied' : ''}`}
-                                        >
-                                          <button
-                                            type="button"
-                                            className="clips-image-open"
-                                            onClick={() => setClipPreview(c)}
-                                            title={t('clips.enlarge')}
-                                          >
-                                            <img src={c.thumb} alt="" className="clips-glass-thumb" />
-                                            <div className="clips-image-meta">
-                                              <span className="clips-image-dims">{c.dims || t('clips.image')}</span>
-                                              <span className="clips-glass-time">{c.time}</span>
-                                            </div>
-                                          </button>
-                                          <button
-                                            type="button"
-                                            className="note-glass-orb"
-                                            onClick={() => handleCopyClip(c)}
-                                            title={t('clips.copyImage')}
-                                            aria-label={t('clips.copyImage')}
-                                          >
-                                            {isCopied ? <Check size={12} /> : <Copy size={12} />}
-                                          </button>
-                                        </div>
-                                      );
-                                    }
-                                    return (
-                                      <button
-                                        key={c.id}
-                                        type="button"
-                                        className={`clips-glass-card ${isCopied ? 'is-copied' : ''}`}
-                                        onClick={() => handleCopyClip(c)}
-                                      >
-                                        <span className="clips-glass-text">{c.text}</span>
-                                        <span className={`clips-glass-time ${isCopied ? 'is-copied' : ''}`}>
-                                          {isCopied ? <Check size={12} /> : c.time}
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              );
-                            })()}
-                          </>
-                        )}
-                      </div>
+                      <ClipsTabView
+                        clipPreview={clipPreview}
+                        setClipPreview={setClipPreview}
+                        t={t}
+                        handleCopyClip={handleCopyClip}
+                        copiedId={copiedId}
+                        clipsFilter={clipsFilter}
+                        setClipsFilter={setClipsFilter}
+                        clips={clips}
+                        setClips={setClips}
+                      />
                     )}
 
                     {/* ============================================================

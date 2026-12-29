@@ -211,6 +211,10 @@ test('CSS and React integration guard against hidden-layer RAF and pseudo-elemen
     'utf8'
   );
   const appSrc = fs.readFileSync(path.join(ROOT, 'src', 'App.jsx'), 'utf8');
+  const roboTabSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'components', 'island', 'RoboTabView.jsx'),
+    'utf8'
+  );
   const stageSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'BedoStage.jsx'), 'utf8');
 
   assert.ok(
@@ -223,7 +227,7 @@ test('CSS and React integration guard against hidden-layer RAF and pseudo-elemen
     'Resting idle pill must enforce 0-FPS rule across all robo-eyes children'
   );
   assert.ok(
-    appSrc.includes("documentVisible={documentVisible && islandMode === 'expanded'}"),
+    (appSrc + '\n' + roboTabSrc).includes("documentVisible={documentVisible && islandMode === 'expanded'}"),
     'BedoStage must only receive documentVisible=true when islandMode is expanded'
   );
   assert.ok(

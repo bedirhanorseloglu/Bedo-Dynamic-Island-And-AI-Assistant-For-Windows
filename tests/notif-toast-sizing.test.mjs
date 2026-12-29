@@ -192,7 +192,13 @@ test('regression guards: main.cjs clamp matches NOTIF_TOAST_MAX_WIDTH and styles
   assert.ok(clampMatch, 'notif-toast Math.min clamp not found in electron/main.cjs');
   assert.equal(Number(clampMatch[1]), NOTIF_TOAST_MAX_WIDTH);
 
-  const cssSrc = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
+  const readCssWithImports = (entryPath) => {
+    const raw = fs.readFileSync(entryPath, 'utf8');
+    return raw.replace(/@import\s+['"]([^'"]+)['"]\s*;/g, (_m, rel) =>
+      readCssWithImports(path.resolve(path.dirname(entryPath), rel))
+    );
+  };
+  const cssSrc = readCssWithImports(path.join(ROOT, 'src', 'styles.css'));
   const titleBlockMatch = /(?:^|\r?\n)\.notif-kinetic-title\s*\{([^}]*)\}/.exec(cssSrc);
   assert.ok(titleBlockMatch, '.notif-kinetic-title block not found in src/styles.css');
   assert.match(titleBlockMatch[1], /text-overflow\s*:\s*ellipsis/);
