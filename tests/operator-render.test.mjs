@@ -1,3 +1,6 @@
+import { reviewPlayer } from './review-player.mjs';
+import { RELEASES } from '../src/releases/releasesData.mjs';
+import { getPreview } from '../src/releases/previewCatalog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -860,7 +863,7 @@ contextBridge.exposeInMainWorld('twocode', api);
 `;
 }
 
-async function runElectronScenario({ scenarioName, targetUrl, preloadCode, runnerBodySource, offscreen = false, timeoutMs = 20000 }) {
+async function runElectronScenario({ scenarioName, targetUrl, preloadCode, runnerBodySource, offscreen = false, timeoutMs = 20000, reducedMotion = false }) {
   ensureBuiltDist();
   const electronBinary = require('electron');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bedo-op-render-'));
@@ -876,6 +879,7 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-gpu');
+if (${reducedMotion}) app.commandLine.appendSwitch('force-prefers-reduced-motion');
 app.setPath('userData', ${JSON.stringify(userDataDir)});
 
 const consoleMessages = [];
@@ -1485,6 +1489,26 @@ test('Built bundle Settings Window (dist/index.html?window=settings) mounts clea
   assert.equal(outcome.result.errorBoundary, false, `GlobalErrorBoundary rendered in Settings: ${outcome.result.text}`);
   assert.equal(outcome.result.hasSettingsWindow, true, 'Expected .twocode-settings-window to mount');
 });
+
+if (process.env.BEDO_REVIEW_HTML) {
+  for (const standalone of [true,false]) for (const lang of ['tr','en']) {
+    test('Release walkthrough '+(standalone?'offline ':'settings ')+lang,async()=>{
+      const slides=RELEASES[0].highlights.map(({preset,title})=>({
+        preset,title:title[lang],steps:getPreview(preset).steps.map(s=>s[lang]),
+      }));
+      const script='('+reviewPlayer.toString()+')('+JSON.stringify(slides)+',"'+lang+'",'+standalone+')';
+      const outcome=await runElectronScenario({
+        scenarioName:'release-'+lang+'-'+standalone,
+        targetUrl:standalone?pathToFileURL(process.env.BEDO_REVIEW_HTML).href:pathToFileURL(DIST_HTML).href+'?window=settings&tab=news',
+        preloadCode:buildMockPreloadSource({settings:{language:lang,theme:lang==='en'?'light':'dark',lastSeenReleaseVersion:RELEASES[0].version}}),
+        offscreen:true,timeoutMs:45000,reducedMotion:lang==='en',
+        runnerBodySource:'win.setSize(1160,880); const result=await win.webContents.executeJavaScript('+JSON.stringify(script)+');',
+      });
+      assertCleanConsoleAndHost(outcome);
+      assert.equal(outcome.result,slides.length);
+    });
+  }
+}
 
 test('First island expansion reaches the next frame with the home controls mounted', async () => {
   const outcome = await runElectronScenario({

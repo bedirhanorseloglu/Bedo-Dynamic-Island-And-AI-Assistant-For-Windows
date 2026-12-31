@@ -4,6 +4,8 @@ function scene(component, ...steps) {
 }
 
 export const previewCatalog = {
+  'light-clips': scene('LightClipsScene', ['Pano','Clipboard'], ['Kopyala','Copy']),
+  'recent-jobs': scene('RecentJobsScene', ['Çalışıyor','Working'], ['Tamamlandı','Done']),
   'wa-summary': scene('WaSummaryScene', ['Sor', 'Ask'], ['Özet', 'Summary']),
   'wa-draft': scene('WaDraftScene', ['Sor', 'Ask'], ['Taslak', 'Draft']),
   'wa-self': scene('WaSelfScene', ['İste', 'Ask'], ['Not', 'Note']),

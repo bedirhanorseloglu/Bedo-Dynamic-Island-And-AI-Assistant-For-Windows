@@ -7,6 +7,18 @@ export const release110 = {
   },
   "highlights": [
     {
+      id: 'light-clips', preset: 'light-clips',
+      title: {tr:'Daha hafif pano',en:'A lighter clipboard'},
+      subtitle: {tr:'Uzun metinlerin ve büyük görsellerin önizlemeleri daha az bellek kullanır.',en:'Previews of long text and large images use less memory.'},
+      howTo: {tr:['Bir metin kopyala.','Adadaki Pano sekmesini aç.'],en:['Copy some text.','Open Clipboard in the Island.']}
+    },
+    {
+      id: 'recent-jobs', preset: 'recent-jobs',
+      title: {tr:'Son işler önünde',en:'Recent work in view'},
+      subtitle: {tr:'Bedo, Codex geçmişinin tamamını belleğe almadan son işleri gösterir.',en:'See recent Codex jobs without loading the entire history into memory.'},
+      howTo: {tr:['Codex’te bir görev başlat.','Adada Kod sekmesini aç.'],en:['Start a Codex task.','Open Code in the Island.']}
+    },
+    {
       "id": "wa-summary",
       "preset": "wa-summary",
       "title": {

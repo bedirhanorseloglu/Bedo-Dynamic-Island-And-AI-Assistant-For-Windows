@@ -1,6 +1,8 @@
 import React from 'react';
 import { RealExpandedIsland, RealIslandShowcaseHost, ShowcaseCursor } from './RealIslandShowcaseHost';
-import { ChatScene, GameScene } from './ReleaseArchiveScenes';
+import { AgentScene, ChatScene, GameScene } from './ReleaseArchiveScenes';
+import ClipsTabView from '../island/ClipsTabView';
+import { createTranslator } from '../../i18n';
 import { ControlCenterClockAppsScene, NotesCanvasPeekScene } from './Release1015Scenes';
 import GuardPrompt from '../focus-guard/GuardPrompt';
 import WhatsAppSettings from '../settings/WhatsAppSettings';
@@ -56,6 +58,19 @@ export function AlertStackScene(p){return <NotesCanvasPeekScene {...p} step={1+p
 export function QuickVolumeScene(p){return <ControlCenterClockAppsScene {...p}/>}
 export function AppsViewScene(p){return <ControlCenterClockAppsScene {...p} step={p.step?4:2}/>}
 export function ChatReturnScene(p){return <ChatScene {...p}/>}
+
+export function RecentJobsScene(p){return <AgentScene {...p}/>}
+
+export function LightClipsScene({appearance,langCode,step}){
+  const tr = langCode === 'tr';
+  const clips = [{id:'agenda', time:'09:40', text:tr?'Toplantı gündemi':'Meeting agenda'}];
+  if (step) clips.unshift({id:'plan', time:'09:41', text:tr?'Cuma günü sunumu paylaş':'Share the slides on Friday'});
+  return <RealIslandShowcaseHost langCode={langCode}>
+    <RealExpandedIsland activeTab="clips" {...appearance} langCode={langCode}>
+      <ClipsTabView clips={clips} clipsFilter="all" t={createTranslator(langCode)}/>
+    </RealExpandedIsland>
+  </RealIslandShowcaseHost>;
+}
 
 
 

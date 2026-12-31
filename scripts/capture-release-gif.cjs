@@ -123,6 +123,8 @@ function sleep(ms) {
 }
 
 app.disableHardwareAcceleration();
+// Keep the encoder alive after closing the offscreen renderer.
+app.on('window-all-closed', () => {});
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 
 app.whenReady().then(async () => {
@@ -197,6 +199,13 @@ app.whenReady().then(async () => {
 
     // Match playback framerate to actual wall-clock capture rate so playback is 1.0x real-time
     const totalElapsedSec = Math.max(1, (Date.now() - captureStartMs) / 1000);
+    win.webContents.stopPainting();
+    await new Promise(resolve => {
+      win.once('closed', resolve);
+      win.close();
+    });
+    win = null;
+    await sleep(250);
     const effectiveFps = Math.max(6, Math.min(TARGET_FPS, +(frameIndex / totalElapsedSec).toFixed(2)));
     const gifskiFps = Math.max(6, Math.round(effectiveFps));
 
