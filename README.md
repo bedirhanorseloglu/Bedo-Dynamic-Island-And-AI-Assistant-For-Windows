@@ -9,7 +9,7 @@
 Change the song, check a message, or ask Bedo a question.<br/>
 It all happens at the top of your screen.
 
-**[Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest)** &nbsp;&nbsp; [Try the Island](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#island) &nbsp;&nbsp; [Türkçe önizle](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/?lang=tr#island)
+**[Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest)** &nbsp;&nbsp; [Website](https://bedo-web.vercel.app/) &nbsp;&nbsp; [Try the Island](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#island) &nbsp;&nbsp; [Türkçe önizle](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/?lang=tr#island)
 
 <a href="https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#live-lyrics-tab-jump"><img src="docs/demos/bedo.gif" width="880" alt="Bedo showing live lyrics, clock customization, stacked notifications and a focus timer on Windows" /></a>
 
