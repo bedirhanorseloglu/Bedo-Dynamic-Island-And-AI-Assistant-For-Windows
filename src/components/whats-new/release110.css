@@ -1,9 +1,53 @@
-.release-wa { width: 540px; align-self: center; }
-.release-wa .settings-row { border: none; }
-.release-wa .settings-card { background-color: #141821; }
-.release-wa input { width: 165px; }
-.release-slots,.release-slots .island-sample { height: 100%; }
-:root[data-theme=light] .release-wa .settings-card { background-color: #f1f5fce8; }
-:root[data-theme=light] .release-wa .row-text-col :is(strong,span) { color: #192338; }
-
-.release-wa .settings-input { background: #808ca224; color: inherit; padding: 10px; border: 1px solid #8291a655; border-radius: 8px; }
+.release-slots, .release-slots .island-sample { height: 100%; width:100%; }
+.release-game, .release-apps, .release-chat, .release-indicators { width: 100%; align-self: center; }
+.release-chat .ch-sidebar { height: 322px; }
+.release-indicators .release-slots { height: 105px; }
+.wn-player .release-indicators .island-sample .ris-stage { background: transparent; overflow: visible; }
+.release-indicators .island-sample .ris-scale-anchor { scale: 1.78; transform-origin: top center; }
+.release-apps, .release-choices {
+  border-radius: 24px; padding:20px; background:linear-gradient(145deg,#252933,#101217);
+  border:1px solid #ffffff20; box-shadow:0 16px 42px #0004,inset 0 1px #ffffff0c;
+  color:#fff; text-align:left;
+}
+.release-choices strong { display:block; margin:0 0 12px 4px; font-size:15px; }
+.release-apps .apps-lg-installed-tools { width:100%; }
+.release-apps .apps-lg-installed-search, .release-apps .apps-lg-mini-btn {
+  background:#ffffff0d; color:inherit; border:1px solid #ffffff18; border-radius:12px;
+  font:inherit; height:38px; display:grid; place-items:center;
+}
+.release-apps .apps-lg-installed-search { flex:1; font-size:15px !important; text-align:left; }
+.release-apps .apps-lg-installed-search::placeholder { color:#afb6c4; }
+.release-apps .apps-lg-mini-btn { width:38px; }
+.release-apps .apps-lg-installed-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.release-apps .apps-lg-installed-scroll { scrollbar-gutter:auto; }
+.release-apps .apps-lg-installed-item:only-child { grid-column:1/-1; }
+.release-apps .apps-lg-installed-item.is-added { opacity:1; }
+.release-apps .is-added .apps-lg-installed-act { color:#56e1ae; }
+.release-apps .apps-lg-installed-info strong { font-size:14px; }
+.release-apps .apps-lg-installed-info small { font-size:12px; }
+:root[data-theme=light] :is(.release-apps,.release-choices) { background:#fffffff2; color:#151820; border-color:#0001; }
+:root[data-theme=light] .release-apps :is(input,button) { color:#172032; background:#1221360a; border-color:#17203222; }
+:root[data-theme=light] .release-apps :is(strong,small,.apps-lg-installed-mono,.apps-lg-installed-act) { color:inherit; }
+:root[data-theme=light] .release-apps .is-added { background:#cefae9; }
+.wnp-page .wnp-caption:not(.wnp-actions) { padding:clamp(2px,1.4vh,14px) 0; }
+.wnp-page .wnp-caption h2 { font-size:clamp(24px,4.5cqw,38px); letter-spacing:-.045em; }
+.wnp-page .wnp-caption p { max-width:58ch; margin:10px auto 0; line-height:1.45; }
+.wnp-page .wnp-actions { padding:0; }
+.wnp-page .wn-player { --wash:#475b84; }
+.wnp-page [data-preset="game-profiles"] { --wash:#62518e; }
+.wnp-page [data-preset="apps-view"] { --wash:#366969; }
+.wnp-page [data-preset="chat-return"] { --wash:#495890; }
+.wnp-page .wn-player .wn-stage { border-radius:24px; }
+.wnp-page .wn-player .wn-stage > .ris-stage, .wnp-page .wn-stage > .release-slots .ris-stage {
+  background:radial-gradient(ellipse at 50% 0%,var(--wash),transparent 76%),linear-gradient(160deg,#1b2230,#0e1016);
+}
+:root[data-theme=light] .wnp-page .wn-stage > .ris-stage,
+:root[data-theme=light] .wnp-page .wn-stage > .release-slots .ris-stage {
+  background:linear-gradient(155deg,#e9edf7,#ccd8ec);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .release-apps .apps-lg-installed-item.is-added, .release-choices button[aria-pressed=true] {
+    animation:release-select .35s ease-out;
+  }
+  @keyframes release-select { from { opacity:.5; transform:scale(.95); } }
+}

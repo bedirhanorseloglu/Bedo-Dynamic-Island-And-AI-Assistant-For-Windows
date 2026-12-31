@@ -80,10 +80,12 @@ export default function WhatsNewPage({
           </nav>
         )}
       </div>
-      <WhatsNewVisualStage key={activeRelease.version} preset={activeItem.preset} appearance={resolvedRobo} langCode={langCode} />
       <section key={activeItem.id} className="wnp-caption">
         <h2 aria-live="polite">{pickLocalizedText(activeItem.title, langCode)}</h2>
         <p>{pickLocalizedText(activeItem.subtitle, langCode)}</p>
+      </section>
+      <WhatsNewVisualStage key={activeRelease.version} preset={activeItem.preset} appearance={resolvedRobo} langCode={langCode} />
+      <section className="wnp-caption wnp-actions" key={'actions-' + activeItem.id}>
         {howToSteps.length > 0 && (
           <details onToggle={e => {
             if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' });

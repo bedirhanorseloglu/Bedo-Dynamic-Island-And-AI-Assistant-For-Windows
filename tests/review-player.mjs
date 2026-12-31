@@ -27,6 +27,14 @@ export async function reviewPlayer(slides, lang, standalone) {
       if(button.textContent!==steps[k]) throw Error('Label '+preset+' '+button.textContent);
       button.click();
       await wait(()=>q('.wn-player')?.dataset.step===String(k) && q('.ris-stage'),'Step '+preset);
+      if (preset === 'apps-view') {
+        const grid = q('.wn-player .apps-lg-installed-grid');
+        const item = grid?.querySelector('.apps-lg-installed-item');
+        if (!item || getComputedStyle(grid).display !== 'grid' || getComputedStyle(item).display !== 'flex')
+          throw Error('Installed apps lost their layout in the preview');
+        if (k === steps.length - 1 && !item.classList.contains('is-added'))
+          throw Error('Pinning an app did not show the result');
+      }
     }
     q('.wn-replay').click();
     await wait(()=>q('.wn-player')?.dataset.step==='0','Replay '+preset);

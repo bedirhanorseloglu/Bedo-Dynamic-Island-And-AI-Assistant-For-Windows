@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { RELEASES } from '../src/releases/releasesData.mjs';
 import { getPreview, getPreviewSlides, previewCatalog } from '../src/releases/previewCatalog.mjs';
 
+test('1.1.0 opens with the redesign and excludes unlisted features in both languages', () => {
+  const release = RELEASES.find(item => item.version === '1.1.0');
+  assert.equal(release.highlights[0].preset, 'redesign');
+  const previews = release.highlights.map(item => getPreview(item.preset));
+  assert.doesNotMatch(JSON.stringify([release, previews]), /whatsapp|wa-|clipboard|pano|codex|agentScene|ai aktivitesi|ai activity/i);
+});
+
 test('every release card has an imported scene and selectable TR and EN steps', () => {
   const read = file => readFileSync(new URL('../src/components/whats-new/' + file + '.jsx', import.meta.url), 'utf8');
   const player = read('WhatsNewVisualStage');

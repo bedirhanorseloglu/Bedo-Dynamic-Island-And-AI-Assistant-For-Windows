@@ -340,25 +340,6 @@
   z-index: 41;
 }
 
-.notch-morph-shell.state-focus-bar {
-  width: 92px;
-  height: 26px;
-  border-radius: 0 0 13px 13px;
-  cursor: pointer;
-  background:
-    radial-gradient(ellipse 80% 54% at 50% 114%,
-      rgba(255, 159, 10, calc(0.16 * var(--glass-density, 1))) 0%,
-      rgba(255, 159, 10, calc(0.04 * var(--glass-density, 1))) 50%,
-      transparent 76%),
-    rgba(12, 15, 22, calc(0.48 * var(--glass-density, 1)));
-  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
-    inset 0 -1px 5px rgba(255, 159, 10, calc(0.14 * var(--glass-density, 1))),
-    0 8px 24px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
-}
-
 .notch-morph-shell.state-focus-bar-media {
   width: 118px;
   height: 26px;
@@ -382,7 +363,6 @@
 }
 
 .notch-morph-shell.state-idle::before,
-.notch-morph-shell.state-focus-bar::before,
 .notch-morph-shell.state-focus-bar-media::before {
   border-color: rgba(var(--shell-border-tint), calc(0.22 * var(--glass-density, 1)));
   box-shadow:
@@ -391,7 +371,6 @@
 }
 
 .notch-morph-shell.state-idle::after,
-.notch-morph-shell.state-focus-bar::after,
 .notch-morph-shell.state-focus-bar-media::after {
   content: '';
   position: absolute;

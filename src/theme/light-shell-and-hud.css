@@ -262,21 +262,6 @@
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
 }
 
-:root[data-theme="light"] .notch-morph-shell.state-focus-bar {
-  background:
-    radial-gradient(
-      ellipse 84% 58% at 50% 112%,
-      rgba(217, 119, 6, calc(0.18 * var(--glass-density, 1))) 0%,
-      rgba(217, 119, 6, calc(0.06 * var(--glass-density, 1))) 50%,
-      transparent 80%
-    ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
-    inset 0 -1.5px 8px rgba(217, 119, 6, calc(0.16 * var(--glass-density, 1))),
-    0 8px 22px rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
-}
-
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar-media {
   background:
     radial-gradient(
@@ -342,7 +327,6 @@
 :root[data-theme="light"] .notch-morph-shell.state-notif-toast::before,
 :root[data-theme="light"] .notch-morph-shell.state-music-bar::before,
 :root[data-theme="light"] .notch-morph-shell.state-idle::before,
-:root[data-theme="light"] .notch-morph-shell.state-focus-bar::before,
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar-media::before {
   border-color: rgba(var(--shell-border-tint), calc(0.2 * var(--glass-density, 1)));
   box-shadow: inset 0 -1px 2px rgba(255, 255, 255, calc(0.72 * var(--glass-density, 1)));
@@ -353,7 +337,6 @@
 :root[data-theme="light"] .notch-morph-shell.state-notif-toast::after,
 :root[data-theme="light"] .notch-morph-shell.state-music-bar::after,
 :root[data-theme="light"] .notch-morph-shell.state-idle::after,
-:root[data-theme="light"] .notch-morph-shell.state-focus-bar::after,
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar-media::after {
   background: linear-gradient(
     90deg,

@@ -43,7 +43,7 @@ function Countdown({ formattedTime, segments }) {
     <span className="focus-notch-countdown" aria-label={formattedTime}>
       {segments.map((seg, idx) => (
         <span
-          key={idx}
+          key={`${segments.length - idx}-${seg.char}`}
           className={`focus-countdown-char ${seg.isDim ? 'is-dim' : ''} ${seg.isColon ? 'is-colon' : ''}`}
           aria-hidden="true"
         >

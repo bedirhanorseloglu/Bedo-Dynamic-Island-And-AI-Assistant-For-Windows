@@ -1,21 +1,10 @@
 import React, { useState } from 'react';
+import Choices, { indicatorOptions } from './IslandChoices';
 import ThemeSelector from '../theme/ThemeSelector';
 import { restingSlot } from '../../island/restingSlots.mjs';
 import IslandSample from './IslandSample';
 import { normalizeSeeThrough } from '../../theme/themeState.mjs';
 import './island-appearance.css';
-
-function Choices({ label, value, options, select }) {
-  return (
-    <div className="island-choices" role="group" aria-label={label}>
-      {options.map(([key, name]) => (
-        <button key={key} type="button" aria-pressed={value === key} onClick={() => select(key)}>
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Row({ label, hint, children }) {
   return (
@@ -35,10 +24,7 @@ export default function IslandAppearancePage({ settings, updateSetting, langCode
   const l = (tr, en) => langCode === 'tr' ? tr : en;
   const transparency = normalizeSeeThrough(settings.islandSeeThrough);
   const percent = new Intl.NumberFormat(langCode, { style: 'percent' }).format(transparency / 100);
-  const slots = [
-    ['Nothing', l('Yok', 'None')], ['Time', l('Saat', 'Time')], ['Battery', l('Pil', 'Battery')],
-    ['Date', l('Tarih', 'Date')], ['Unread', l('Okunmamış', 'Unread')],
-  ];
+  const slots = indicatorOptions(langCode);
   const choice = (key, label, options, fallback = options[0][0]) => (
     <Row label={label}>
       <Choices label={label} options={options} value={options === slots ? restingSlot(settings[key]) : settings[key] ?? fallback}

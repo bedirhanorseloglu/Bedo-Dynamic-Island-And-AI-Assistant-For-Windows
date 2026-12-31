@@ -45,3 +45,115 @@
 :root[data-theme="light"] .apps-lg-installed-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(15, 23, 42, 0.34);
 }
+
+.apps-lg-installed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.apps-lg-installed-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.apps-lg-installed-search {
+  width: 190px;
+  padding: 7px 12px !important;
+  font-size: 12px !important;
+}
+
+.apps-lg-installed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.apps-lg-installed-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.apps-lg-installed-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.apps-lg-installed-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.apps-lg-installed-item.is-added {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.apps-lg-installed-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.apps-lg-installed-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.apps-lg-installed-mono {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.apps-lg-installed-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.apps-lg-installed-info strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apps-lg-installed-info small {
+  font-size: 10px;
+  color: rgba(203, 213, 225, 0.6);
+}
+
+.apps-lg-installed-act {
+  color: rgba(226, 232, 240, 0.8);
+  flex-shrink: 0;
+}
+
+@media (max-width: 920px) {
+  .apps-lg-installed-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

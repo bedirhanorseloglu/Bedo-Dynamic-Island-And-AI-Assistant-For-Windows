@@ -1,76 +1,84 @@
+import Choices, { indicatorOptions } from '../settings/IslandChoices';
 import React from 'react';
-import { RealExpandedIsland, RealIslandShowcaseHost, ShowcaseCursor } from './RealIslandShowcaseHost';
-import { AgentScene, ChatScene, GameScene } from './ReleaseArchiveScenes';
-import ClipsTabView from '../island/ClipsTabView';
-import { createTranslator } from '../../i18n';
-import { ControlCenterClockAppsScene, NotesCanvasPeekScene } from './Release1015Scenes';
-import GuardPrompt from '../focus-guard/GuardPrompt';
-import WhatsAppSettings from '../settings/WhatsAppSettings';
+import { RealIslandShowcaseHost } from './RealIslandShowcaseHost';
 import IslandSample from '../settings/IslandSample';
+import GamePreview from '../settings/GamePreview';
+import { gameProfiles } from '../../settings/gameProfiles.mjs';
+import InstalledAppsBrowser from '../installed-apps/InstalledAppsBrowser';
+import ChatHistorySidebar from '../chat-history/ChatHistorySidebar';
+import { filterChatSessions } from '../../chat/chatHistoryModel.mjs';
 import '../settings/island-appearance.css';
-import '../../styles/settings/row-controls.css';
+import '../settings/game-optimization.css';
+import '../chat-history/chat-history.css';
 import './release110.css';
 
-function conversation(props, tr, en) {
-  const [question, reply] = props.langCode === 'tr' ? tr : en;
-  return <ChatScene {...props} example={{question, reply}}/>;
+function Sample({ appearance, langCode, expanded = false, left = 'Nothing', right = 'Nothing' }) {
+  return <div className="release-slots"><IslandSample
+    settings={{ ...appearance, islandStyle: 'Floating', leftOfRobo: left, rightOfRobo: right }}
+    langCode={langCode} expanded={expanded} numberFontIndex={0}/></div>;
 }
 
-export function WaSummaryScene(p) {
-  return conversation(p, ['WhatsApp mesajlarını özetle', 'Deniz saati üçe aldı. Ece sunumu hazırlıyor.'],
-    ['Summarize WhatsApp messages', 'Deniz moved the meeting to three. Ece is preparing the slides.']);
-}
-export function WaDraftScene(p) {
-  return conversation(p, ['Son WhatsApp mesajına cevap hazırla', 'Taslak: Üç bana da uyar. Görüşürüz!'],
-    ['Draft a reply to the last WhatsApp message', 'Draft: Three works for me too. See you then!']);
-}
-export function WaSelfScene(p) {
-  return conversation(p, ['WhatsApp’tan kendime süt al yaz', 'Not hazır. WhatsApp’ta kendini seç.'],
-    ['Write “Buy milk” to myself on WhatsApp', 'Note ready. Choose yourself in WhatsApp.']);
+export function RedesignScene(props) {
+  return <Sample {...props} expanded={props.step === 1}/>;
 }
 
-function Preference({langCode,step,field,value=true}) {
-  return <RealIslandShowcaseHost designWidth={570} designHeight={190} centered langCode={langCode}>
-    <div className="release-wa"><WhatsAppSettings tr={langCode==='tr'} only={field}
-      settings={{[field]:step ? value : false}} updateSetting={()=>{}}/></div>
-    <ShowcaseCursor x={value===true ? 513 : 410} y={96} clicking={step===1}/>
-  </RealIslandShowcaseHost>;
-}
-export function WaGroupsScene(p){return <Preference {...p} field="waGroups"/>}
-export function WaPrivateScene(p){return <Preference {...p} field="waPrivate"/>}
-export function WaCompactScene(p){return <Preference {...p} field="waCompact"/>}
-export function WaPriorityScene(p){return <Preference {...p} field="waPriority" value="Deniz"/>}
-export function WaMutedScene(p){return <Preference {...p} field="waMuted" value="Ece"/>}
-
-export function RestSlotsScene({appearance,langCode,step}){
-  return <div className="release-slots"><IslandSample settings={{...appearance,rightOfRobo:step?'Battery':'Nothing'}}
-    langCode={langCode} expanded={false} numberFontIndex={0}/></div>;
-}
-export function FocusPauseScene({appearance,langCode,step}){
-  return <RealIslandShowcaseHost langCode={langCode}>
-    <RealExpandedIsland {...appearance} langCode={langCode} blinkingEnabled={false}
-      overlay={<GuardPrompt appLabel="YouTube" secondsLeft={step?0:5} totalSec={5} leaveMin={15} langCode={langCode}/>}/>
-  </RealIslandShowcaseHost>;
-}
-export function GameHideScene(p){return <GameScene {...p}/>}
-export function ClockStyleScene(p){return <ControlCenterClockAppsScene {...p} step={2+p.step}/>}
-export function AlertStackScene(p){return <NotesCanvasPeekScene {...p} step={1+p.step}/>}
-export function QuickVolumeScene(p){return <ControlCenterClockAppsScene {...p}/>}
-export function AppsViewScene(p){return <ControlCenterClockAppsScene {...p} step={p.step?4:2}/>}
-export function ChatReturnScene(p){return <ChatScene {...p}/>}
-
-export function RecentJobsScene(p){return <AgentScene {...p}/>}
-
-export function LightClipsScene({appearance,langCode,step}){
+function IndicatorScene({ appearance, langCode, step, target }) {
   const tr = langCode === 'tr';
-  const clips = [{id:'agenda', time:'09:40', text:tr?'Toplantı gündemi':'Meeting agenda'}];
-  if (step) clips.unshift({id:'plan', time:'09:41', text:tr?'Cuma günü sunumu paylaş':'Share the slides on Friday'});
-  return <RealIslandShowcaseHost langCode={langCode}>
-    <RealExpandedIsland activeTab="clips" {...appearance} langCode={langCode}>
-      <ClipsTabView clips={clips} clipsFilter="all" t={createTranslator(langCode)}/>
-    </RealExpandedIsland>
+  const left = target === 'Date';
+  const value = step ? target : 'Nothing';
+  const label = left ? (tr ? 'Sol gösterge' : 'Left indicator') : (tr ? 'Sağ gösterge' : 'Right indicator');
+  return <RealIslandShowcaseHost designWidth={475} designHeight={240} centered langCode={langCode}>
+    <div className="island-appearance release-indicators">
+      <Sample appearance={appearance} langCode={langCode} left={left ? value : 'Date'} right={left ? 'Time' : value}/>
+      <div className="release-choices">
+        <strong>{label}</strong>
+        <Choices label={label} value={value} options={indicatorOptions(langCode)} select={() => {}}/>
+      </div>
+    </div>
   </RealIslandShowcaseHost>;
 }
 
+export function DateSlotScene(props) {
+  return <IndicatorScene {...props} target="Date"/>;
+}
 
+export function UnreadSlotScene(props) {
+  return <IndicatorScene {...props} target="Unread"/>;
+}
 
+export function GameProfilesScene({ appearance, langCode, step }) {
+  return <RealIslandShowcaseHost designWidth={550} designHeight={280} centered langCode={langCode}>
+    <div className="game-settings release-game">
+      <GamePreview settings={{ ...appearance, ...gameProfiles.balanced }} langCode={langCode}
+        scene={['desktop', 'game', 'brightness'][step]} select={() => {}}/>
+    </div>
+  </RealIslandShowcaseHost>;
+}
+
+const apps = ['Framer', 'Terminal', 'Notion', 'Obsidian'].map(name => ({ id: name, name, path: name + '.exe' }));
+
+export function AppsViewScene({ langCode, step }) {
+  return <RealIslandShowcaseHost designWidth={444} designHeight={234} centered langCode={langCode}>
+    <div className="release-apps">
+      <InstalledAppsBrowser installedApps={apps} installedAppsQuery={step ? 'Fra' : ''}
+        pinnedApps={step === 2 ? [apps[0]] : []} langCode={langCode}/>
+    </div>
+  </RealIslandShowcaseHost>;
+}
+
+export function ChatReturnScene({ langCode, step }) {
+  const tr = langCode === 'tr';
+  const sessions = ['text', 'voice'].map((source, i) => ({
+    id: source, sources: [source], items: [{ source }], lastTs: Date.now() - (i + 1) * 60000,
+    title: (tr ? ['Haftalık plan', 'Sunum provası'] : ['Weekly plan', 'Presentation rehearsal'])[i],
+    preview: (tr ? ['Pazartesi başlayalım.', 'İlk cümleyi tekrar edelim.'] : ['Let’s start Monday.', 'Let’s repeat the opening line.'])[i],
+  }));
+  const filter = step ? 'voice' : 'all';
+  return <RealIslandShowcaseHost designWidth={350} designHeight={340} centered langCode={langCode}>
+    <div className="release-chat">
+      <ChatHistorySidebar langCode={langCode} locale={tr ? 'tr-TR' : 'en-US'} totalSessionCount={sessions.length}
+        activeFilter={filter} groupedBuckets={[{ id: 'today', label: tr ? 'Bugün' : 'Today',
+          sessions: filterChatSessions(sessions, { filter }) }]}/>
+    </div>
+  </RealIslandShowcaseHost>;
+}

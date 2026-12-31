@@ -35,7 +35,7 @@
 .wn-controls .wn-replay { margin-left: auto; }
 .wn-controls button:hover, .wnp-nav button:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
 .wn-controls button:active, .wnp-nav button:active { transform: scale(.97); }
-.wn-player button[aria-pressed=true], .wnp-nav button[aria-current=true] {
+.wn-player .wn-controls button[aria-pressed=true], .wnp-nav button[aria-current=true] {
   color: #17191e;
   background: #f5f6f8;
 }

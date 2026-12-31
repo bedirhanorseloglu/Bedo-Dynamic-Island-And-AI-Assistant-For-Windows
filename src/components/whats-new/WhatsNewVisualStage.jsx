@@ -9,7 +9,9 @@ import * as legacy from './ReleaseLegacyRealScenes';
 import * as archive from './ReleaseArchiveScenes';
 import './preview-player.css';
 
-const scenes = { ...update, ...current, ...legacy, ...archive };
+import * as patch from './Release111Scenes';
+
+const scenes = { ...patch, ...update, ...current, ...legacy, ...archive };
 
 export default function WhatsNewVisualStage(props) {
   return <PreviewPlayer key={props.preset} {...props} />;
