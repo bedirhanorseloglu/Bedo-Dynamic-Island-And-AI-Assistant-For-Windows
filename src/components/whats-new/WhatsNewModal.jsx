@@ -96,8 +96,8 @@ export function WhatsNewShowcaseCard({
       {/* Single clean animated hero stage using user's Bedo */}
       <WhatsNewVisualStage
         preset={activeItem.preset}
-        outfit={resolvedRobo.outfit}
-        seasonalOutfits={resolvedRobo.seasonalOutfits}
+        appearance={resolvedRobo}
+        langCode={langCode}
       />
 
       {/* Minimal centered Apple typography */}
@@ -221,40 +221,4 @@ export default function WhatsNewModal({
   );
 }
 
-export function WhatsNewPage({
-  releases = [],
-  langCode = 'tr',
-  roboAppearance,
-  onNavigateTab,
-}) {
-  const [selectedVer, setSelectedVer] = useState(releases[0]?.version || '');
-  const activeRelease =
-    releases.find((r) => r.version === selectedVer) || releases[0] || null;
-
-  return (
-    <div className="settings-page-body wn-page-wrap">
-      {releases.length > 1 && (
-        <div className="wn-version-switcher">
-          {releases.map((rel) => (
-            <button
-              key={rel.version}
-              type="button"
-              className={`wn-ver-chip ${activeRelease?.version === rel.version ? 'is-active' : ''}`}
-              onClick={() => setSelectedVer(rel.version)}
-            >
-              {rel.version}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <WhatsNewShowcaseCard
-        release={activeRelease}
-        langCode={langCode}
-        roboAppearance={roboAppearance}
-        isModal={false}
-        onNavigateTab={onNavigateTab}
-      />
-    </div>
-  );
-}
+export { default as WhatsNewPage } from './WhatsNewPage';

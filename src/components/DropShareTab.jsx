@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen, Image as ImageIcon, File as FileIcon, Plus, QrCode, Smartphone, Trash2, UploadCloud, X } from 'lucide-react';
+import { Check, FolderOpen, Image as ImageIcon, File as FileIcon, Plus, QrCode, Smartphone, Trash2, UploadCloud, X } from 'lucide-react';
+import { useDropShelf } from './drop/useDropShelf';
 import { generateQrMatrix } from '../qrGenerator';
 import { useI18n } from '../i18n';
 
@@ -27,7 +28,7 @@ function buildQrSvgPath(matrix) {
 
 export default function DropShareTab() {
   const { t } = useI18n();
-  const [files, setFiles] = useState([]);
+  const { files, setFiles, received, settle } = useDropShelf();
   const [shareStatus, setShareStatus] = useState({ running: false, url: '', lanIp: '', port: 0 });
   const [isDragOver, setIsDragOver] = useState(false);
   const [busyToggle, setBusyToggle] = useState(false);
@@ -36,9 +37,6 @@ export default function DropShareTab() {
 
   useEffect(() => {
     let active = true;
-    window.twocode?.getDropShelf?.().then((list) => {
-      if (active && Array.isArray(list)) setFiles(list);
-    });
     window.twocode?.getDropShareStatus?.().then(async (st) => {
       if (!active) return;
       if (st?.running) {
@@ -48,12 +46,8 @@ export default function DropShareTab() {
         if (active && started) setShareStatus(started);
       }
     });
-    const unsub = window.twocode?.onDropShelfUpdate?.((list) => {
-      if (Array.isArray(list)) setFiles(list);
-    });
     return () => {
       active = false;
-      if (unsub) unsub();
     };
   }, []);
 
@@ -106,17 +100,21 @@ export default function DropShareTab() {
 
   return (
     <div
-      className={`drop-share-view ${isDragOver ? 'is-drag-over' : ''}`}
+      className={`drop-share-view ${isDragOver ? 'is-drag-over' : received ? 'has-received' : ''}`}
       onDragEnter={(e) => {
         if (!e.dataTransfer?.types?.includes('Files')) return;
         e.preventDefault();
         dragDepthRef.current += 1;
+        if (!isDragOver && received) settle();
         setIsDragOver(true);
       }}
       onDragOver={(e) => {
         if (!e.dataTransfer?.types?.includes('Files')) return;
         e.preventDefault();
-        if (!isDragOver) setIsDragOver(true);
+        if (!isDragOver) {
+          if (received) settle();
+          setIsDragOver(true);
+        }
       }}
       onDragLeave={(e) => {
         if (!e.dataTransfer?.types?.includes('Files')) return;
@@ -177,7 +175,7 @@ export default function DropShareTab() {
             <span className="drop-empty-pulse">
               <UploadCloud size={24} strokeWidth={1.7} />
             </span>
-            <span className="drop-empty-title">{t('drop.dragOrSelect')}</span>
+            <span className="drop-empty-title">{t(isDragOver ? 'drop.release' : 'drop.dragOrSelect')}</span>
             <span className="drop-empty-sub">{t('drop.dragHint')}</span>
           </button>
         ) : (
@@ -194,6 +192,11 @@ export default function DropShareTab() {
                   title={t('drop.dragAllTitle')}
                 >
                   {files.length}
+                </span>
+                <span className="drop-feedback" role="status">
+                  {isDragOver ? t('drop.release') : received && (
+                    <><Check size={13} strokeWidth={2.5} aria-hidden="true" />{t('drop.added')}</>
+                  )}
                 </span>
               </div>
               <div className="drop-header-actions">
@@ -230,7 +233,7 @@ export default function DropShareTab() {
                   return (
                     <div
                       key={item.id}
-                      className="drop-item-row"
+                      className={`drop-item-row ${received === item.id ? 'is-new' : ''}`}
                       style={{ animationDelay: `${Math.min(idx * 35, 180)}ms` }}
                       draggable
                       onDragStart={(e) => {

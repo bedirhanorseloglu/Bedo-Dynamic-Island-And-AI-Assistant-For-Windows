@@ -5,6 +5,7 @@ import './typography.css';
 import { initializeTypography } from './typography';
 import { initializeTheme, readStoredTheme } from './theme/theme';
 import { createTranslator } from './i18n';
+import { recoverMissingChunk } from './renderer/chunkRecovery.mjs';
 
 const App = lazy(() => import('./App'));
 const SettingsApp = lazy(() => import('./SettingsApp'));
@@ -30,6 +31,7 @@ class GlobalErrorBoundary extends React.Component {
     return { hasError: true, error };
   }
   componentDidCatch(error, errorInfo) {
+    if (recoverMissingChunk(error, window)) return;
     console.error('[REACT RENDER CRASH]', error, errorInfo);
   }
   render() {

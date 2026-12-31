@@ -1,0 +1,37 @@
+.agenda-tab-view.planner {position:relative}
+.planner .plan-menu-trigger {
+  display:flex; align-items:center; justify-content:space-between; gap:3px;
+  min-width:0; padding:6px 7px; font-size:11px; font-weight:500;
+  border:1px solid #8883; border-radius:9px; color:inherit; background:#8881;
+  cursor:pointer;
+}
+.plan-menu-trigger span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.plan-menu-trigger svg {flex:none; opacity:.72}
+.planner .plan-menu-trigger:hover {background:#8882}
+.planner .plan-menu-trigger:focus-visible {outline:1px solid var(--calendar-ink);outline-offset:1px}
+.planner .plan-menu {
+  position:absolute; z-index:10; box-sizing:border-box;
+  width:132px; padding:4px; border-radius:14px; overflow:auto; overscroll-behavior:contain;
+  color:#f5f6f9; border:1px solid #ffffff24;
+  background:linear-gradient(150deg,#ffffff0d,transparent 60%),rgb(23 25 31 / 97%);
+  backdrop-filter:blur(calc(20px * var(--glass-density, 1))) saturate(145%); scrollbar-width:none;
+  box-shadow:0 6px 18px #0003,inset 0 1px #ffffff0f;
+}
+:root[data-theme=light] .planner .plan-menu {
+  color:#17202e; background:rgb(250 251 255 / 97%); border-color:#ffffffc9;
+  box-shadow:0 5px 16px #15203222,inset 0 0 0 1px #13203609;
+}
+.plan-menu [role=option] {
+  display:flex; align-items:center; position:relative; height:23px; padding-left:24px;
+  font-size:11.5px; font-weight:500; letter-spacing:-.015em; cursor:pointer;
+  border-radius:9px;
+}
+.plan-menu [role=option] svg {position:absolute;left:6px}
+.plan-menu [aria-selected=true] {font-weight:650;color:var(--calendar-ink)}
+.plan-menu [role=option].is-current {background:color-mix(in srgb,var(--calendar-ambient) 20%,transparent)}
+@media (prefers-reduced-motion:no-preference) {
+  .plan-menu {animation:plan-menu-in 160ms cubic-bezier(.22,1,.36,1)}
+  .plan-menu-trigger {transition:background .18s}
+  .plan-menu [role=option] {transition:background .1s}
+}
+@keyframes plan-menu-in {from{scale:.965;opacity:0}}

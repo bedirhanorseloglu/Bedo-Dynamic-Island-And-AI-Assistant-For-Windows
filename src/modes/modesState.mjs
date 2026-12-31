@@ -1,3 +1,4 @@
+import { guardTerms, uniqueTargets } from '../focus/guardTargets.mjs';
 export const MODES_STORAGE_KEY = 'twocode-mode-preferences';
 export const DEFAULT_MODE_ID = 'normal';
 
@@ -300,27 +301,8 @@ export function planModeTransition(prevEffects, nextEffects, runtime = {}, owned
 }
 
 function collectUniqueFocusGuardTargets(focusGuardApps, focusGuardCustom) {
-  const seen = new Set();
-  const list = [];
-  const pushUnique = (item) => {
-    const label = String(item || '').trim();
-    if (!label) return;
-    const key = label.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    list.push(label);
-  };
-
-  if (Array.isArray(focusGuardApps)) {
-    for (const app of focusGuardApps) pushUnique(app);
-  }
-  if (typeof focusGuardCustom === 'string' && focusGuardCustom.trim()) {
-    for (const term of focusGuardCustom.split(',')) {
-      if (term.trim().length >= 2) pushUnique(term);
-    }
-  }
-
-  return list;
+  const apps = Array.isArray(focusGuardApps) ? focusGuardApps : [];
+  return uniqueTargets([...apps, ...guardTerms(focusGuardCustom)]);
 }
 
 export function countFocusGuardTargets(focusGuardApps, focusGuardCustom) {

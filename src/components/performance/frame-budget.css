@@ -80,11 +80,6 @@ body.is-resting-idle .layer-idle .robo-charge-battery-fill {
   transform: scaleX(1);
 }
 
-/* Optical balance when compact-right soundwave is commented out */
-.layer-music-bar:not(:has(.compact-right)) .compact-center {
-  padding: 0 10px 0 8px;
-}
-
 /* 3. Frame-Paced Equalizer Bars (30 FPS VSync-aligned via `--eq-bar-1..4` instead of
       240 FPS continuous CSS keyframes). */
 .layer-music-bar .soundwave.playing span,
@@ -120,27 +115,7 @@ body .robo-eyes-wrap.is-charging:not([class*="reaction-"]):not(.poke-boop):not(.
   opacity: 1;
 }
 
-.notif-toast-ambient,
 .notif-panel-ambient-glow {
   animation: none !important;
   opacity: 0.9;
 }
-
-/* 5. Perf tab dGPU sleeping state (distinct from Eco disabled state, dark + light themes) */
-.perf-dgpu.is-sleeping .perf-label {
-  color: #a5b4fc;
-}
-
-.perf-dgpu.is-sleeping .perf-value {
-  color: rgba(224, 231, 255, 0.78);
-  font-size: 15px;
-}
-
-:root[data-theme="light"] .perf-dgpu.is-sleeping .perf-label {
-  color: #4f46e5;
-}
-
-:root[data-theme="light"] .perf-dgpu.is-sleeping .perf-value {
-  color: rgba(30, 41, 59, 0.74);
-}
-

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Calendar, ChevronRight, FileText, Music2, Pause, Play } from 'lucide-react';
+import BedoLogoMark from '../BedoLogoMark';
 import RoboEyes from '../../RoboEyes';
 import {
   formatClockTimer,
@@ -59,21 +60,15 @@ export default function GridHomeLayout({
     <div className="home-grid-layout">
       {/* 1. Media Widget */}
       <div
-        className="bento-widget"
+        className="bento-widget bento-media"
         onClick={onOpenMusic}
         title={t('home.openMusicView')}
       >
-        {currentMedia?.thumbnail && (
-          <div
-            className="bento-widget-bg-art"
-            style={{ backgroundImage: `url(${currentMedia.thumbnail})` }}
-          />
-        )}
         {currentMedia?.thumbnail ? (
           <img src={currentMedia.thumbnail} alt="" className="bento-media-cover" />
         ) : (
           <div className="bento-media-cover is-empty">
-            <Music2 size={17} strokeWidth={1.9} />
+            <Music2 size={32} strokeWidth={1.9} />
           </div>
         )}
         <div className="bento-widget-inner">
@@ -90,8 +85,8 @@ export default function GridHomeLayout({
         <button
           type="button"
           className="bento-action-btn"
-          onClick={onTogglePlayPause}
-          aria-label="Play or Pause"
+          onClick={(event) => { event.stopPropagation(); onTogglePlayPause?.(event); }}
+          aria-label={t('home.playOrPause')}
         >
           {currentMedia?.isPlaying ? (
             <Pause size={12} fill="currentColor" strokeWidth={2.2} />
@@ -103,7 +98,7 @@ export default function GridHomeLayout({
 
       {/* 2. Focus Widget */}
       <div
-        className="bento-widget"
+        className="bento-widget bento-focus"
         onClick={onOpenTimer}
         title={t('home.openFocusTimer')}
       >
@@ -153,12 +148,12 @@ export default function GridHomeLayout({
 
       {/* 3. Bedo Widget (Personalized RoboEyes) */}
       <div
-        className="bento-widget"
+        className="bento-widget bento-bedo"
         onClick={onOpenBedo}
         title="Bedo"
       >
         <div className="bento-bedo-orb" aria-hidden="true">
-          <RoboEyes
+          {!documentVisible ? <BedoLogoMark appearance={islandSettings} size={34} /> : <RoboEyes
             mood={bedoStatus?.paused ? 'sleepy' : roboMood}
             reaction={roboReaction}
             micLevel={bedoMicLevel}
@@ -168,11 +163,11 @@ export default function GridHomeLayout({
             blinkingEnabled={islandSettings?.blinkingEnabled !== false}
             outfit={islandSettings?.outfit || 'None'}
             seasonalOutfits={Boolean(islandSettings?.seasonalOutfits)}
+            countryCode={islandSettings?.countryCode || 'AUTO'}
             active={documentVisible && islandMode === 'expanded'}
-          />
+          />}
         </div>
         <div className="bento-widget-inner">
-          <span className="bento-kicker">{t('carousel.robo')}</span>
           <strong className="bento-title">Bedo</strong>
           <span className="bento-sub">{bedoLabel}</span>
         </div>
@@ -181,7 +176,7 @@ export default function GridHomeLayout({
 
       {/* 4. Smart Agenda / Note Widget */}
       <div
-        className="bento-widget"
+        className="bento-widget bento-schedule"
         onClick={handleFourthCardClick}
         title={smartCard.kind === 'note' ? t('carousel.note') : t('carousel.agenda')}
       >
@@ -204,14 +199,14 @@ export default function GridHomeLayout({
           <span className="bento-sub">
             {smartCard.kind === 'agenda'
               ? (smartCard.isToday
-                ? `${langCode === 'tr' ? 'Bugün' : 'Today'} · ${smartCard.subtitle}`
+                ? `${langCode === 'tr' ? 'Bugün' : 'Today'}  ${smartCard.subtitle}`
                 : (() => {
                   const formattedDate = formatCalendarDate(
                     smartCard.event?._dateKey || smartCard.event?.date,
                     { lang: langCode, now }
                   );
                   const eventTime = String(smartCard.event?.time || '').trim();
-                  return eventTime ? `${formattedDate} · ${eventTime}` : formattedDate;
+                  return eventTime ? `${formattedDate}  ${eventTime}` : formattedDate;
                 })())
               : smartCard.kind === 'note'
                 ? (langCode === 'tr' ? 'Son not' : 'Latest note')

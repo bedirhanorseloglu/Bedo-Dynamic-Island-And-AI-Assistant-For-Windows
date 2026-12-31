@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useId, useState } from 'react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { Clock, Hash, Palette, Pipette, RotateCcw, Type } from 'lucide-react';
 import {
   CLOCK_FONT_OPTIONS,
@@ -12,7 +12,7 @@ import {
   CLOCK_COLOR_PRESETS,
   CLOCK_CUSTOMIZER_TABS,
   formatActiveTabSummary,
-  getNextClockFontIndex,
+  getPickerIndex,
   isClockCustomized,
   normalizeCustomizerTab,
   resolveClockColorSelection,
@@ -45,6 +45,8 @@ export default function ClockCustomizerPanel({
   onDone,
   t,
 }) {
+  const panelId = useId();
+  const reduced = useReducedMotion();
   const [activeTab, setActiveTab] = useState('numeral');
   const currentTab = normalizeCustomizerTab(activeTab);
 
@@ -80,32 +82,18 @@ export default function ClockCustomizerPanel({
     t,
   });
 
-  const handleTabKeyDown = (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const navigate = (event, select) => {
+    const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+    const index = getPickerIndex(event.key, buttons.indexOf(event.target), buttons.length);
+    if (index === null) return;
     event.preventDefault();
-    const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const idx = CLOCK_CUSTOMIZER_TABS.indexOf(currentTab);
-    const nextIdx = getNextClockFontIndex(idx, delta, CLOCK_CUSTOMIZER_TABS.length);
-    setActiveTab(CLOCK_CUSTOMIZER_TABS[nextIdx]);
-  };
-
-  const handleFontKeyDown = (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const nextIdx = getNextClockFontIndex(clockFontIndex, delta, CLOCK_FONT_OPTIONS.length);
-    onSelectFont?.(nextIdx);
-  };
-
-  const handleTextFontKeyDown = (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const nextIdx = getNextClockFontIndex(textFontIndex, delta, TEXT_FONT_OPTIONS.length);
-    onSelectTextFont?.(nextIdx);
+    event.stopPropagation();
+    buttons[index].focus({ preventScroll: true });
+    select?.(index);
   };
 
   return (
+    <LayoutGroup id={panelId}>
     <div
       className="clock-customizer-panel"
       role="region"
@@ -116,7 +104,7 @@ export default function ClockCustomizerPanel({
           className="cc-tab-bar"
           role="tablist"
           aria-label={t('customizer.panelAria')}
-          onKeyDown={handleTabKeyDown}
+          onKeyDown={event => navigate(event, index => setActiveTab(CLOCK_CUSTOMIZER_TABS[index]))}
         >
           {TAB_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -126,6 +114,8 @@ export default function ClockCustomizerPanel({
                 key={item.id}
                 type="button"
                 role="tab"
+                id={panelId + item.id}
+                tabIndex={isActive ? 0 : -1}
                 aria-selected={isActive}
                 className={`cc-tab-btn ${isActive ? 'is-active' : ''}`}
                 onClick={() => setActiveTab(item.id)}
@@ -134,7 +124,7 @@ export default function ClockCustomizerPanel({
                   <motion.span
                     layoutId="clock-customizer-tab-pill"
                     className="cc-tab-active-pill"
-                    transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+                    transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 36 }}
                     aria-hidden="true"
                   />
                 )}
@@ -147,32 +137,21 @@ export default function ClockCustomizerPanel({
           })}
         </div>
 
-        <span
-          className="cc-header-status"
-          title={summaryText}
-          style={
-            currentTab === 'text'
-              ? { fontFamily: activeTextFont.family }
-              : currentTab === 'numeral'
-                ? { fontFamily: activeFont.family }
-                : undefined
-          }
-        >
-          {summaryText}
+        <span className="cc-header-status" title={summaryText}>
+          {currentTab === 'numeral' ? activeFont.name : summaryText}
         </span>
 
         <div className="cc-header-actions">
-          {customized && (
-            <button
+          <button
               type="button"
+              disabled={!customized}
               className="cc-reset-btn"
               onClick={onResetAll}
               title={t('customizer.resetAll')}
               aria-label={t('customizer.resetAll')}
             >
               <RotateCcw size={12} strokeWidth={2.1} />
-            </button>
-          )}
+          </button>
           <button
             type="button"
             className="cc-done-btn"
@@ -184,18 +163,20 @@ export default function ClockCustomizerPanel({
       </div>
 
       <div className="cc-stage">
-        <AnimatePresence mode="wait" initial={false}>
-          {currentTab === 'numeral' && (
-            <motion.div
-              key="numeral"
-              role="tabpanel"
-              className="cc-pane cc-pane-font"
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="cc-font-grid" onKeyDown={handleFontKeyDown}>
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={currentTab}
+            role="tabpanel"
+            aria-labelledby={panelId + currentTab}
+            className="cc-pane"
+            initial={{ opacity: 0, y: reduced ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduced ? 0 : -4, pointerEvents: 'none' }}
+            transition={{ duration: reduced ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+          {currentTab === "numeral" && (
+            <>
+              <div className="cc-font-grid" onKeyDown={event => navigate(event, onSelectFont)}>
                 {CLOCK_FONT_OPTIONS.map((font, idx) => {
                   const isSelected = clockFontIndex === idx;
                   return (
@@ -210,6 +191,7 @@ export default function ClockCustomizerPanel({
                       }}
                       title={font.name}
                       aria-label={font.name}
+                      tabIndex={isSelected ? 0 : -1}
                       aria-pressed={isSelected}
                       onClick={() => onSelectFont?.(idx)}
                     >
@@ -229,6 +211,7 @@ export default function ClockCustomizerPanel({
                   max="100"
                   step="1"
                   value={clockSizePercent}
+                  aria-valuetext={clockSizePercent + "%"}
                   style={{ '--clock-slider-fill': `${clockSizePercent}%` }}
                   onChange={(event) => onChangeSizePercent?.(normalizeClockSizePercent(event.target.value))}
                   className="cc-size-slider"
@@ -244,20 +227,12 @@ export default function ClockCustomizerPanel({
                   {clockSizePercent}%
                 </button>
               </div>
-            </motion.div>
+            </>
           )}
 
-          {currentTab === 'text' && (
-            <motion.div
-              key="text"
-              role="tabpanel"
-              className="cc-pane cc-pane-text-font"
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="cc-text-font-grid" onKeyDown={handleTextFontKeyDown}>
+          {currentTab === "text" && (
+            <>
+              <div className="cc-text-font-grid" onKeyDown={event => navigate(event, onSelectTextFont)}>
                 {TEXT_FONT_OPTIONS.map((font, idx) => {
                   const isSelected = textFontIndex === idx;
                   return (
@@ -268,6 +243,7 @@ export default function ClockCustomizerPanel({
                       style={{ fontFamily: font.family }}
                       title={font.name}
                       aria-label={font.name}
+                      tabIndex={isSelected ? 0 : -1}
                       aria-pressed={isSelected}
                       onClick={() => onSelectTextFont?.(idx)}
                     >
@@ -277,19 +253,11 @@ export default function ClockCustomizerPanel({
                   );
                 })}
               </div>
-            </motion.div>
+            </>
           )}
 
-          {currentTab === 'color' && (
-            <motion.div
-              key="color"
-              role="tabpanel"
-              className="cc-pane cc-pane-color"
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-            >
+          {currentTab === "color" && (
+            <>
               <button
                 type="button"
                 className={`cc-adaptive-btn ${colorSelection.mode === 'adaptive' ? 'is-selected' : ''}`}
@@ -343,27 +311,21 @@ export default function ClockCustomizerPanel({
                 </span>
                 <span>{t('customizer.customShort')}</span>
               </label>
-            </motion.div>
+            </>
           )}
 
-          {currentTab === 'format' && (
-            <motion.div
-              key="format"
-              role="tabpanel"
-              className="cc-pane cc-pane-format"
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-            >
+          {currentTab === "format" && (
+            <>
               <div
                 className="cc-format-grid"
                 role="radiogroup"
+                onKeyDown={event => navigate(event, index => onChangeClock24Hour?.(index === 0))}
                 aria-label={t('customizer.clockFormat')}
               >
                 <button
                   type="button"
                   role="radio"
+                  tabIndex={clock24Hour ? 0 : -1}
                   aria-checked={clock24Hour}
                   className={`cc-format-tile ${clock24Hour ? 'is-selected' : ''}`}
                   onClick={() => onChangeClock24Hour?.(true)}
@@ -371,7 +333,7 @@ export default function ClockCustomizerPanel({
                   <span className="cc-format-tile-label">{t('customizer.24h')}</span>
                   <span
                     className="cc-format-tile-preview"
-                    style={{ fontFamily: activeFont.fontFamily }}
+                    style={{ fontFamily: activeFont.family }}
                   >
                     18:30
                   </span>
@@ -379,6 +341,7 @@ export default function ClockCustomizerPanel({
                 <button
                   type="button"
                   role="radio"
+                  tabIndex={clock24Hour ? -1 : 0}
                   aria-checked={!clock24Hour}
                   className={`cc-format-tile ${!clock24Hour ? 'is-selected' : ''}`}
                   onClick={() => onChangeClock24Hour?.(false)}
@@ -386,16 +349,18 @@ export default function ClockCustomizerPanel({
                   <span className="cc-format-tile-label">{t('customizer.12h')}</span>
                   <span
                     className="cc-format-tile-preview"
-                    style={{ fontFamily: activeFont.fontFamily }}
+                    style={{ fontFamily: activeFont.family }}
                   >
                     6:30 PM
                   </span>
                 </button>
               </div>
-            </motion.div>
+            </>
           )}
+          </motion.div>
         </AnimatePresence>
       </div>
     </div>
+    </LayoutGroup>
   );
 }

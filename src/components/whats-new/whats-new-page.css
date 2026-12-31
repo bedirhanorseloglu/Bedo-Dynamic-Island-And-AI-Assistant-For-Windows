@@ -1,0 +1,129 @@
+.settings-page-body.wnp-page {
+  --wnp-glass: color-mix(in srgb, currentColor 7%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  container-type: inline-size;
+  text-align: left;
+  padding-bottom: 28px;
+}
+.wnp-page > * { width: min(100%, 900px); margin-inline: auto; }
+.wnp-nav, .wnp-toolbar, .wnp-toolbar nav, .wnp-toolbar button,
+.wnp-caption button, .wnp-caption summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wnp-toolbar {
+  position: relative;
+  z-index: 2;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.wnp-toolbar button, .wnp-caption button, .wnp-caption summary {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  padding: 7px 9px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .16s ease;
+}
+.wnp-toolbar button:disabled { opacity: .3; cursor: default; }
+.wnp-toolbar button:enabled:hover, .wnp-toolbar button[aria-expanded=true],
+.wnp-caption button:hover, .wnp-caption summary:hover { background: var(--wnp-glass); }
+.wnp-toolbar time { opacity: .55; font-size: 13px; }
+.wnp-toolbar nav { margin-left: auto; gap: 0; }
+.wnp-toolbar nav > button { padding: 7px; border-radius: 50%; }
+.wnp-toolbar nav .wnp-picker > button { font-size: 13px; }
+.wnp-picker { position: relative; }
+.wnp-toolbar > .wnp-picker { margin-left: -7px; }
+.wnp-picker > button svg { opacity: .65; }
+.wnp-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 7px;
+  width: max-content;
+  max-width: min(350px, 88cqw);
+  max-height: min(300px, 44vh);
+  overflow-y: auto;
+  padding: 5px;
+  background: rgba(28,30,36,.92);
+  backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 17px;
+  box-shadow: 0 14px 38px #0003;
+}
+.wnp-picker.is-end .wnp-options { left: auto; right: -30px; }
+.wnp-options button {
+  font-size: 13px;
+  padding: 10px 12px;
+  text-align: left;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+}
+.wnp-options svg { flex: none; }
+.wnp-options button[aria-current=true] { background: var(--wnp-glass); }
+[data-theme=light] .wnp-options { background: rgba(250,250,252,.94); }
+
+.wnp-page .wn-controls {
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px auto 0;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--wnp-glass);
+  border-radius: 19px;
+}
+.wnp-page .wn-controls button {
+  border: 0;
+  padding: 7px 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  opacity: .68;
+}
+.wnp-page .wn-controls button:hover { opacity: 1; }
+.wnp-page .wn-player .wn-controls button[aria-pressed=true] {
+  opacity: 1;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff15, 0 1px 4px #0002;
+}
+:root[data-theme=light] .wnp-page .wn-player .wn-controls button[aria-pressed=true] { background: white; }
+.wnp-page .wn-controls .wn-replay { margin: 0; padding: 8px 10px; }
+.wnp-page .wn-replay span { display: none; }
+
+.wnp-page .wnp-caption {
+  max-width: 580px;
+  text-align: center;
+  text-wrap: balance;
+  padding-top: 5px;
+}
+.wnp-caption h2 { margin: 0; font-size: clamp(21px, 3.8cqw, 29px); line-height: 1.2; letter-spacing: -.035em; }
+.wnp-caption p { margin: 8px 0; font-size: 15px; line-height: 1.46; opacity: .68; }
+.wnp-caption button, .wnp-caption summary { margin: auto; width: fit-content; font-size: 13px; }
+.wnp-caption summary { list-style: none; }
+.wnp-caption details[open] svg { transform: rotate(180deg); }
+.wnp-caption ol { margin: 12px auto; padding-left: 24px; text-align: left; font-size: 14px; line-height: 1.6; opacity: .8; }
+@container (max-width: 410px) {
+  .wnp-toolbar time { display: none; }
+  .wnp-page .wn-controls button { padding-inline: 8px; }
+}
+@media (max-height: 740px) {
+  .settings-page-body.wnp-page { gap: 10px; padding-block: 12px; }
+  .wnp-page .wn-player .wn-stage { height: clamp(228px, 38vh, 280px); }
+  .wnp-page .wnp-caption { padding-top: 0; }
+  .wnp-page .wn-controls { margin-top: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wnp-caption, .wnp-options, .wnp-page .wn-stage {
+    animation: wnp-arrive .24s cubic-bezier(.22,1,.36,1);
+  }
+  @keyframes wnp-arrive { from { opacity: 0; transform: translateY(4px); } }
+}

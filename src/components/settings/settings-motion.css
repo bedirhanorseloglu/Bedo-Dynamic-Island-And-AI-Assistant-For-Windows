@@ -1,0 +1,101 @@
+.settings-sidebar .sidebar-scroll-nav {
+  position: relative;
+  overflow-x: hidden;
+}
+.twocode-settings-window .settings-sidebar .sidebar-nav-btn {
+  position: relative;
+  isolation: isolate;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+:root .twocode-settings-window .settings-sidebar .sidebar-nav-btn.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.sidebar-nav-btn.active::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(170deg, #ffffff1e, #ffffff12);
+  box-shadow: inset 0 1px 0 #ffffff18, inset 0 0 0 1px #ffffff10;
+}
+:root[data-theme="light"] .sidebar-nav-btn.active::before {
+  background: linear-gradient(170deg, #ffffffd9, #ffffff80);
+  box-shadow: inset 0 1px #fff, 0 2px 6px #0f172a10;
+}
+
+.twocode-settings-window .settings-switch.on { justify-content: flex-start; }
+.twocode-settings-window .settings-switch i {
+  transform: translateX(0);
+  box-shadow: 0 1px 3px #0003;
+}
+.twocode-settings-window .settings-switch.on i { transform: translateX(18px); }
+.twocode-settings-window :is(.sidebar-nav-btn, .settings-switch, .seg-choice-btn, .bedo-theme-seg-btn):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.twocode-settings-window .sidebar-nav-btn:focus-visible { outline-offset: -2px; }
+
+.twocode-settings-window :is(.settings-language, .bedo-theme-segmented) {
+  position: relative;
+  display: inline-grid;
+  isolation: isolate;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0;
+  padding: 3px;
+  border: 1px solid #929cb433;
+  border-radius: 13px;
+  background: #929cb417;
+  flex: none;
+}
+.twocode-settings-window :is(.settings-language, .bedo-theme-segmented)::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: 9px;
+  pointer-events: none;
+  background: linear-gradient(165deg, #ffffff2a, #ffffff18);
+  box-shadow: inset 0 1px #ffffff30, 0 1px 4px #0002;
+  z-index: -1;
+}
+:root[data-theme="light"] .twocode-settings-window :is(.settings-language, .bedo-theme-segmented)::before {
+  background: #fffffff0;
+  box-shadow: inset 0 1px white, 0 1px 5px #0f172a20;
+}
+.twocode-settings-window :is(.settings-language, .bedo-theme-segmented):has(> button:last-child[aria-pressed=true])::before {
+  transform: translateX(100%);
+}
+:root .twocode-settings-window :is(.settings-language, .bedo-theme-segmented) > button[aria-pressed] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  justify-content: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+:root .twocode-settings-window :is(.settings-language, .bedo-theme-segmented) > button[aria-pressed=true] {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .twocode-settings-window .settings-switch i {
+    transition: transform 230ms cubic-bezier(.2,.9,.25,1.1), background-color 160ms ease, scale 130ms ease;
+  }
+  .twocode-settings-window .settings-switch:enabled:active i { scale: .9; }
+  .twocode-settings-window :is(.settings-language, .bedo-theme-segmented)::before {
+    transition: transform 250ms cubic-bezier(.22,1,.36,1);
+  }
+  .twocode-settings-window .seg-choice-btn {
+    transition: color 150ms, background-color 150ms, border-color 150ms, scale 120ms;
+  }
+  .twocode-settings-window .seg-choice-btn:enabled:active { scale: .97; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .twocode-settings-window :is(.settings-switch, .sidebar-nav-btn, .seg-choice-btn, .bedo-theme-seg-btn) {
+    transition: none !important;
+  }
+}

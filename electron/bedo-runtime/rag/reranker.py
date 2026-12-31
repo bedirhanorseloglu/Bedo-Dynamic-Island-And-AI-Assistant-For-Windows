@@ -17,6 +17,7 @@ from typing import Protocol, Sequence
 
 from rag.config import RagConfig
 from rag.models import ScoredCandidate
+from rag.evidence import contains_phrase, distinct_passages, focused_excerpt
 from rag.text_utils import extract_key_phrases, lower_tr, tokenize_for_bm25
 
 
@@ -56,7 +57,7 @@ def _lexical_cross_attention_score(query: str, contextual_doc: str) -> float:
 
     phrase_bonus = 0.0
     for phr in extract_key_phrases(query):
-        if phr in doc_low:
+        if contains_phrase(doc_low, phr):
             phrase_bonus = min(0.20, phrase_bonus + 0.12)
 
     return min(1.0, 0.68 * coverage + 0.22 * proximity_ratio + phrase_bonus)
@@ -118,12 +119,13 @@ class CrossEncoderReranker:
         if not clean_q:
             return list(candidates[:limit])
 
-        docs = [c.chunk.contextual_text for c in candidates]
+        phrases = extract_key_phrases(clean_q)
         ce_probs: list[float] | None = None
 
         model = self._ensure_model()
         if model is not None:
             try:
+                docs = [focused_excerpt(clean_q, c.chunk.contextual_text, 1400) for c in candidates]
                 raw_logits = [float(s) for s in model.rerank(clean_q, docs)]
                 if len(raw_logits) == len(candidates):
                     ce_probs = [_sigmoid(logit) for logit in raw_logits]
@@ -141,6 +143,11 @@ class CrossEncoderReranker:
                 rerank_score = 0.52 * lex_cross + 0.48 * cand.dense_score
 
             final_score = 0.68 * rerank_score + 0.32 * cand.hybrid_score
+            if phrases:
+                doc = lower_tr(cand.chunk.contextual_text)
+                # Penalize misleading prefix collisions such as PRJ-42 vs PRJ-420.
+                if any(p in doc and not contains_phrase(doc, p) for p in phrases):
+                    final_score *= 0.45
             updated = ScoredCandidate(
                 chunk=cand.chunk,
                 dense_score=cand.dense_score,
@@ -153,5 +160,6 @@ class CrossEncoderReranker:
             )
             reranked.append(updated)
 
-        reranked.sort(key=lambda item: item.final_score, reverse=True)
-        return reranked[:limit]
+        reranked.sort(key=lambda item: (-item.final_score, item.chunk.metadata.source_path,
+                                        item.chunk.metadata.chunk_index))
+        return distinct_passages(reranked, limit)

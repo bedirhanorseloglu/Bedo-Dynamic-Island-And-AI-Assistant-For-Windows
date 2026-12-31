@@ -1,0 +1,153 @@
+/* ==========================================================================
+   1:1 REAL DYNAMIC ISLAND SHOWCASE HOST
+   Mounts actual Bedo production components inside a scaled desktop-edge
+   stage with optional Screen Studio-style cursor & click-ripple cues.
+   ========================================================================== */
+
+.ris-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 224px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 90% 65% at 50% -8%, rgba(96, 165, 250, 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 70% 50% at 50% 108%, rgba(var(--ris-ambient-rgb, 110, 142, 185), 0.16) 0%, transparent 70%),
+    linear-gradient(180deg, #0b0e16 0%, #070910 55%, #05070c 100%);
+  user-select: none;
+  pointer-events: none;
+}
+
+.ris-stage.is-centered {
+  align-items: center;
+}
+
+.ris-stage.is-light-backdrop {
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 0%, rgba(147, 197, 253, 0.34) 0%, transparent 64%),
+    linear-gradient(180deg, #eef2f8 0%, #dfe7f4 100%);
+}
+
+/* Subtle top screen bezel line so the Attached island feels anchored to a real display */
+.ris-stage::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 20%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.16) 80%,
+    transparent 100%
+  );
+  z-index: 30;
+  pointer-events: none;
+}
+
+.ris-scale-anchor {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.ris-stage.is-centered .ris-scale-anchor {
+  transform-origin: center center;
+}
+
+/* Ensure real island shell never inherits unintended SettingsApp styles */
+.ris-scale-anchor .notch-morph-shell {
+  font-family: var(--font-family-ui, 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+  color: #ffffff;
+  text-align: left;
+  --island-scale: 1;
+}
+
+/* Allow Control Center popover / depth stack to breathe outside the shell if needed */
+.ris-scale-anchor .notch-morph-shell.is-showcase-overflow {
+  overflow: visible;
+}
+
+.ris-scale-anchor .home-view {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Real expanded island chrome helpers */
+.ris-topbar-battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+
+
+/* ── Screen Studio-style Animated Pointer Cursor ──────────────────────────── */
+.ris-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 95;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
+.ris-cursor-ripple {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.82);
+  background: rgba(96, 165, 250, 0.22);
+  pointer-events: none;
+}
+
+/* Phase pill badge in bottom-right corner when a scene showcases multiple real UI views */
+.ris-scene-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ris-scene-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #60a5fa;
+}

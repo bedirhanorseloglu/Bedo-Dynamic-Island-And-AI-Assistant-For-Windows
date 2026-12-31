@@ -11,6 +11,7 @@ import {
 import ControlCenterVolumeSlider from '../volume/ControlCenterVolumeSlider.jsx';
 import { resolveUpdateTilePresentation } from './controlMenuState.mjs';
 import './control-center-menu.css';
+import './control-motion.css';
 
 /**
  * Apple Liquid Glass Control Center popover anchored under the topbar `•••` button.

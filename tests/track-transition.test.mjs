@@ -31,6 +31,21 @@ const TRACK_C = {
   thumbnail: 'https://example.com/c.jpg',
 };
 
+test('playback toggles during a skip do not restart the cover or reverse Bedo', () => {
+  let state = createTrackTransitionState(TRACK_A);
+  state = reduceTrackTransition(state, { type: 'SKIP_CLICK', direction: 'prev', nowMs: 100 });
+  state = reduceTrackTransition(state, { type: 'MEDIA_UPDATED', media: TRACK_B, nowMs: 180 });
+  const transition = state;
+  for (const isPlaying of [false, true, false]) {
+    state = reduceTrackTransition(state, {
+      type: 'MEDIA_UPDATED', media: { ...TRACK_B, isPlaying }, nowMs: 250,
+    });
+    assert.equal(state, transition);
+    assert.equal(state.direction, 'prev');
+    assert.equal(state.outgoingTrack.title, TRACK_A.title);
+  }
+});
+
 test('SKIP_CLICK enters anticipating phase with monotonic buttonKickId', () => {
   let state = createTrackTransitionState(TRACK_A);
   state = reduceTrackTransition(state, { type: 'SKIP_CLICK', direction: 'next', nowMs: 1000 });

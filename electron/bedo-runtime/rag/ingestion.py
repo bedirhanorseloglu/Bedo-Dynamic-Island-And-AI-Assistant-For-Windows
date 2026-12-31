@@ -69,6 +69,9 @@ def resolve_scope_roots(scope: str = "all", custom_roots: Sequence[Path] = ()) -
         expanded = Path(os.path.expandvars(os.path.expanduser(raw.strip('"').strip("'"))))
         if expanded.exists():
             return [expanded]
+        # A missing named path must never turn into a search of unrelated folders.
+        if expanded.is_absolute() or "/" in raw or "\\" in raw or expanded.suffix:
+            return []
 
     folders = _resolve_special_folders()
     home = Path.home()

@@ -38,12 +38,13 @@
 /* ==========================================================================
    1. DYNAMIC ISLAND MORPH SHELL (TRUE LIQUID GLASS + BOTTOM AMBIENT GRADIENT)
    ========================================================================== */
+.ris-stage.is-light-backdrop .notch-morph-shell,
 :root[data-theme="light"] .notch-morph-shell {
   --shell-border-tint: 15, 23, 42;
   --shell-liquid-sheen: linear-gradient(
     168deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.08) 26%,
+    rgba(255, 255, 255, calc(0.28 * var(--glass-density, 1))) 0%,
+    rgba(255, 255, 255, calc(0.08 * var(--glass-density, 1))) 26%,
     transparent 54%
   );
   --shell-liquid-body: linear-gradient(
@@ -53,17 +54,17 @@
     rgba(218, 228, 244, calc(var(--island-bg-opacity, 0.69) * 0.95)) 100%
   );
   background: var(--shell-liquid-sheen), var(--shell-liquid-body);
-  backdrop-filter: blur(28px) saturate(190%) brightness(1.1);
-  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.1);
+  backdrop-filter: blur(calc(28px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1))) brightness(1.1);
+  -webkit-backdrop-filter: blur(calc(28px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1))) brightness(1.1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.55),
-    0 12px 30px rgba(15, 23, 42, 0.16),
-    0 2px 8px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.55 * var(--glass-density, 1))),
+    0 12px 30px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1))),
+    0 2px 8px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell::before {
-  border-color: rgba(15, 23, 42, 0.14);
+  border-color: rgba(15, 23, 42, calc(0.14 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.style-floating::before {
@@ -73,13 +74,13 @@
 /* Idle Pill */
 :root[data-theme="light"] .notch-morph-shell.state-idle {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, calc(0.24 * var(--glass-density, 1))) 0%, transparent 60%),
     rgba(232, 239, 250, var(--island-bg-opacity, 0.69));
-  border-color: rgba(15, 23, 42, 0.15);
+  border-color: rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.78),
-    0 6px 18px rgba(15, 23, 42, 0.15),
-    0 1px 4px rgba(15, 23, 42, 0.08);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
+    0 6px 18px rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1))),
+    0 1px 4px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 /* Mini Progress Strip */
@@ -87,14 +88,14 @@
   background:
     radial-gradient(
       ellipse 88% 64% at 50% 112%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.42) 0%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.14) 52%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.42 * var(--glass-density, 1))) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.14 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 -1px 4px rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.28),
-    0 4px 14px rgba(15, 23, 42, 0.14);
+    inset 0 -1px 4px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.28 * var(--glass-density, 1))),
+    0 4px 14px rgba(15, 23, 42, calc(0.14 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .mini-progress-track {
@@ -112,15 +113,15 @@
   background:
     radial-gradient(
       ellipse 90% 56% at 50% 108%,
-      rgba(239, 68, 68, 0.34) 0%,
-      rgba(225, 29, 72, 0.12) 52%,
+      rgba(239, 68, 68, calc(0.34 * var(--glass-density, 1))) 0%,
+      rgba(225, 29, 72, calc(0.12 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
     rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    inset 0 -2px 12px rgba(239, 68, 68, 0.24),
-    0 12px 28px rgba(15, 23, 42, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
+    inset 0 -2px 12px rgba(239, 68, 68, calc(0.24 * var(--glass-density, 1))),
+    0 12px 28px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-battery.is-charging {
@@ -128,15 +129,15 @@
   background:
     radial-gradient(
       ellipse 90% 56% at 50% 108%,
-      rgba(16, 185, 129, 0.34) 0%,
-      rgba(16, 185, 129, 0.12) 52%,
+      rgba(16, 185, 129, calc(0.34 * var(--glass-density, 1))) 0%,
+      rgba(16, 185, 129, calc(0.12 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
     rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    inset 0 -2px 12px rgba(16, 185, 129, 0.24),
-    0 12px 28px rgba(15, 23, 42, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
+    inset 0 -2px 12px rgba(16, 185, 129, calc(0.24 * var(--glass-density, 1))),
+    0 12px 28px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1)));
 }
 
 /* HUD Shell (Volume, Brightness, G-Helper, Aura, Phone Upload) */
@@ -145,20 +146,20 @@
   background:
     radial-gradient(
       ellipse 90% 58% at 50% 110%,
-      rgba(var(--hud-accent), 0.36) 0%,
-      rgba(var(--hud-accent), 0.13) 50%,
+      rgba(var(--hud-accent), calc(0.36 * var(--glass-density, 1))) 0%,
+      rgba(var(--hud-accent), calc(0.13 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1.5px 8px rgba(var(--hud-accent), 0.24),
-    0 10px 26px rgba(15, 23, 42, 0.16),
-    0 2px 6px rgba(15, 23, 42, 0.07);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(var(--hud-accent), calc(0.24 * var(--glass-density, 1))),
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1))),
+    0 2px 6px rgba(15, 23, 42, calc(0.07 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-hud:has(.cat-mode) {
-  border-color: color-mix(in srgb, var(--hud-mode-color, #2563eb) 34%, rgba(15, 23, 42, 0.15));
+  border-color: color-mix(in srgb, var(--hud-mode-color, #2563eb) 34%, rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1))));
   background:
     radial-gradient(
       ellipse 90% 58% at 50% 110%,
@@ -168,13 +169,13 @@
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px color-mix(in srgb, var(--hud-mode-color, #2563eb) 26%, transparent),
-    0 10px 26px rgba(15, 23, 42, 0.16);
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-hud:has(.cat-gpu) {
-  border-color: color-mix(in srgb, var(--hud-mode-color, #059669) 34%, rgba(15, 23, 42, 0.15));
+  border-color: color-mix(in srgb, var(--hud-mode-color, #059669) 34%, rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1))));
   background:
     radial-gradient(
       ellipse 90% 58% at 50% 110%,
@@ -184,25 +185,9 @@
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px color-mix(in srgb, var(--hud-mode-color, #059669) 26%, transparent),
-    0 10px 26px rgba(15, 23, 42, 0.16);
-}
-
-:root[data-theme="light"] .notch-morph-shell.state-hud.has-aura-hud {
-  --shell-border-tint: 15, 23, 42;
-  background:
-    radial-gradient(
-      ellipse 90% 58% at 50% 110%,
-      color-mix(in srgb, var(--ghelper-aura-color, #0ea5e9) 36%, transparent) 0%,
-      color-mix(in srgb, var(--ghelper-aura-color2, #0ea5e9) 12%, transparent) 48%,
-      transparent 80%
-    ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78)) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    inset 0 -1.5px 8px color-mix(in srgb, var(--ghelper-aura-color, #0ea5e9) 28%, transparent),
-    0 10px 26px rgba(15, 23, 42, 0.16) !important;
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-hud:has(.layer-hud.is-phone-upload) {
@@ -210,15 +195,15 @@
   background:
     radial-gradient(
       ellipse 90% 58% at 50% 110%,
-      rgba(20, 184, 166, 0.34) 0%,
-      rgba(20, 184, 166, 0.12) 50%,
+      rgba(20, 184, 166, calc(0.34 * var(--glass-density, 1))) 0%,
+      rgba(20, 184, 166, calc(0.12 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.8));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    inset 0 -1.5px 8px rgba(13, 148, 136, 0.25),
-    0 10px 26px rgba(15, 23, 42, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.82 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(13, 148, 136, calc(0.25 * var(--glass-density, 1))),
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1)));
 }
 
 /* Notification Toast Shell */
@@ -227,8 +212,8 @@
   background:
     radial-gradient(
       ellipse 90% 58% at 50% 110%,
-      rgba(var(--notif-accent-rgb, 37, 99, 235), 0.34) 0%,
-      rgba(var(--notif-accent-rgb, 37, 99, 235), 0.12) 50%,
+      rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.34 * var(--glass-density, 1))) 0%,
+      rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.12 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
     linear-gradient(
@@ -237,17 +222,17 @@
       rgba(228, 236, 248, calc(var(--island-bg-opacity, 0.69) * 0.84)) 100%
     );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    inset 0 -2px 10px rgba(var(--notif-accent-rgb, 37, 99, 235), 0.24),
-    0 14px 32px rgba(15, 23, 42, 0.18),
-    0 2px 8px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),
+    inset 0 -2px 10px rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.24 * var(--glass-density, 1))),
+    0 14px 32px rgba(15, 23, 42, calc(0.18 * var(--glass-density, 1))),
+    0 2px 8px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-notif-toast:hover {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -2px 12px rgba(var(--notif-accent-rgb, 37, 99, 235), 0.32),
-    0 16px 36px rgba(15, 23, 42, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.9 * var(--glass-density, 1))),
+    inset 0 -2px 12px rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.32 * var(--glass-density, 1))),
+    0 16px 36px rgba(15, 23, 42, calc(0.22 * var(--glass-density, 1)));
 }
 
 /* Compact Music Bar, Focus Bar & Bedo Live Shell */
@@ -255,23 +240,23 @@
   background:
     radial-gradient(
       ellipse 90% 58% at 50% 110%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.38) 0%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.14) 50%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.38 * var(--glass-density, 1))) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.14 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.24),
-    0 8px 22px rgba(15, 23, 42, 0.15);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.24 * var(--glass-density, 1))),
+    0 8px 22px rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-music-bar.has-live-activity {
   background:
-    radial-gradient(ellipse 36% 95% at 92% 108%, rgba(14, 165, 233, 0.32) 0%, transparent 88%),
+    radial-gradient(ellipse 36% 95% at 92% 108%, rgba(14, 165, 233, calc(0.32 * var(--glass-density, 1))) 0%, transparent 88%),
     radial-gradient(
       ellipse 90% 88% at 50% 114%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.38) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.38 * var(--glass-density, 1))) 0%,
       transparent 84%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
@@ -281,74 +266,74 @@
   background:
     radial-gradient(
       ellipse 84% 58% at 50% 112%,
-      rgba(217, 119, 6, 0.18) 0%,
-      rgba(217, 119, 6, 0.06) 50%,
+      rgba(217, 119, 6, calc(0.18 * var(--glass-density, 1))) 0%,
+      rgba(217, 119, 6, calc(0.06 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1.5px 8px rgba(217, 119, 6, 0.16),
-    0 8px 22px rgba(15, 23, 42, 0.15);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(217, 119, 6, calc(0.16 * var(--glass-density, 1))),
+    0 8px 22px rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar-media {
   background:
     radial-gradient(
       ellipse 52% 90% at 18% 112%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.3) 0%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.09) 52%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.3 * var(--glass-density, 1))) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.09 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
     radial-gradient(
       ellipse 46% 80% at 86% 112%,
-      rgba(217, 119, 6, 0.18) 0%,
+      rgba(217, 119, 6, calc(0.18 * var(--glass-density, 1))) 0%,
       transparent 76%
     ),
     rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.18),
-    0 8px 22px rgba(15, 23, 42, 0.15);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.18 * var(--glass-density, 1))),
+    0 8px 22px rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-bedo-live {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, transparent 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, calc(0.26 * var(--glass-density, 1))) 0%, transparent 55%),
     radial-gradient(
       120% 140% at 50% 108%,
-      rgba(56, 189, 248, 0.32) 0%,
+      rgba(56, 189, 248, calc(0.32 * var(--glass-density, 1))) 0%,
       rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.82)) 70%
     );
-  border-color: rgba(15, 23, 42, 0.15);
+  border-color: rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    inset 0 -1.5px 6px rgba(14, 165, 233, 0.26),
-    0 10px 26px rgba(15, 23, 42, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),
+    inset 0 -1.5px 6px rgba(14, 165, 233, calc(0.26 * var(--glass-density, 1))),
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-bedo-live:has(.tone-listening) {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    inset 0 -1.5px 6px rgba(14, 165, 233, 0.38),
-    0 10px 26px rgba(15, 23, 42, 0.16),
-    0 4px 16px rgba(14, 165, 233, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),
+    inset 0 -1.5px 6px rgba(14, 165, 233, calc(0.38 * var(--glass-density, 1))),
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1))),
+    0 4px 16px rgba(14, 165, 233, calc(0.2 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-bedo-live:has(.tone-thinking) {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    inset 0 -1.5px 6px rgba(168, 85, 247, 0.38),
-    0 10px 26px rgba(15, 23, 42, 0.16),
-    0 4px 16px rgba(168, 85, 247, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),
+    inset 0 -1.5px 6px rgba(168, 85, 247, calc(0.38 * var(--glass-density, 1))),
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1))),
+    0 4px 16px rgba(168, 85, 247, calc(0.2 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-bedo-live:has(.tone-speaking) {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    inset 0 -1.5px 6px rgba(16, 185, 129, 0.38),
-    0 10px 26px rgba(15, 23, 42, 0.16),
-    0 4px 16px rgba(16, 185, 129, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),
+    inset 0 -1.5px 6px rgba(16, 185, 129, calc(0.38 * var(--glass-density, 1))),
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1))),
+    0 4px 16px rgba(16, 185, 129, calc(0.2 * var(--glass-density, 1)));
 }
 
 /* Shell Rim Highlights & Bottom Ambient Laser Line */
@@ -359,12 +344,12 @@
 :root[data-theme="light"] .notch-morph-shell.state-idle::before,
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar::before,
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar-media::before {
-  border-color: rgba(var(--shell-border-tint), 0.2);
-  box-shadow: inset 0 -1px 2px rgba(255, 255, 255, 0.72);
+  border-color: rgba(var(--shell-border-tint), calc(0.2 * var(--glass-density, 1)));
+  box-shadow: inset 0 -1px 2px rgba(255, 255, 255, calc(0.72 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-battery::after,
-:root[data-theme="light"] .notch-morph-shell.state-hud:not(.has-aura-hud)::after,
+:root[data-theme="light"] .notch-morph-shell.state-hud::after,
 :root[data-theme="light"] .notch-morph-shell.state-notif-toast::after,
 :root[data-theme="light"] .notch-morph-shell.state-music-bar::after,
 :root[data-theme="light"] .notch-morph-shell.state-idle::after,
@@ -373,15 +358,16 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.55) 28%,
-    rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.72) 50%,
-    rgba(255, 255, 255, 0.55) 72%,
+    rgba(255, 255, 255, calc(0.55 * var(--glass-density, 1))) 28%,
+    rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.72 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.55 * var(--glass-density, 1))) 72%,
     transparent 100%
   );
   opacity: 0.85;
 }
 
 /* Expanded Shell — Luminous Bottom Ambient Gradient + Translucent Liquid Glass */
+.ris-stage.is-light-backdrop .notch-morph-shell.state-expanded,
 :root[data-theme="light"] .notch-morph-shell.state-expanded,
 :root[data-theme="light"] .notch-morph-shell.state-expanded.has-cover-color,
 :root[data-theme="light"] .notch-morph-shell.state-expanded.mode-code,
@@ -398,26 +384,26 @@
   background:
     radial-gradient(
       ellipse 94% 58% at 50% 108%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.44) 0%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.2) 46%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.06) 70%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.44 * var(--glass-density, 1))) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.2 * var(--glass-density, 1))) 46%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.06 * var(--glass-density, 1))) 70%,
       transparent 86%
     ),
     var(--shell-liquid-sheen),
     var(--shell-liquid-body);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    inset 0 -2px 16px rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.28),
-    0 18px 42px rgba(15, 23, 42, 0.18),
-    0 2px 10px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.82 * var(--glass-density, 1))),
+    inset 0 -2px 16px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.28 * var(--glass-density, 1))),
+    0 18px 42px rgba(15, 23, 42, calc(0.18 * var(--glass-density, 1))),
+    0 2px 10px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-expanded.mode-robo.is-bedo-thinking {
   background:
     radial-gradient(
       ellipse 72% 56% at 50% 108%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.5) 0%,
-      rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.22) 46%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.5 * var(--glass-density, 1))) 0%,
+      rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.22 * var(--glass-density, 1))) 46%,
       transparent 82%
     ),
     var(--shell-liquid-sheen),
@@ -426,30 +412,23 @@
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-expanded::before {
-  border-color: rgba(15, 23, 42, 0.15);
+  border-color: rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 2px rgba(255, 255, 255, 0.72),
-    inset 1px 0 0 rgba(255, 255, 255, 0.52),
-    inset -1px 0 0 rgba(255, 255, 255, 0.52);
+    inset 0 -1px 2px rgba(255, 255, 255, calc(0.72 * var(--glass-density, 1))),
+    inset 1px 0 0 rgba(255, 255, 255, calc(0.52 * var(--glass-density, 1))),
+    inset -1px 0 0 rgba(255, 255, 255, calc(0.52 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-expanded::after {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.48) 24%,
-    rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.88) 50%,
-    rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.48) 76%,
+    rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.48 * var(--glass-density, 1))) 24%,
+    rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.88 * var(--glass-density, 1))) 50%,
+    rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.48 * var(--glass-density, 1))) 76%,
     transparent 100%
   );
   opacity: 0.9;
-}
-
-:root[data-theme="light"] .notch-morph-shell.state-expanded.customizing-clock {
-  background:
-    radial-gradient(ellipse 88% 54% at 50% 106%, rgba(225, 29, 72, 0.34) 0%, rgba(225, 29, 72, 0.12) 50%, transparent 80%),
-    var(--shell-liquid-sheen),
-    var(--shell-liquid-body);
 }
 
 /* Detached Media Droplet */
@@ -692,170 +671,16 @@
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-expanded .layer-hud.is-visible {
-  border-color: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, calc(0.72 * var(--glass-density, 1)));
   background:
-    radial-gradient(ellipse at 50% 120%, rgba(var(--hud-accent), 0.26), transparent 72%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(236, 242, 252, 0.44) 100%);
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
+    radial-gradient(ellipse at 50% 120%, rgba(var(--hud-accent), calc(0.26 * var(--glass-density, 1))), transparent 72%),
+    linear-gradient(155deg, rgba(255, 255, 255, calc(0.62 * var(--glass-density, 1))) 0%, rgba(236, 242, 252, calc(0.44 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    0 10px 26px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 0 0 0.5px rgba(15, 23, 42, 0.1);
-}
-
-/* Battery Alert HUD */
-:root[data-theme="light"] .battery-icon-badge {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .layer-battery.is-charging .battery-icon-badge {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.08) 100%);
-  border-color: rgba(16, 185, 129, 0.38);
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.2), inset 0 1px 0 #ffffff;
-}
-
-:root[data-theme="light"] .layer-battery.is-low .battery-icon-badge {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18) 0%, rgba(225, 29, 72, 0.08) 100%);
-  border-color: rgba(239, 68, 68, 0.38);
-  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.2), inset 0 1px 0 #ffffff;
-}
-
-:root[data-theme="light"] .battery-capsule-svg {
-  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.18));
-}
-
-:root[data-theme="light"] .battery-capsule-svg rect[stroke*="255"] {
-  stroke: rgba(15, 23, 42, 0.55);
-}
-
-:root[data-theme="light"] .battery-warning-mark {
-  border-color: #ffffff;
-  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
-}
-
-:root[data-theme="light"] .battery-alert-headline strong {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .layer-battery.is-charging .battery-alert-pct-pill {
-  background: rgba(16, 185, 129, 0.16);
-  color: #047857;
-  border-color: rgba(16, 185, 129, 0.34);
-  box-shadow: none;
-}
-
-:root[data-theme="light"] .layer-battery.is-low .battery-alert-pct-pill {
-  background: rgba(239, 68, 68, 0.15);
-  color: #dc2626;
-  border-color: rgba(239, 68, 68, 0.34);
-  box-shadow: none;
-}
-
-:root[data-theme="light"] .battery-alert-sub {
-  color: rgba(15, 23, 42, 0.64);
-}
-
-:root[data-theme="light"] .layer-battery.is-charging .battery-alert-sub {
-  color: #065f46;
-}
-
-:root[data-theme="light"] .layer-battery.is-low .battery-alert-sub {
-  color: #991b1b;
-}
-
-:root[data-theme="light"] .battery-mini-bar-track {
-  background: rgba(15, 23, 42, 0.12);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .layer-battery.is-charging .battery-mini-bar-label {
-  color: #059669;
-}
-
-:root[data-theme="light"] .layer-battery.is-low .battery-mini-bar-label {
-  color: #dc2626;
-}
-
-/* G-Helper HUDs (Performance Mode, GPU Mode, Backlight, Mic, Touchpad, Aura) */
-:root[data-theme="light"] .hud-notch-icon.is-ghelper-icon {
-  background: rgba(15, 23, 42, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
-  color: #0d9488;
-}
-
-:root[data-theme="light"] .hud-ghelper-wrap.cat-backlight .hud-notch-icon.is-ghelper-icon {
-  color: #d97706;
-  background: rgba(245, 158, 11, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.32);
-}
-
-:root[data-theme="light"] .hud-ghelper-wrap.cat-backlight.is-off .hud-notch-icon.is-ghelper-icon {
-  color: rgba(15, 23, 42, 0.4);
-  background: rgba(15, 23, 42, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .hud-ghelper-wrap.cat-mic .hud-notch-icon.is-ghelper-icon {
-  color: #059669;
-  background: rgba(16, 185, 129, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.3);
-}
-
-:root[data-theme="light"] .hud-ghelper-wrap.cat-mic .hud-notch-icon.is-ghelper-icon.is-mic-muted {
-  color: #dc2626;
-  background: rgba(239, 68, 68, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.32);
-}
-
-:root[data-theme="light"] .hud-ghelper-label {
-  color: rgba(15, 23, 42, 0.52);
-}
-
-:root[data-theme="light"] .hud-ghelper-val {
-  color: #0f172a;
-  text-shadow: none;
-}
-
-:root[data-theme="light"] .hud-ghelper-val.cat-mode {
-  color: color-mix(in srgb, var(--mode-perf-color, #0284c7) 78%, #0f172a);
-  text-shadow: none;
-}
-
-:root[data-theme="light"] .hud-ghelper-val.cat-gpu {
-  color: color-mix(in srgb, var(--mode-gpu-color, #059669) 78%, #0f172a);
-  text-shadow: none;
-}
-
-:root[data-theme="light"] .hud-level-dot {
-  background: rgba(15, 23, 42, 0.18);
-}
-
-:root[data-theme="light"] .hud-level-dot.is-active {
-  background: #f59e0b;
-  box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
-}
-
-/* G-Helper Aura Clean HUD */
-:root[data-theme="light"] .hud-aura-icon {
-  color: color-mix(in srgb, var(--glow-color, #0284c7) 82%, #0f172a 18%);
-}
-
-:root[data-theme="light"] .hud-aura-label {
-  color: rgba(15, 23, 42, 0.5);
-}
-
-:root[data-theme="light"] .hud-aura-val {
-  color: #0f172a;
-  text-shadow: none;
-}
-
-:root[data-theme="light"] .hud-aura-pill {
-  background: rgba(15, 23, 42, 0.08);
-  border-color: rgba(15, 23, 42, 0.16);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 2px 8px color-mix(in srgb, var(--pill-color, #0ea5e9) 22%, transparent);
+    0 10px 26px rgba(15, 23, 42, calc(0.16 * var(--glass-density, 1))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.9 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.1 * var(--glass-density, 1)));
 }
 
 /* Phone Upload HUD */
@@ -895,13 +720,9 @@
 :root[data-theme="light"] .notif-toast-ambient {
   background: radial-gradient(
     ellipse 92% 90% at 50% 115%,
-    rgba(var(--notif-accent-rgb, 37, 99, 235), 0.16) 0%,
+    rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.16 * var(--glass-density, 1))) 0%,
     transparent 72%
   );
-}
-
-:root[data-theme="light"] .notif-toast-sheen {
-  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%);
 }
 
 :root[data-theme="light"] .notif-toast-avatar.is-person-avatar {
@@ -989,18 +810,18 @@
 /* Notification History Panel & Cards (Inside Expanded Island) */
 :root[data-theme="light"] .notification-history-panel,
 :root[data-theme="light"] .notification-history-panel.is-empty {
-  border-color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(255, 255, 255, calc(0.75 * var(--glass-density, 1)));
   color: #0f172a;
   background:
-    linear-gradient(to top, rgba(var(--notif-panel-rgb, 56, 189, 248), 0.16) 0%, transparent 56%),
-    linear-gradient(165deg, rgba(244, 248, 254, 0.72) 0%, rgba(230, 238, 250, 0.62) 100%);
-  backdrop-filter: blur(26px) saturate(190%);
-  -webkit-backdrop-filter: blur(26px) saturate(190%);
+    linear-gradient(to top, rgba(var(--notif-panel-rgb, 56, 189, 248), calc(0.16 * var(--glass-density, 1))) 0%, transparent 56%),
+    linear-gradient(165deg, rgba(244, 248, 254, calc(0.72 * var(--glass-density, 1))) 0%, rgba(230, 238, 250, calc(0.62 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1)));
   box-shadow:
-    0 22px 52px rgba(15, 23, 42, 0.2),
-    0 4px 14px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 0 0 0.5px rgba(15, 23, 42, 0.12);
+    0 22px 52px rgba(15, 23, 42, calc(0.2 * var(--glass-density, 1))),
+    0 4px 14px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.9 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.12 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notification-history-header {
@@ -1059,14 +880,14 @@
 }
 
 :root[data-theme="light"] .notif-card {
-  border-color: rgba(255, 255, 255, 0.68);
+  border-color: rgba(255, 255, 255, calc(0.68 * var(--glass-density, 1)));
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.24) 100%),
-    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), 0.12) 0%, transparent 74%);
+    linear-gradient(135deg, rgba(255, 255, 255, calc(0.52 * var(--glass-density, 1))) 0%, rgba(255, 255, 255, calc(0.24 * var(--glass-density, 1))) 100%),
+    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), calc(0.12 * var(--glass-density, 1))) 0%, transparent 74%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 2px 8px rgba(15, 23, 42, 0.06),
-    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.88 * var(--glass-density, 1))),
+    0 2px 8px rgba(15, 23, 42, calc(0.06 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notif-card:hover {
@@ -1105,17 +926,17 @@
 
 /* Notification Hover Full-Text Preview Portal */
 :root[data-theme="light"] .notif-history-preview-card {
-  border-color: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1)));
   background:
-    linear-gradient(135deg, rgba(246, 250, 255, 0.78) 0%, rgba(234, 241, 252, 0.68) 100%),
-    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), 0.16) 0%, transparent 75%);
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
+    linear-gradient(135deg, rgba(246, 250, 255, calc(0.78 * var(--glass-density, 1))) 0%, rgba(234, 241, 252, calc(0.68 * var(--glass-density, 1))) 100%),
+    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), calc(0.16 * var(--glass-density, 1))) 0%, transparent 75%);
+  backdrop-filter: blur(calc(24px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(24px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    0 18px 40px rgba(15, 23, 42, 0.2),
-    0 4px 12px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 0 0 0.5px rgba(15, 23, 42, 0.12);
+    0 18px 40px rgba(15, 23, 42, calc(0.2 * var(--glass-density, 1))),
+    0 4px 12px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.92 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.12 * var(--glass-density, 1)));
   color: #0f172a;
 }
 

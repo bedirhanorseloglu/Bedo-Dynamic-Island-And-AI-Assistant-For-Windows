@@ -1,0 +1,51 @@
+.notification-sample {
+  margin: 12px 0 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+}
+.notification-stage { height: 124px; border-radius: 16px; overflow: hidden; }
+.notification-stage .ris-stage { min-height: 0; }
+.notification-stage .ris-scale-anchor { flex-shrink: 0; }
+.notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  font-size: 12px;
+}
+.notification-actions span { margin-right: auto; opacity: .72; }
+.notification-actions button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  padding: 7px 12px;
+  border-radius: 20px;
+  font: 550 12px var(--font-family-ui);
+  cursor: pointer;
+}
+.notification-actions button:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.notif-lg-page .seg-btn-group {
+  justify-content: flex-end;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 13px;
+}
+.notif-lg-page .seg-choice-btn:not(.active) { background: transparent; border-color: transparent; }
+.notif-lg-page .seg-choice-btn.active {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 9%, transparent);
+  box-shadow: 0 2px 5px #0001;
+}
+@media (max-width: 850px) {
+  .notif-lg-page .settings-row:has(.seg-btn-group) { flex-direction: column; align-items: start; gap: 8px; }
+  .notif-lg-page .seg-btn-group { justify-content: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notification-actions button { transition: background 160ms ease, transform 160ms ease; }
+  .notification-actions button:active { transform: scale(.97); }
+}

@@ -1,0 +1,75 @@
+.clips-glass-filters {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(145, 153, 170, .13);
+  box-shadow: inset 0 0 0 1px rgba(145, 153, 170, .13);
+  color: #f6f7fa;
+}
+
+.clips-glass-filters::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  transform: translateX(calc(100% * var(--selection)));
+  border-radius: inherit;
+  background: rgba(255,255,255,.15);
+  box-shadow: inset 0 1px rgba(255,255,255,.14), 0 2px 5px #0002;
+}
+
+.clips-glass-filters button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  height: 25px;
+  border-radius: inherit;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: .72;
+  cursor: pointer;
+}
+
+.clips-glass-filters button:is(:hover, :focus-visible, [aria-pressed=true]) { opacity: 1; }
+:root[data-theme="light"] .clips-glass-filters { color: #152032; }
+:root[data-theme="light"] .clips-glass-filters::before { background: #fffffff0; }
+
+.clips-glass-stage .clips-glass-card {
+  transition: none;
+}
+
+:root .clips-glass-stage .clips-glass-card.is-copied {
+  --tint: var(--music-accent-rgb, 110, 142, 185);
+  background: linear-gradient(to top, rgba(var(--tint), .28), transparent), #ffffff12;
+  border-color: rgba(var(--tint), .55);
+}
+
+:root .clips-glass-stage .clips-glass-card.is-copied .clips-glass-time {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clips-glass-filters::before { transition: transform 260ms cubic-bezier(.22,1,.36,1); }
+  .clips-glass-stage .clips-glass-card { transition: transform 150ms ease, border-color 180ms ease; }
+  .clips-glass-list, .clips-glass-stage .note-glass-card {
+    animation: clips-reveal 190ms ease-out;
+  }
+  .clips-glass-stage .clip-confirm { animation: clip-confirm 240ms cubic-bezier(.2,.9,.3,1.25); }
+  :root .clips-glass-stage .clips-glass-card.is-copied {
+    background-repeat: no-repeat;
+    background-position: bottom;
+    animation: clips-tint 230ms ease-out;
+  }
+}
+
+@keyframes clips-reveal { from { opacity: 0; transform: translateY(3px); } }
+@keyframes clip-confirm { from { opacity: 0; transform: scale(.65); } }
+@keyframes clips-tint { from { background-size: 100% 0%; } to { background-size: 100% 100%; } }

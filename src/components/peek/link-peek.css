@@ -1,0 +1,15 @@
+/* Keep the domain suffix visible when a long hostname is truncated. */
+.peek-card .link-peek-host {
+  text-align: left;
+  font-size: 15px;
+}
+
+.peek-card.is-kind-url .peek-actions button {
+  min-width: 68px;
+  color: var(--peek-accent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.peek-card.is-kind-url .peek-actions button:hover {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}

@@ -1,0 +1,25 @@
+html, body, #root { height: auto; overflow: visible; color: #f6f7fa; background: #0e0f11 !important; }
+html[data-theme=light], [data-theme=light] :is(body,#root) { background: #f5f5f7 !important; color: #17181b; }
+.gallery { max-width: 1000px; margin: auto; padding: clamp(18px, 4vw, 44px); }
+.gallery > header { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.gallery > header strong { margin-right: auto; }
+.gallery > header button, .gallery > nav a {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 9px 14px; min-height: 38px; font: 550 13px var(--font-family-ui, system-ui);
+  border: 1px solid color-mix(in srgb,currentColor 10%,transparent);
+  color: inherit; background: color-mix(in srgb,currentColor 5%,transparent);
+  border-radius: 24px; cursor: pointer; text-decoration: none;
+}
+.gallery > nav, .gallery .wn-controls { display: flex; gap: 7px; flex-wrap: wrap; }
+.gallery > nav a:hover, .gallery > header button:hover { background: color-mix(in srgb,currentColor 12%,transparent); }
+.gallery > nav a[aria-current], .gallery .wn-controls button[aria-pressed=true] { color: #101114; background: #f5f6fa; }
+[data-theme=light] .gallery :is(nav a[aria-current], .wn-controls button[aria-pressed=true]) { background: #15171b; color: white; }
+.gallery h1 { font-size: clamp(24px, 4vw, 38px); letter-spacing: -.04em; margin: 36px 0 20px; line-height: 1.15; }
+.gallery-content > p { font-size: 15px; opacity: .78; line-height: 1.5; margin: 18px 0 32px; }
+.gallery > nav { padding-top: 22px; border-top: 1px solid color-mix(in srgb,currentColor 14%,transparent); }
+.gallery footer { margin-top: 32px; }
+.gallery footer a { color: inherit; font-weight: 600; }
+.gallery :focus-visible { outline: 2px solid #589dff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .gallery *, .gallery *::before, .gallery *::after { transition: none !important; animation: none !important; }
+}

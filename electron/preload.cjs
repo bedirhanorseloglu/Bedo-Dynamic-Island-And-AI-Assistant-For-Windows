@@ -215,6 +215,7 @@ contextBridge.exposeInMainWorld('twocode', {
   scanBluetoothDevices: () => ipcRenderer.invoke('scan-bluetooth-devices'),
   pairBluetoothDevice: (deviceId) => ipcRenderer.invoke('pair-bluetooth-device', deviceId),
   addAgendaEvent: (evt) => ipcRenderer.invoke('add-agenda-event', evt),
+  updateAgendaEvent: (id, patch, date) => ipcRenderer.invoke('update-agenda-event', id, patch, date),
   getAgendaEvents: () => ipcRenderer.invoke('get-agenda-events'),
   deleteAgendaEvent: (eventId) => ipcRenderer.invoke('delete-agenda-event', eventId),
   toggleAgendaEvent: (eventId) => ipcRenderer.invoke('toggle-agenda-event', eventId),
@@ -353,7 +354,6 @@ contextBridge.exposeInMainWorld('twocode', {
   },
   onMemoryPurgeCache: (cb) => {
     const listener = (_event, info) => {
-      try { webFrame.clearCache(); } catch {}
       if (typeof cb === 'function') cb(info);
     };
     ipcRenderer.on('memory:purge-cache', listener);

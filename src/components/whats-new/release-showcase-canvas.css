@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BEDO v1.0.15 — 1:1 REAL-APP RELEASE SHOWCASE CANVAS (FOR GIF CAPTURE)
+   BEDO — 1:1 REAL-APP RELEASE SHOWCASE CANVAS (FOR GIF CAPTURE)
    ========================================================================== */
 
 html,
@@ -15,8 +15,8 @@ body,
 
 .rsc-root {
   position: relative;
-  width: 760px;
-  height: 420px;
+  width: 880px;
+  height: 480px;
   padding: 18px;
   box-sizing: border-box;
   background: #07080b;
@@ -88,6 +88,8 @@ body,
 }
 
 .rsc-pips {
+  flex-wrap: wrap;
+  max-width: 60%;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -121,15 +123,7 @@ body,
   overflow: hidden;
 }
 
-.rsc-scene-zoom {
-  width: 360px;
-  height: 156px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: scale(1.42);
-  transform-origin: center center;
-}
+
 
 .rsc-footer {
   min-height: 54px;

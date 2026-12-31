@@ -7,6 +7,7 @@ import {
   getRulerTickKind,
 } from '../../focus/focusRuler.mjs';
 import './focus-tab.css';
+import './focus-motion.css';
 
 const RULER_LABELS = [0, 10, 20, 30, 40, 50, 60];
 const RULER_TICKS = Array.from({ length: 61 }, (_, m) => m);
@@ -51,6 +52,7 @@ export default function FocusTabView({
   }, []);
 
   const clockColor = isLightTheme ? '#1e293b' : '#ffffff';
+  const countingDown = timerRunning && !isDraggingRuler && !metrics.isCompleted;
   const showResetBtn = !timerRunning && metrics.isPausedWithProgress;
   const primaryLabel = timerRunning
     ? t('focus.pause')
@@ -61,7 +63,7 @@ export default function FocusTabView({
   const classNames = [
     'focus-tab-view',
     timerRunning ? 'is-running' : '',
-    metrics.isFinalMinute ? 'is-final-minute' : '',
+    countingDown && metrics.isFinalMinute ? 'is-final-minute' : '',
     isDraggingRuler ? 'is-dragging' : '',
     isLightTheme ? 'is-light' : '',
   ].filter(Boolean).join(' ');
@@ -72,18 +74,16 @@ export default function FocusTabView({
       style={{ '--focus-thumb-x': `${metrics.thumbPercent.toFixed(3)}%` }}
     >
       <div className="focus-top-row">
-        <div className="focus-time-col">
-          <HeroClock
-            timeStr={formattedTime}
-            fontIndex={clockFontIndex}
-            color={clockColor}
-            size="focus"
-            dimPrefixCount={dimPrefixCount}
-            colonMuted
-            animateDigits
-          />
-          <span className="focus-done-at">{t('focus.doneAt', { time: doneAtTimeStr })}</span>
-        </div>
+        <HeroClock
+          timeStr={formattedTime}
+          fontIndex={clockFontIndex}
+          color={clockColor}
+          size="focus"
+          dimPrefixCount={dimPrefixCount}
+          colonMuted
+          animateClockChanges={countingDown}
+        />
+        <span className="focus-done-at">{t('focus.doneAt', { time: doneAtTimeStr })}</span>
 
         <div className="focus-actions">
           {timerRunning && (

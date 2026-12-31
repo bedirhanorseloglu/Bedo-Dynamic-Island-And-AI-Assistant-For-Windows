@@ -69,6 +69,7 @@ const {
   isWhatsAppNotification,
   readBaselineWpnToasts,
 } = require('./notification-dedupe.cjs');
+const { createNotificationDelivery } = require('./notification-delivery.cjs');
 const {
   resolveBackgroundPollIntervals,
   computeCursorPollDelay,
@@ -78,6 +79,7 @@ const {
   evaluateIslandPointerState,
   TUCK_WAKE_DWELL_MS,
 } = require('./island-pointer-policy.cjs');
+const { createTelemetryService } = require('./telemetry.cjs');
 const {
   DEFAULT_GPU_PREFERENCE,
   normalizeGpuPreference,
@@ -138,8 +140,8 @@ const { syncWindowsStartup } = require('./startup-policy.cjs');
 const { createPeekWatcher } = require('./peek-watcher.cjs');
 const { createFxService } = require('./peek-fx-service.cjs');
 const { resolveSystemWatcherCommand } = require('./system-watcher-launcher.cjs');
+const { createAppIconResolver } = require('./app-icon-resolver.cjs');
 const {
-  MEMORY_SWITCHES,
   CACHE_LIMITS,
   applyBootMemorySwitches,
   setBoundedMapEntry,
@@ -616,8 +618,9 @@ function upsertLiveBedoChatTurn(role, rawText, { isNewTurn = false, source = 'vo
   broadcastBedoChatHistory(bedoChatHistoryCache);
 }
 
-function hasConfiguredGeminiKey() {
-  return Boolean(String(userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '').trim());
+const { resolveVoiceProvider } = require('./voice-provider.mjs');
+function hasConfiguredVoiceKey() {
+  return resolveVoiceProvider(userSettings, process.env).ready;
 }
 
 function getLocalRagEnvOverrides() {
@@ -636,9 +639,10 @@ function getLocalRagEnvOverrides() {
 
 function buildDefaultBedoStartOptions({ startPaused = true } = {}) {
   return {
+    voiceProvider: resolveVoiceProvider(userSettings, process.env).id,
     apiKey: userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '',
     openaiApiKey: userSettings.codexApiKey || userSettings.openaiApiKey || process.env.OPENAI_API_KEY || '',
-    anthropicApiKey: userSettings.claudeApiKey || process.env.ANTHROPIC_API_KEY || '',
+    anthropicApiKey: userSettings.claudeApiKey || userSettings.anthropicApiKey || process.env.ANTHROPIC_API_KEY || '',
     tavilyApiKey: userSettings.tavilyApiKey || process.env.TAVILY_API_KEY || '',
     serperApiKey: userSettings.serperApiKey || process.env.SERPER_API_KEY || '',
     ragDirectories: Array.isArray(userSettings.ragDirectories) ? userSettings.ragDirectories : [],
@@ -692,12 +696,8 @@ function getBedoService() {
         try {
           // Pause live microphone listening while Operator executes multi-step GUI actions
           try { bedoService?.setPaused?.(true); } catch {}
-          const preferredVoiceOpProvider =
-            userSettings.geminiApiKey && userSettings.geminiEnabled !== false
-              ? 'gemini'
-              : (userSettings.codexApiKey || userSettings.openaiApiKey) && userSettings.codexEnabled !== false
-                ? 'openai'
-                : 'anthropic';
+          const voiceId = resolveVoiceProvider(userSettings, process.env).id;
+          const preferredVoiceOpProvider = voiceId === 'claude' ? 'anthropic' : voiceId;
           const bridge = getOperatorBridge();
           const curState = bridge.getStatus()?.state;
           if (curState === 'running' || curState === 'awaiting_approval') {
@@ -814,8 +814,7 @@ if (process.env.BEDO_NO_SANDBOX === '1') {
   app.commandLine.appendSwitch('no-sandbox');
 }
 applyBootGpuFlags(app, earlyGpuSettings);
-app.commandLine.appendSwitch('force-gpu-mem-available-mb', MEMORY_SWITCHES.forceGpuMemAvailableMb);
-applyBootMemorySwitches(app, { skipForceGpuMemAvailable: true });
+applyBootMemorySwitches(app);
 app.commandLine.appendSwitch('disable-breakpad');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-dev-shm-usage');
@@ -871,10 +870,17 @@ if (handleSquirrelEvent()) {
   process.exit(0);
 }
 
+const telemetry = createTelemetryService({
+  getEnabled: () => userSettings?.telemetryEnabled !== false,
+  getVersion: () => app.getVersion(),
+  getLanguage: () => userSettings?.language || 'Turkish',
+});
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
+  telemetry.initEarly();
   app.on('second-instance', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.showInactive();
@@ -889,14 +895,6 @@ if (!gotSingleInstanceLock) {
   });
 }
 
-function trimWorkingSetAndGC() {
-  try {
-    if (global.gc) {
-      global.gc();
-    }
-  } catch {}
-}
-
 const CANVAS_WIDTH = 780;
 const CANVAS_HEIGHT = 396;
 
@@ -905,9 +903,9 @@ const MODE_DIMENSIONS = {
   'idle-live': { bodyWidth: 184, height: 22, earRadius: 8, bottomRadius: 11, droplet: 0 },
   'mini-progress': { bodyWidth: 268, height: 12, earRadius: 7, bottomRadius: 6, droplet: 0 },
   hud: { bodyWidth: 312, height: 36, earRadius: 0, bottomRadius: 18, droplet: 0 },
-  battery: { bodyWidth: 366, height: 60, earRadius: 0, bottomRadius: 24, droplet: 0 },
+  battery: { bodyWidth: 210, height: 60, earRadius: 0, bottomRadius: 24, droplet: 0 },
   'notif-toast': { bodyWidth: 396, height: 60, earRadius: 0, bottomRadius: 24, droplet: 0 },
-  'music-bar': { bodyWidth: 350, height: 26, earRadius: 9, bottomRadius: 13, droplet: 0 },
+  'music-bar': { bodyWidth: 350, height: 32, earRadius: 9, bottomRadius: 16, droplet: 0 },
   'focus-bar': { bodyWidth: 76, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
   'focus-bar-media': { bodyWidth: 102, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
   'bedo-live': { bodyWidth: 256, height: 32, earRadius: 10, bottomRadius: 16, droplet: 0 },
@@ -1108,6 +1106,8 @@ let userSettings = {
   suppressWindowsBanners: false,
   suppressWindowsOsd: false,
   lastSeenReleaseVersion: '',
+  lastTelemetryVersion: '',
+  telemetryEnabled: true,
   contextualPeekEnabled: true,
   gameOptEnabled: true,
   gameOptHideIsland: true,
@@ -1135,60 +1135,11 @@ function getAgentIntegrationPaths() {
   };
 }
 
-function commandExistsOnPath(names) {
-  const pathEnv = process.env.PATH || process.env.Path || '';
-  const dirs = pathEnv.split(path.delimiter).map((d) => d.trim()).filter(Boolean);
-  for (const dir of dirs) {
-    for (const name of names) {
-      try {
-        if (fs.existsSync(path.join(dir, name))) return true;
-      } catch {}
-    }
-  }
-  return false;
-}
+const discoverAgents = require('./agent-discovery.cjs').createAgentDiscovery();
+const detectInstalledAgents = () => discoverAgents(userSettings.antigravityIdePath || '');
 
-function detectInstalledAgents() {
-  const home = os.homedir();
-  const localAppData = process.env.LOCALAPPDATA || '';
-  const appData = process.env.APPDATA || '';
-  const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
-
-  const antigravityIdePath = userSettings.antigravityIdePath || '';
-  const detectedIde = [
-    antigravityIdePath,
-    path.join(localAppData, 'Programs', 'Antigravity', 'Antigravity.exe'),
-    path.join(localAppData, 'Programs', 'Google', 'Antigravity', 'Antigravity.exe'),
-    path.join(programFiles, 'Antigravity', 'Antigravity.exe'),
-  ].find((candidate) => candidate && fs.existsSync(candidate)) || '';
-
-  const codexInstalled = Boolean(
-    commandExistsOnPath(['codex.exe', 'codex.cmd', 'codex.ps1']) ||
-    fs.existsSync(path.join(appData, 'npm', 'codex.cmd')) ||
-    fs.existsSync(path.join(localAppData, 'Programs', 'Codex', 'Codex.exe')) ||
-    fs.existsSync(path.join(home, '.codex', 'config.toml')) ||
-    fs.existsSync(path.join(home, '.codex', 'auth.json'))
-  );
-
-  const antigravityInstalled = Boolean(
-    detectedIde ||
-    commandExistsOnPath(['agy.exe', 'agy.cmd', 'antigravity.exe', 'antigravity.cmd']) ||
-    fs.existsSync(path.join(home, '.gemini', 'antigravity'))
-  );
-
-  const claudeInstalled = Boolean(
-    commandExistsOnPath(['claude.exe', 'claude.cmd', 'claude.ps1']) ||
-    fs.existsSync(path.join(appData, 'npm', 'claude.cmd')) ||
-    fs.existsSync(path.join(home, '.local', 'bin', 'claude.exe')) ||
-    fs.existsSync(path.join(localAppData, 'Programs', 'claude-code', 'claude.exe')) ||
-    fs.existsSync(path.join(home, '.claude.json'))
-  );
-
-  return { codexInstalled, antigravityInstalled, claudeInstalled, detectedIde };
-}
-
-function readJsonFile(filePath) {
-  try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch { return {}; }
+async function readJsonFile(filePath) {
+  try { return JSON.parse(await fs.promises.readFile(filePath, 'utf8')) || {}; } catch { return {}; }
 }
 
 function readExistingJsonFile(filePath) {
@@ -1200,12 +1151,12 @@ function readExistingJsonFile(filePath) {
   return parsed;
 }
 
-function getAgentIntegrationStatus() {
+async function getAgentIntegrationStatus() {
   const paths = getAgentIntegrationPaths();
-  const { codexInstalled, antigravityInstalled, claudeInstalled, detectedIde } = detectInstalledAgents();
-  const codex = readJsonFile(paths.codex);
-  const antigravity = readJsonFile(paths.antigravity);
-  const claude = readJsonFile(paths.claude);
+  const { codexInstalled, antigravityInstalled, claudeInstalled, detectedIde } = await detectInstalledAgents();
+  const [codex, antigravity, claude] = await Promise.all(
+    [paths.codex, paths.antigravity, paths.claude].map(readJsonFile)
+  );
   const hasCodexHook = (eventName) => Boolean(codex.hooks?.[eventName]?.some((entry) => entry.hooks?.some((hook) => hook.command?.includes('twocode-agent-hook.ps1'))));
   const hasClaudeHook = (eventName) => Boolean(claude.hooks?.[eventName]?.some((entry) => entry.hooks?.some((hook) => hook.command?.includes('twocode-agent-hook.ps1'))));
   const antigravityMonitor = antigravity['twocode-agent-monitor'];
@@ -1230,7 +1181,7 @@ function createAgentHookCommand(agent) {
 
 async function connectAgentIntegrations() {
   const paths = getAgentIntegrationPaths();
-  const { codexInstalled, antigravityInstalled, claudeInstalled } = detectInstalledAgents();
+  const { codexInstalled, antigravityInstalled, claudeInstalled } = await detectInstalledAgents();
   if (!codexInstalled && !antigravityInstalled && !claudeInstalled) {
     return getAgentIntegrationStatus();
   }
@@ -1393,7 +1344,12 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
   const prevSuppressBanners = Boolean(userSettings.suppressWindowsBanners);
   const prevWinNotifs = userSettings.windowsNotifications !== false;
   const prevGeminiKey = String(userSettings.geminiApiKey || '').trim();
+  const previousVoice = resolveVoiceProvider(userSettings, process.env);
+  const previousTone = userSettings.bedoVoice;
+  const previousWake = userSettings.bedoEnableWake;
   userSettings = { ...userSettings, ...(nextSettings || {}) };
+  const currentVoice = resolveVoiceProvider(userSettings, process.env);
+  const voiceChanged = previousVoice.id !== currentVoice.id || previousVoice.key !== currentVoice.key;
   if (
     Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiApiKey') &&
     String(userSettings.geminiApiKey || '').trim() !== prevGeminiKey
@@ -1418,6 +1374,9 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
   if (!prevOnboarding && userSettings.onboardingCompleted === true && !userSettings.lastSeenReleaseVersion) {
     // Fresh installs completing onboarding shouldn't immediately be shown a release popup too.
     userSettings.lastSeenReleaseVersion = app.getVersion();
+  }
+  if (!prevOnboarding && userSettings.onboardingCompleted === true) {
+    telemetry.trackOnboardingCompleted(userSettings.language);
   }
   if (
     Object.prototype.hasOwnProperty.call(nextSettings || {}, 'windowsNotifications') &&
@@ -1460,20 +1419,9 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
     } catch {}
   }
   if (
-    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'geminiApiKey') &&
-    String(userSettings.geminiApiKey || '').trim() &&
-    userSettings.bedoEnableWake !== false
-  ) {
-    try {
-      const svc = getBedoService();
-      if (!svc.getStatus().running) {
-        svc.start(buildDefaultBedoStartOptions({ startPaused: true }));
-      }
-    } catch {}
-  }
-  if (
-    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'bedoVoice') ||
-    Object.prototype.hasOwnProperty.call(nextSettings || {}, 'bedoEnableWake')
+    voiceChanged ||
+    previousTone !== userSettings.bedoVoice ||
+    previousWake !== userSettings.bedoEnableWake
   ) {
     const svc = bedoService;
     if (svc && svc.getStatus().running) {
@@ -1483,14 +1431,14 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
         if (wasPaused && userSettings.bedoEnableWake === false) {
           return;
         }
-        if (hasConfiguredGeminiKey()) {
+        if (hasConfiguredVoiceKey()) {
           svc.start(buildDefaultBedoStartOptions({ startPaused: wasPaused }));
         }
       }).catch(() => {});
     } else if (
-      Object.prototype.hasOwnProperty.call(nextSettings || {}, 'bedoEnableWake') &&
+      (voiceChanged || Object.prototype.hasOwnProperty.call(nextSettings || {}, 'bedoEnableWake')) &&
       userSettings.bedoEnableWake !== false &&
-      hasConfiguredGeminiKey()
+      hasConfiguredVoiceKey()
     ) {
       try {
         getBedoService().start(buildDefaultBedoStartOptions({ startPaused: true }));
@@ -2809,14 +2757,14 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
   currentShape = {
     ...baseTarget,
     bodyWidth:
-      modeKey === 'music-bar' && typeof customBodyWidth === 'number' && customBodyWidth >= 200
+      modeKey === 'idle-live' && Number.isFinite(customBodyWidth)
+        ? Math.min(300, Math.max(184, Math.round(customBodyWidth)))
+        : modeKey === 'music-bar' && typeof customBodyWidth === 'number' && customBodyWidth >= 200
         ? Math.min(360, Math.max(222, Math.round(customBodyWidth)))
         : modeKey === 'notif-toast' && typeof customBodyWidth === 'number' && customBodyWidth >= 180
         ? Math.min(540, Math.max(210, Math.round(customBodyWidth)))
         : modeKey === 'hud' && typeof customBodyWidth === 'number' && customBodyWidth >= 180
         ? Math.min(460, Math.max(180, Math.round(customBodyWidth)))
-        : modeKey === 'battery' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
-        ? Math.min(460, Math.max(366, Math.round(customBodyWidth)))
         // [Bedo Operator]
         : modeKey === 'operator-live' && typeof customBodyWidth === 'number' && customBodyWidth >= 300
         ? Math.min(500, Math.max(320, Math.round(customBodyWidth)))
@@ -3618,6 +3566,13 @@ function finalizeSystemNotification(ev, toastMeta = {}) {
   });
 }
 
+const enqueueSystemNotification = createNotificationDelivery({
+  deliver: finalizeSystemNotification,
+  lookup: lookupWindowsToastLaunchPayload,
+  needsRetry: (ev, meta) => ev.id && !meta.matchedByExactId && isWhatsAppNotification(ev),
+  onError: error => console.warn('Notification delivery failed', error.message),
+});
+
 function dispatchIncomingSystemNotification(ev) {
   const guard = getNotificationDedupeGuard();
   const quickCheck = guard.isObviouslyStaleOrDuplicateId({
@@ -3646,27 +3601,7 @@ function dispatchIncomingSystemNotification(ev) {
     body: ev.body || '',
   });
 
-  if (isWhatsAppNotification(ev) && !toastMeta.matchedByExactId && ev.id) {
-    setTimeout(() => {
-      let effectiveMeta = toastMeta;
-      try {
-        const retryMeta = lookupWindowsToastLaunchPayload({
-          id: ev.id,
-          appId: ev.appId || '',
-          title: ev.title || '',
-          body: ev.body || '',
-          exactIdOnly: true,
-        });
-        if (retryMeta.matchedByExactId) {
-          effectiveMeta = retryMeta;
-        }
-      } catch {}
-      finalizeSystemNotification(ev, effectiveMeta);
-    }, 180);
-    return;
-  }
-
-  finalizeSystemNotification(ev, toastMeta);
+  enqueueSystemNotification(ev, toastMeta);
 }
 
 function startSystemWatcher(options = {}) {
@@ -3703,7 +3638,9 @@ function startSystemWatcher(options = {}) {
     try { proc.stdin?.on?.('error', ignoreBrokenPipeError); } catch {}
     try { proc.stdout?.on?.('error', ignoreBrokenPipeError); } catch {}
     let buffer = '';
+    proc.stdout.setEncoding('utf8');
     const watcherStartedAt = Date.now();
+    let previousMicMuted;
     proc.stdout.on('data', (chunk) => {
       systemWatcherRestartAttempts = 0;
       buffer += chunk.toString('utf8');
@@ -3758,16 +3695,20 @@ function startSystemWatcher(options = {}) {
             continue;
           }
           if (ev.event === 'mic-mute') {
-            const isMuted = Boolean(ev.muted);
+            if (typeof ev.muted !== 'boolean') continue;
+            const isMuted = ev.muted;
+            const showMicHud = previousMicMuted !== undefined && previousMicMuted !== isMuted && isGameOptHudAllowed();
+            previousMicMuted = isMuted;
             lastSystemMicMuted = isMuted;
             try {
               getBedoService().setSystemMicMuted(isMuted);
             } catch {}
             if (mainWindow && !mainWindow.isDestroyed()) {
+              if (showMicHud) ensureWindowVisibleForHud();
               mainWindow.webContents.send('system-hud', {
                 type: 'mic-mute',
                 muted: isMuted,
-                isInit: true,
+                isInit: !showMicHud,
               });
             }
             continue;
@@ -3777,7 +3718,8 @@ function startSystemWatcher(options = {}) {
             if (parsed?.category === 'fnlock') {
               continue;
             }
-            if (parsed?.category === 'aura' && ghelperBridgeClient?.shouldSuppressAuraToast()) {
+            if (parsed?.category === 'aura' && ghelperBridgeClient) {
+              ghelperBridgeClient.queueAuraToast(parsed.valueText);
               continue;
             }
             if (parsed?.category === 'mic' && ghelperBridgeClient?.hasRecentMicToast()) {
@@ -4090,6 +4032,7 @@ function setupAutoUpdater() {
     });
     autoUpdater.on('update-available', (info) => {
       broadcastUpdateStatus({ state: 'available', version: info?.version || '' });
+      telemetry.trackUpdateAvailable(info?.version || '');
     });
     autoUpdater.on('update-not-available', () => {
       broadcastUpdateStatus({ state: 'up-to-date', version: app.getVersion() });
@@ -4099,6 +4042,7 @@ function setupAutoUpdater() {
     });
     autoUpdater.on('update-downloaded', (info) => {
       broadcastUpdateStatus({ state: 'downloaded', version: info?.version || '' });
+      telemetry.trackUpdateDownloaded(info?.version || '');
     });
     autoUpdater.on('error', (err) => {
       broadcastUpdateStatus({ state: 'error', message: err?.message || 'Update error' });
@@ -4126,6 +4070,17 @@ app.whenReady().then(() => {
     });
   } catch {}
   loadSettingsFromDisk();
+  try {
+    const prevTelemetryVersion = String(userSettings.lastTelemetryVersion || '').trim();
+    const currVersion = app.getVersion();
+    telemetry.trackStartup({
+      previousVersion: prevTelemetryVersion,
+      language: userSettings.language,
+    });
+    if (prevTelemetryVersion !== currVersion) {
+      saveSettingsToDisk({ lastTelemetryVersion: currVersion }, { skipBannerSync: true });
+    }
+  } catch {}
   try {
     const readyPy = getAvailablePythonExe(app.getPath('userData'));
     if (readyPy) process.env.BEDO_BOOTSTRAP_PYTHON = readyPy;
@@ -4160,12 +4115,11 @@ app.whenReady().then(() => {
   // Phase 2 (t=1200ms): Secondary bridges & integrations after startup eye animation settles.
   setTimeout(() => {
     try { loadSavedGoogleSession(); } catch {}
-    try {
-      const agentStatus = getAgentIntegrationStatus();
+    getAgentIntegrationStatus().then((agentStatus) => {
       if (agentStatus.codexConnected || agentStatus.antigravityConnected || agentStatus.claudeConnected) {
         startLocalAgentServers();
       }
-    } catch {}
+    }).catch(() => {});
     try {
       const initialBannerStatus = getWindowsBannerSuppressor().getStatusSync();
       if (userSettings.suppressWindowsBanners || initialBannerStatus.active) {
@@ -4175,6 +4129,11 @@ app.whenReady().then(() => {
     // Start elevated GHelper bridge pipe listener only if G-Helper is installed on this PC
     if (isGHelperInstalled()) try {
       ghelperBridgeClient = new GHelperBridgeClient({
+        onMicKey: () => {
+          if (mainWindow && !mainWindow.isDestroyed() && isGameOptHudAllowed()) {
+            sendUnifiedHelperCommand('mic-key');
+          }
+        },
         onToast: (toast) => {
           if (!mainWindow || mainWindow.isDestroyed() || !isGameOptHudAllowed()) return;
           if (gameModeActive) showWindowForGameModeOverlay();
@@ -4232,7 +4191,7 @@ app.whenReady().then(() => {
         status?.state === 'ready' &&
         userSettings.bedoAutoStart !== false &&
         userSettings.bedoEnableWake !== false &&
-        hasConfiguredGeminiKey()
+        hasConfiguredVoiceKey()
       ) {
         try {
           const svc = getBedoService();
@@ -4997,18 +4956,9 @@ async function scanInstalledApps(forceRefresh = false) {
     await Promise.all(
       slice.map(async (item) => {
         try {
-          let iconSource = item.path;
-          try {
-            const sc = shell.readShortcutLink(item.path);
-            if (sc?.icon && fs.existsSync(sc.icon)) {
-              iconSource = sc.icon;
-            } else if (sc?.target && fs.existsSync(sc.target)) {
-              iconSource = sc.target;
-            }
-          } catch {}
-          const img = await app.getFileIcon(iconSource, { size: 'normal' });
-          if (img && !img.isEmpty()) {
-            item.iconDataUrl = img.toDataURL();
+          const dataUri = await extractNativePathIconDataUri(item.path);
+          if (dataUri) {
+            item.iconDataUrl = dataUri;
           }
         } catch {}
       })
@@ -5682,13 +5632,13 @@ ipcMain.handle('focus-agent-window', async (_event, payload = {}) => {
         '-Title', title,
       ],
       { windowsHide: true, timeout: 5000 },
-      (err, stdout) => {
+      async (err, stdout) => {
         try {
           const parsed = JSON.parse((stdout || '').trim() || '{}');
           if (parsed.ok) return resolve(parsed);
         } catch {}
         if (/antigravity/i.test(agent)) {
-          const status = getAgentIntegrationStatus();
+          const status = await getAgentIntegrationStatus().catch(() => ({}));
           if (status.antigravityIdePath && fs.existsSync(status.antigravityIdePath)) {
             try {
               const child = spawn(status.antigravityIdePath, [], { detached: true, stdio: 'ignore', windowsHide: true });
@@ -5718,16 +5668,10 @@ function cacheDropFileIcons(paths = []) {
 }
 
 const memoryHygiene = createMemoryHygieneController({
-  sessionProvider: () => session?.defaultSession || null,
   getMainWindow: () => mainWindow,
   onTrimMainCaches: (reason) => {
     if (reason === 'settings-closed' || reason === 'power-pause' || reason === 'idle') {
-      const settingsClosed = !settingsWindow || settingsWindow.isDestroyed();
-      if (reason !== 'idle' || settingsClosed) {
-        installedAppsCache.clear();
-        startMenuLnkCache = null;
-        startMenuLnkCachedAt = 0;
-      }
+      if (reason === 'power-pause') installedAppsCache.clear();
       trimMapToSize(coverCacheMap, reason === 'power-pause' ? 4 : 8);
       trimMapToSize(trackCoverCache, reason === 'power-pause' ? 4 : 8);
       trimMapToSize(appLogoCache, reason === 'power-pause' ? 12 : 24);
@@ -5735,11 +5679,6 @@ const memoryHygiene = createMemoryHygieneController({
       trimMapToSize(resolvedToastClsidCache, CACHE_LIMITS.resolvedToastClsidCache);
       trimMapToSize(notificationPayloadCache, CACHE_LIMITS.notificationPayloadCache);
     }
-  },
-  gcFn: () => {
-    try {
-      if (global.gc) global.gc();
-    } catch {}
   },
   idleDelayMs: 15000,
 });
@@ -6152,6 +6091,17 @@ ipcMain.handle('get-network-info', async () => {
   });
 });
 
+ipcMain.handle('update-agenda-event', async (_, id, patch, date) => {
+  const { updateAgenda, eventFields } = await import('./agenda-schedule.mjs');
+  const change = date && ['toggle','remove'].includes(patch.action)
+    ? {action:patch.action} : eventFields(patch);
+  if (!change) return getLocalAgendaEvents();
+  localAgendaEvents = updateAgenda(getLocalAgendaEvents(), id, change, date, require('node:crypto').randomUUID());
+  saveLocalAgendaEvents();
+  publishLocalAgendaEvents();
+  return localAgendaEvents;
+});
+
 ipcMain.handle('add-agenda-event', async (_event, evt) => {
   if (!evt || !String(evt.title || '').trim()) return getLocalAgendaEvents();
   const now = new Date();
@@ -6159,14 +6109,10 @@ ipcMain.handle('add-agenda-event', async (_event, evt) => {
     hour: '2-digit',
     minute: '2-digit',
   });
-  const newEvt = {
-    id: evt.id || `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    title: String(evt.title).trim(),
-    time: evt.time || defaultTime,
-    date: evt.date || 'Bugün',
-    notified: false,
-    completed: Boolean(evt.completed),
-  };
+  const {eventFields,dayKey} = await import('./agenda-schedule.mjs');
+  const fields = eventFields({...evt,time:evt.time || defaultTime,date:!evt.date || ['Today','Bugün'].includes(evt.date) ? dayKey(now) : evt.date});
+  if (!fields) return getLocalAgendaEvents();
+  const newEvt = {...fields,id: evt.id || require('node:crypto').randomUUID(),notified:false,completed:Boolean(evt.completed)};
   localAgendaEvents = [...getLocalAgendaEvents(), newEvt];
   saveLocalAgendaEvents();
   publishLocalAgendaEvents();
@@ -6316,37 +6262,26 @@ function startGoogleMailAndAgendaWatcher() {
   //   }
   // }, 1000);
 
-  setInterval(() => {
+  setInterval(async () => {
     // Local calendar reminders run independently from any Google account.
     try {
       const now = new Date();
-      const currentHHMM = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
-      for (const evt of getLocalAgendaEvents()) {
-        if (!evt || agendaNotifiedIds.has(String(evt.id))) continue;
-        if (evt.date && evt.date !== 'Bugün' && evt.date !== today) continue;
-        if (evt.time) {
-          const [h, m] = evt.time.split(':').map(Number);
-          if (!isNaN(h) && !isNaN(m)) {
-            const evtMinutes = h * 60 + m;
-            if (Math.abs(currentMinutes - evtMinutes) <= 1 || currentHHMM === evt.time) {
-              agendaNotifiedIds.add(String(evt.id));
-              if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('windows-notification', {
-                  id: 'notif_cal_due_' + evt.id,
-                  app: 'Takvim',
-                  appId: 'twocode.calendar',
-                  logo: '',
-                  title: 'Etkinlik zamanı',
-                  body: `${evt.title} · ${evt.time}`,
-                });
-              }
-            }
-          }
-        }
+      const {dueReminders} = await import('./agenda-schedule.mjs');
+      const due = dueReminders(getLocalAgendaEvents(), now);
+      const ids = new Set();
+      for (const evt of due) {
+        const key = [evt.id,evt.date,evt.time,evt.lead].join('_');
+        if (!mainWindow || mainWindow.isDestroyed()) continue;
+        ids.add(key);
+        if (agendaNotifiedIds.has(key)) continue;
+        const tr = !/^en/i.test(userSettings.language || 'tr');
+        mainWindow.webContents.send('windows-notification', {
+          id: 'notif_cal_due_' + evt.id, app: tr?'Takvim':'Calendar', appId:'twocode.calendar', logo:'',
+          title: evt.lead ? (tr ? evt.lead+' dk sonra' : 'In '+evt.lead+' min') : (tr?'Etkinlik zamanı':'Starting now'),
+          body: evt.title+' · '+evt.time,
+        });
       }
+      agendaNotifiedIds = ids;
     } catch (e) {}
 
     // Mail polling is paused; calendar reminders are checked above.
@@ -6394,384 +6329,25 @@ ipcMain.handle('test-agenda-notif', async () => {
   return true;
 });
 
-async function extractNativePathIconDataUri(rawPath) {
-  try {
-    if (!rawPath || !fs.existsSync(rawPath)) return null;
-    let iconSourcePath = rawPath;
-    if (/\.lnk$/i.test(rawPath)) {
-      let resolvedTarget = '';
-      try {
-        const sl = shell.readShortcutLink(rawPath);
-        const cleanIconPath = String(sl?.icon || '')
-          .trim()
-          .replace(/,\s*-?\d+\s*$/, '')
-          .replace(/^"(.*)"$/, '$1');
-        const cleanTargetPath = String(sl?.target || '')
-          .trim()
-          .replace(/^"(.*)"$/, '$1');
-        if (cleanIconPath && fs.existsSync(cleanIconPath) && !/\.(lnk|url)$/i.test(cleanIconPath)) {
-          resolvedTarget = cleanIconPath;
-        } else if (cleanTargetPath && fs.existsSync(cleanTargetPath) && !/\.(lnk|url)$/i.test(cleanTargetPath)) {
-          resolvedTarget = cleanTargetPath;
-        }
-      } catch {}
-      // Never call app.getFileIcon directly on .lnk — Windows Shell returns a generic blank sheet icon
-      if (!resolvedTarget) return null;
-      iconSourcePath = resolvedTarget;
-    }
+const appIconResolver = createAppIconResolver({
+  app,
+  shell,
+  nativeImage,
+  execFile,
+  extractExecutableNameFromShortcut,
+  setBoundedMapEntry,
+  cacheLimit: CACHE_LIMITS.appLogoCache,
+});
 
-    if (/\.(ico|png|jpe?g|webp|bmp)$/i.test(iconSourcePath)) {
-      try {
-        const directImg = nativeImage.createFromPath(iconSourcePath);
-        if (directImg && !directImg.isEmpty()) {
-          return directImg.toDataURL();
-        }
-      } catch {}
-    }
-
-    const icon = await app.getFileIcon(iconSourcePath, { size: 'normal' });
-    if (!icon || icon.isEmpty()) return null;
-    return icon.toDataURL();
-  } catch {
-    return null;
-  }
-}
+const extractNativePathIconDataUri = (filePath) => appIconResolver.extractNativePathIconDataUri(filePath);
+const getStartMenuShortcuts = () => appIconResolver.getStartMenuShortcuts();
 
 ipcMain.handle('get-file-icon', async (_event, filePath) => {
   return await extractNativePathIconDataUri(filePath);
 });
 
-const appLogoCache = new Map();
-const appLogoInFlight = new Map();
-let startMenuLnkCache = null;
-let startMenuLnkCachedAt = 0;
-const START_MENU_CACHE_TTL_MS = 5 * 60 * 1000;
-
-const APP_ICON_ALIASES = {
-  'visual studio code': ['code', 'visual studio code'],
-  vscode: ['code', 'visual studio code'],
-  'google chrome': ['chrome', 'google chrome'],
-  'microsoft edge': ['msedge', 'microsoft edge'],
-  'telegram desktop': ['telegram', 'telegram desktop'],
-  'g-helper': ['ghelper', 'g-helper'],
-  ghelper: ['ghelper', 'g-helper'],
-  'nvidia app': ['nvidia app', 'nvidia overlay', 'nvcontainer'],
-  nvidia: ['nvidia app', 'nvidia overlay', 'nvcontainer'],
-  'windows security': ['securityhealthsystray'],
-  'windows defender': ['securityhealthsystray'],
-  'dosya yöneticisi': ['explorer'],
-  'file explorer': ['explorer'],
-  'windows powershell': ['powershell', 'windows powershell'],
-  powershell: ['powershell', 'pwsh'],
-};
-
-function getStartMenuShortcuts() {
-  if (Array.isArray(startMenuLnkCache) && Date.now() - startMenuLnkCachedAt < START_MENU_CACHE_TTL_MS) {
-    return startMenuLnkCache;
-  }
-  const results = [];
-  const roots = [
-    process.env.APPDATA ? path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs') : '',
-    process.env.ProgramData ? path.join(process.env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs') : '',
-  ].filter(Boolean);
-
-  const walk = (dir, depth) => {
-    if (depth > 4) return;
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath, depth + 1);
-      } else if (entry.isFile() && /\.lnk$/i.test(entry.name)) {
-        let appIdLower = '';
-        let toastActivatorClsid = '';
-        let exeName = '';
-        try {
-          const sl = shell.readShortcutLink(fullPath);
-          appIdLower = String(sl?.appUserModelId || '').trim().toLowerCase();
-          toastActivatorClsid = String(sl?.toastActivatorClsid || '').trim();
-          exeName = extractExecutableNameFromShortcut({ target: sl?.target, args: sl?.args });
-        } catch {}
-        results.push({
-          nameLower: entry.name.replace(/\.lnk$/i, '').toLowerCase(),
-          appIdLower,
-          toastActivatorClsid,
-          exeName,
-          path: fullPath,
-        });
-      }
-    }
-  };
-
-  for (const root of roots) walk(root, 0);
-  startMenuLnkCache = results;
-  startMenuLnkCachedAt = Date.now();
-  return results;
-}
-
-function buildAppLogoCandidates(appName, appId) {
-  const genericNames = new Set(['windows', 'notification', 'bildirim', 'sistem', 'system', 'app', 'unknown']);
-  const candidates = [];
-  const push = (val) => {
-    const clean = String(val || '').trim();
-    if (!clean || clean.length < 2) return;
-    if (!candidates.some((c) => c.toLowerCase() === clean.toLowerCase())) {
-      candidates.push(clean);
-    }
-  };
-
-  if (appId && !/^twocode\./i.test(appId) && !/^com\.google\.gmail$/i.test(appId)) {
-    const idTail = appId.replace(/\.exe$/i, '').split(/[!\\/.]/).pop();
-    if (idTail && idTail.toLowerCase() !== 'app') push(idTail);
-    const idClean = appId.replace(/^electron\.app\./i, '');
-    if (idClean && !idClean.includes('!')) push(idClean);
-  }
-
-  const lowerName = String(appName || '').trim().toLowerCase();
-  if (appName && !genericNames.has(lowerName)) {
-    push(appName);
-    push(appName.replace(/\s+/g, ''));
-    const aliases = APP_ICON_ALIASES[lowerName];
-    if (Array.isArray(aliases)) {
-      aliases.forEach(push);
-    }
-  }
-  return candidates;
-}
-
-function resolveAppLogoViaPowerShell(appName, appId, candidates) {
-  return new Promise((resolve) => {
-    const psScript = `
-$ErrorActionPreference = 'SilentlyContinue'
-$appName = [string]$env:TWOCODE_APP_NAME
-$appId = [string]$env:TWOCODE_APP_ID
-$cands = @(([string]$env:TWOCODE_APP_CANDIDATES) -split '\\|' | Where-Object { $_ -and $_.Length -ge 2 })
-
-$procs = Get-Process
-$genericTitleHosts = @('antigravity', 'code', 'cursor', 'windsurf', 'devenv', 'chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'arc', 'explorer', 'powershell', 'pwsh', 'cmd', 'windowsterminal')
-foreach ($cand in $cands) {
-  $low = $cand.ToLowerInvariant()
-  $m = $procs | Where-Object {
-    $pName = $_.ProcessName.ToLowerInvariant()
-    $_.Path -and (
-      $pName -eq $low -or
-      ($low.Length -ge 4 -and $pName.Contains($low)) -or
-      ($_.MainWindowTitle -and $low.Length -ge 4 -and ($genericTitleHosts -notcontains $pName) -and $_.MainWindowTitle.ToLowerInvariant().Contains($low))
-    )
-  } | Select-Object -First 1
-  if ($null -ne $m -and $m.Path -and (Test-Path -LiteralPath $m.Path)) {
-    Write-Output ('PATH:' + $m.Path)
-    exit 0
-  }
-}
-
-$pfn = ''
-if ($appId -match '^([^!]+)!') {
-  $pfn = $Matches[1]
-}
-if (-not $pfn -and $cands.Count -gt 0) {
-  $startApps = Get-StartApps
-  foreach ($cand in $cands) {
-    $low = $cand.ToLowerInvariant()
-    $sa = $startApps | Where-Object {
-      ($_.AppID -and $_.AppID.ToLowerInvariant() -eq $appId.ToLowerInvariant()) -or
-      ($_.Name -and $_.Name.ToLowerInvariant() -eq $low) -or
-      ($_.Name -and $low.Length -ge 4 -and $_.Name.ToLowerInvariant().Contains($low))
-    } | Select-Object -First 1
-    if ($null -ne $sa -and $sa.AppID) {
-      if ($sa.AppID -match '^[A-Za-z]:\\\\' -and (Test-Path -LiteralPath $sa.AppID)) {
-        Write-Output ('PATH:' + $sa.AppID)
-        exit 0
-      }
-      if ($sa.AppID -match '^([^!]+)!') {
-        $pfn = $Matches[1]
-        break
-      }
-    }
-  }
-}
-
-if ($pfn) {
-  $pkg = Get-AppxPackage | Where-Object { $_.PackageFamilyName -eq $pfn } | Select-Object -First 1
-  if ($null -ne $pkg -and $pkg.InstallLocation) {
-    $manifestPath = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
-    if (Test-Path -LiteralPath $manifestPath) {
-      [xml]$xml = Get-Content -LiteralPath $manifestPath -Raw
-      $ns = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
-      $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
-      $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
-      $vis = $xml.SelectSingleNode('//uap:VisualElements', $ns)
-      $logoRel = ''
-      if ($null -ne $vis) {
-        $logoRel = $vis.GetAttribute('Square44x44Logo')
-        if (-not $logoRel) { $logoRel = $vis.GetAttribute('Square150x150Logo') }
-      }
-      if (-not $logoRel) {
-        $logoNode = $xml.SelectSingleNode('//m:Properties/m:Logo', $ns)
-        if ($null -ne $logoNode) { $logoRel = $logoNode.InnerText }
-      }
-      if ($logoRel) {
-        $full = Join-Path $pkg.InstallLocation $logoRel
-        $dir = Split-Path $full -Parent
-        $base = [System.IO.Path]::GetFileNameWithoutExtension($full)
-        $ext = [System.IO.Path]::GetExtension($full)
-        $files = @(Get-ChildItem -LiteralPath $dir -Filter "$base*$ext" | Where-Object { $_.Name -notmatch 'contrast-' })
-        $pick = $files | Where-Object { $_.Name -match 'scale-200|targetsize-48' } | Select-Object -First 1
-        if ($null -eq $pick) { $pick = $files | Where-Object { $_.Name -match 'scale-150|scale-100|targetsize-32' } | Select-Object -First 1 }
-        if ($null -eq $pick) { $pick = $files | Select-Object -First 1 }
-        if ($null -ne $pick -and (Test-Path -LiteralPath $pick.FullName)) {
-          $bytes = [System.IO.File]::ReadAllBytes($pick.FullName)
-          if ($bytes.Length -gt 0 -and $bytes.Length -le 524288) {
-            $mime = if ($ext -ieq '.jpg' -or $ext -ieq '.jpeg') { 'image/jpeg' } else { 'image/png' }
-            Write-Output ("DATA:data:$mime;base64," + [Convert]::ToBase64String($bytes))
-            exit 0
-          }
-        }
-      }
-    }
-  }
-}
-`;
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
-      {
-        timeout: 5500,
-        windowsHide: true,
-        env: {
-          ...process.env,
-          TWOCODE_APP_NAME: appName,
-          TWOCODE_APP_ID: appId,
-          TWOCODE_APP_CANDIDATES: candidates.join('|'),
-        },
-      },
-      async (err, stdout) => {
-        if (err || !stdout) return resolve(null);
-        const line = String(stdout).split(/\r?\n/).map((l) => l.trim()).find((l) => l.startsWith('PATH:') || l.startsWith('DATA:'));
-        if (!line) return resolve(null);
-        if (line.startsWith('DATA:')) return resolve(line.slice(5));
-        if (line.startsWith('PATH:')) {
-          const exePath = line.slice(5);
-          try {
-            if (exePath && fs.existsSync(exePath)) {
-              const icon = await app.getFileIcon(exePath, { size: 'normal' });
-              return resolve(icon ? icon.toDataURL() : null);
-            }
-          } catch {}
-        }
-        resolve(null);
-      }
-    );
-  });
-}
-
-function resolveKnownFolderAppIdPath(appId) {
-  const raw = String(appId || '').trim();
-  if (!raw) return '';
-  if (/^[a-zA-Z]:[/\\]/.test(raw)) return raw;
-  const match = raw.match(/^(\{[0-9a-fA-F-]{36}\})[/\\](.+)$/);
-  if (!match) return '';
-  const guid = match[1].toUpperCase();
-  const rel = match[2];
-  const winDir = process.env.SystemRoot || 'C:\\Windows';
-  const knownFolders = {
-    '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}': path.join(winDir, 'System32'),
-    '{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}': path.join(winDir, 'SysWOW64'),
-    '{F38BF404-1D43-42F2-9305-67DE0B28FC23}': winDir,
-    '{6D809377-6AF0-444B-8957-A3773F02200E}': process.env.ProgramFiles || 'C:\\Program Files',
-    '{905E63B6-C1BF-494E-B29C-65B732D3D21A}': process.env.ProgramFiles || 'C:\\Program Files',
-    '{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}': process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
-  };
-  const base = knownFolders[guid];
-  return base ? path.join(base, rel) : '';
-}
-
 ipcMain.handle('resolve-app-logo', async (_event, payload) => {
-  try {
-    const appName = String(payload?.app || '').trim();
-    const appId = String(payload?.appId || '').trim();
-    if (/^(?:twocode\.|twocode-agent-|com\.bedo\.|com\.google\.gmail$)/i.test(appId)) {
-      return null;
-    }
-    const cacheKey = `${appId}|${appName}`.toLowerCase();
-    if (!cacheKey || cacheKey === '|') return null;
-
-    const cached = appLogoCache.get(cacheKey);
-    if (cached) {
-      if (cached.dataUri) return cached.dataUri;
-      if (Date.now() - cached.ts < 5 * 60 * 1000) return null;
-    }
-
-    if (appLogoInFlight.has(cacheKey)) {
-      return await appLogoInFlight.get(cacheKey);
-    }
-
-    const promise = (async () => {
-      const directExePath = resolveKnownFolderAppIdPath(appId);
-      if (directExePath && fs.existsSync(directExePath)) {
-        const dataUri = await extractNativePathIconDataUri(directExePath);
-        if (dataUri) {
-          setBoundedMapEntry(appLogoCache, cacheKey, { dataUri, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
-          return dataUri;
-        }
-      }
-
-      const candidates = buildAppLogoCandidates(appName, appId);
-      const lowerAppId = appId.toLowerCase();
-
-      // 1. Fast Start Menu .lnk lookup (exact AppUserModelId first, then shortcut name)
-      const shortcuts = getStartMenuShortcuts();
-      let lnkMatch = lowerAppId
-        ? shortcuts.find((s) => s.appIdLower && s.appIdLower === lowerAppId)
-        : null;
-      if (!lnkMatch) {
-        for (const cand of candidates) {
-          const low = cand.toLowerCase();
-          lnkMatch = shortcuts.find((s) => s.nameLower === low);
-          if (lnkMatch) break;
-        }
-      }
-      if (!lnkMatch) {
-        for (const cand of candidates) {
-          const low = cand.toLowerCase();
-          if (low.length < 4) continue;
-          lnkMatch = shortcuts.find((s) => s.nameLower.includes(low) || low.includes(s.nameLower));
-          if (lnkMatch) break;
-        }
-      }
-      if (lnkMatch) {
-        const dataUri = await extractNativePathIconDataUri(lnkMatch.path);
-        if (dataUri) {
-          setBoundedMapEntry(appLogoCache, cacheKey, { dataUri, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
-          return dataUri;
-        }
-      }
-
-      if (candidates.length === 0) {
-        setBoundedMapEntry(appLogoCache, cacheKey, { dataUri: null, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
-        return null;
-      }
-
-      // 2. Running process / UWP AppxManifest fallback
-      const psResult = await resolveAppLogoViaPowerShell(appName, appId, candidates);
-      setBoundedMapEntry(appLogoCache, cacheKey, { dataUri: psResult || null, ts: Date.now() }, CACHE_LIMITS.appLogoCache);
-      return psResult || null;
-    })();
-
-    appLogoInFlight.set(cacheKey, promise);
-    try {
-      return await promise;
-    } finally {
-      appLogoInFlight.delete(cacheKey);
-    }
-  } catch {
-    return null;
-  }
+  return await appIconResolver.resolveAppLogo(payload);
 });
 
 function getGoogleSessionFilePath() {
@@ -7678,7 +7254,7 @@ ipcMain.handle('ask-robo', async (_event, payload = {}) => {
     const localReply = getLocalSmartReply(q, mode);
     if (localReply) {
       appendBedoChatEntry({ userText: q, assistantText: localReply, provider: 'Bedo', source: 'text' });
-      return { text: localReply, provider: 'Robo' };
+      return { text: localReply, provider: 'Bedo' };
     }
     return { error: trMain(lang, 'roboMissingApiKey', { provider: selectedProvider.label, setup: selectedProvider.setup }) };
   }
@@ -7857,10 +7433,18 @@ ipcMain.handle('operator:set-agent-mode', async (_event, enabled) => {
 
 ipcMain.handle('bedo:start', async (_event, opts = {}) => {
   const svc = getBedoService();
+  const voice = resolveVoiceProvider({ ...userSettings,
+    geminiApiKey: opts.apiKey || userSettings.geminiApiKey,
+    codexApiKey: opts.openaiApiKey || userSettings.codexApiKey,
+    claudeApiKey: opts.anthropicApiKey || userSettings.claudeApiKey,
+  }, process.env);
+  if (!voice.ready && !opts.dryRun) return { ok: false, error: 'missing_voice_key', status: svc.getStatus() };
   return svc.start({
+    ...buildDefaultBedoStartOptions(),
+    voiceProvider: voice.id,
     apiKey: opts.apiKey || userSettings.geminiApiKey || process.env.GEMINI_API_KEY || '',
-    openaiApiKey: opts.openaiApiKey || userSettings.codexApiKey || process.env.OPENAI_API_KEY || '',
-    anthropicApiKey: opts.anthropicApiKey || userSettings.claudeApiKey || process.env.ANTHROPIC_API_KEY || '',
+    openaiApiKey: opts.openaiApiKey || userSettings.codexApiKey || userSettings.openaiApiKey || process.env.OPENAI_API_KEY || '',
+    anthropicApiKey: opts.anthropicApiKey || userSettings.claudeApiKey || userSettings.anthropicApiKey || process.env.ANTHROPIC_API_KEY || '',
     voice: opts.voice || userSettings.bedoVoice || 'Charon',
     speakerVolume:
       opts.speakerVolume !== undefined
@@ -7894,7 +7478,7 @@ ipcMain.handle('bedo:send-text', async (_event, text) => {
   if (!cleanText) return { ok: false };
   upsertLiveBedoChatTurn('user', cleanText, { isNewTurn: true, source: 'text', provider: 'Bedo' });
   const svc = getBedoService();
-  if (!svc.getStatus().running && hasConfiguredGeminiKey()) {
+  if (!svc.getStatus().running && hasConfiguredVoiceKey()) {
     const started = svc.start(buildDefaultBedoStartOptions({ startPaused: false }));
     if (!started.ok) return { ok: false };
   }
@@ -7989,7 +7573,7 @@ ipcMain.handle('bedo:set-paused', async (_event, paused) => {
   const targetPaused = Boolean(paused);
   const svc = getBedoService();
   if (!targetPaused && !svc.getStatus().running) {
-    if (!hasConfiguredGeminiKey()) return { ok: false };
+    if (!hasConfiguredVoiceKey()) return { ok: false };
     const started = svc.start(buildDefaultBedoStartOptions({ startPaused: false }));
     return { ok: Boolean(started.ok), status: svc.getStatus() };
   }
@@ -8003,8 +7587,9 @@ ipcMain.handle('bedo:set-paused', async (_event, paused) => {
 
 ipcMain.handle('bedo:set-webcam', async (_event, active) => {
   const targetActive = Boolean(active);
+  if (targetActive && resolveVoiceProvider(userSettings, process.env).id !== 'gemini') return { ok: false };
   const svc = getBedoService();
-  if (targetActive && !svc.getStatus().running && hasConfiguredGeminiKey()) {
+  if (targetActive && !svc.getStatus().running && hasConfiguredVoiceKey()) {
     svc.start(buildDefaultBedoStartOptions({ startPaused: false }));
   }
   const ok = svc.setWebcam(targetActive);

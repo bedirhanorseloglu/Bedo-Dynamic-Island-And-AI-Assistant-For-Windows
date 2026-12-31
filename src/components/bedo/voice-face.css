@@ -1,0 +1,66 @@
+.bedo-voice-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center 75%;
+}
+
+/* Keep the dome and outfit stationary while the eyes change expression. */
+.bedo-voice-face .robo-eyes-wrap:not([class*="reaction-"]) .robo-eye:is(.listening, .thinking, .speaking) {
+  animation: none;
+  background: var(--robo-eye-color, white);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--robo-eye-color, white) 65%, transparent);
+}
+
+.bedo-voice-face[data-state="sleeping"] .robo-eye {
+  scale: 1.12 .27;
+  translate: 0 1px;
+  opacity: .68;
+}
+
+.bedo-voice-face[data-state="sleeping"] .robo-eyes-wrap {
+  translate: 0 1px;
+  rotate: -5deg;
+}
+
+.bedo-voice-face[data-state="thinking"] .robo-prop-thinking {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bedo-voice-face[data-motion="on"] .robo-eyes-wrap {
+    transition: translate 280ms ease, rotate 280ms ease, transform 180ms ease;
+  }
+
+  .bedo-voice-face[data-motion="on"] .robo-eye {
+    transition: translate 230ms ease, scale 185ms ease, opacity 180ms ease,
+      height 120ms ease, background-color 220ms ease, box-shadow 220ms ease;
+  }
+
+  .bedo-voice-face[data-motion="on"][data-state="listening"] .robo-eye {
+    scale: 1 calc(1 + var(--voice-strength) * .16);
+    translate: 0 calc(var(--voice-strength) * -.65px);
+    transition-duration: 120ms;
+  }
+
+  .bedo-voice-face[data-motion="on"][data-state="thinking"] .robo-eye {
+    translate: 1.25px -1.25px;
+    scale: 1 .87;
+  }
+
+  .bedo-voice-face[data-motion="on"][data-state="thinking"] .robo-eyes-wrap {
+    rotate: 4deg;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bedo-voice-face .robo-eye,
+  .bedo-voice-face .robo-eyes-wrap,
+  .bedo-top-wave i,
+  .bedo-wake-halo > span,
+  .bedo-wake-mini-spinner {
+    animation: none !important;
+    transition: none !important;
+  }
+}

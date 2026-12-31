@@ -118,55 +118,6 @@
 }
 
 /* Live Notch Preview in Settings Top Banner */
-:root[data-theme="light"] .hero-notch-preview {
-  background:
-    radial-gradient(ellipse 88% 54% at 50% 108%, rgba(66, 126, 232, 0.34) 0%, transparent 78%),
-    linear-gradient(168deg, rgba(255, 255, 255, 0.32) 0%, transparent 56%),
-    rgba(232, 239, 250, var(--island-bg-opacity, 0.69));
-  border-color: rgba(255, 255, 255, 0.72);
-  box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.85),
-    0 12px 28px rgba(15, 23, 42, 0.14),
-    0 0 0 0.5px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .hero-notch-eyes {
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #0f172a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(15, 23, 42, 0.16);
-}
-
-:root[data-theme="light"] .hero-notch-clock {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, #1e293b 66%, rgba(255, 255, 255, 0.88)) 0%,
-    rgba(30, 41, 59, 0.84) 48%,
-    rgba(71, 85, 105, 0.48) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.72));
-}
-
-:root[data-theme="light"] .hero-notch-date {
-  color: rgba(15, 23, 42, 0.5);
-}
-
-:root[data-theme="light"] .hero-media-top-pill {
-  background: rgba(15, 23, 42, 0.065);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .hero-preview-song {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .hero-preview-eq i {
-  background: #0284c7;
-}
-
 :root[data-theme="light"] .hero-title-col h1 {
   color: #0f172a;
 }
@@ -324,13 +275,7 @@
 :root[data-theme="light"] .ai-lg-hero,
 :root[data-theme="light"] .apps-lg-hero,
 :root[data-theme="light"] .robo-lg-hero,
-:root[data-theme="light"] .wardrobe-lg-preview,
-:root[data-theme="light"] .general-lg-hero,
-:root[data-theme="light"] .typo-lg-hero,
-:root[data-theme="light"] .notif-lg-hero,
-:root[data-theme="light"] .island-lg-hero,
-:root[data-theme="light"] .fg-lg-hero,
-:root[data-theme="light"] .gameopt-lg-hero {
+:root[data-theme="light"] .wardrobe-lg-preview {
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.22) 100%);
   border-color: rgba(255, 255, 255, 0.72);
   box-shadow:
@@ -343,25 +288,14 @@
 :root[data-theme="light"] .agents-lg-hero-copy h2,
 :root[data-theme="light"] .ai-lg-hero-copy h2,
 :root[data-theme="light"] .apps-lg-hero h2,
-:root[data-theme="light"] .robo-lg-hero h2,
-:root[data-theme="light"] .general-lg-hero h2,
-:root[data-theme="light"] .typo-lg-hero h2,
-:root[data-theme="light"] .notif-lg-hero h2,
-:root[data-theme="light"] .island-lg-hero-copy h3,
-:root[data-theme="light"] .fg-lg-hero-copy h3,
-:root[data-theme="light"] .gameopt-hero-copy h3 {
+:root[data-theme="light"] .robo-lg-hero h2 {
   color: #0f172a;
 }
 
 :root[data-theme="light"] .agents-lg-hero-copy h2 span,
 :root[data-theme="light"] .apps-lg-hero h2 span,
-:root[data-theme="light"] .general-lg-hero h2 span,
-:root[data-theme="light"] .notif-lg-hero h2 span,
 :root[data-theme="light"] .agents-lg-eyebrow,
-:root[data-theme="light"] .apps-lg-eyebrow,
-:root[data-theme="light"] .general-lg-eyebrow,
-:root[data-theme="light"] .notif-lg-eyebrow,
-:root[data-theme="light"] .island-lg-eyebrow {
+:root[data-theme="light"] .apps-lg-eyebrow {
   color: #0284c7;
 }
 
@@ -375,30 +309,15 @@
   color: #b45309;
 }
 
-:root[data-theme="light"] .typo-lg-hero h2 span,
-:root[data-theme="light"] .typo-lg-eyebrow {
-  color: #be185d;
-}
 
-:root[data-theme="light"] .fg-lg-eyebrow {
-  color: #047857;
-}
 
-:root[data-theme="light"] .gameopt-hero-eyebrow {
-  color: rgba(15, 23, 42, 0.54);
-}
+
 
 :root[data-theme="light"] .home-lg-sub,
 :root[data-theme="light"] .agents-lg-hero-copy p,
 :root[data-theme="light"] .ai-lg-hero-copy p,
 :root[data-theme="light"] .apps-lg-hero p,
-:root[data-theme="light"] .robo-lg-hero p,
-:root[data-theme="light"] .general-lg-hero p,
-:root[data-theme="light"] .typo-lg-hero p,
-:root[data-theme="light"] .notif-lg-hero p,
-:root[data-theme="light"] .island-lg-hero-copy p,
-:root[data-theme="light"] .fg-lg-hero-copy p,
-:root[data-theme="light"] .gameopt-hero-copy p {
+:root[data-theme="light"] .robo-lg-hero p {
   color: rgba(15, 23, 42, 0.62);
 }
 
@@ -520,9 +439,7 @@
 /* --- Agents & Connections Page --- */
 :root[data-theme="light"] .agents-lg-bridge-pill,
 :root[data-theme="light"] .agents-lg-status-pill,
-:root[data-theme="light"] .ai-lg-status-pill,
-:root[data-theme="light"] .island-lg-status-pill,
-:root[data-theme="light"] .fg-lg-status-pill {
+:root[data-theme="light"] .ai-lg-status-pill {
   background: rgba(15, 23, 42, 0.055);
   border-color: rgba(15, 23, 42, 0.12);
   color: rgba(15, 23, 42, 0.75);
@@ -530,8 +447,7 @@
 
 :root[data-theme="light"] .agents-lg-bridge-pill.is-ready,
 :root[data-theme="light"] .agents-lg-status-pill.is-ready,
-:root[data-theme="light"] .ai-lg-status-pill.is-active,
-:root[data-theme="light"] .fg-lg-status-pill.is-on {
+:root[data-theme="light"] .ai-lg-status-pill.is-active {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.34);
   color: #047857;
@@ -932,112 +848,7 @@
   color: rgba(15, 23, 42, 0.58);
 }
 
-/* --- General & Typography Pages --- */
-:root[data-theme="light"] .general-lg-shortcut-item {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.2) 100%);
-  border-color: rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(15, 23, 42, 0.07);
-}
-
-:root[data-theme="light"] .general-lg-shortcut-item span {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .general-lg-kbd {
-  background: rgba(15, 23, 42, 0.065);
-  border-color: rgba(15, 23, 42, 0.13);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .typo-lg-live-pill {
-  background: rgba(15, 23, 42, 0.055);
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .typo-lg-live-pill span {
-  color: rgba(15, 23, 42, 0.72);
-}
-
-:root[data-theme="light"] .typo-lg-tile {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.22) 100%);
-  border-color: rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .typo-lg-tile:hover {
-  background: rgba(255, 255, 255, 0.74);
-  border-color: rgba(255, 255, 255, 0.92);
-}
-
-:root[data-theme="light"] .typo-lg-tile.is-active {
-  background: linear-gradient(155deg, rgba(236, 72, 153, 0.14) 0%, rgba(139, 92, 246, 0.1) 100%);
-  border-color: rgba(219, 39, 119, 0.42);
-  box-shadow: 0 4px 14px rgba(219, 39, 119, 0.12);
-}
-
-:root[data-theme="light"] .typo-lg-name {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .typo-lg-sample {
-  color: rgba(15, 23, 42, 0.56);
-}
-
-:root[data-theme="light"] .typo-lg-check {
-  background: rgba(219, 39, 119, 0.18);
-  border-color: rgba(219, 39, 119, 0.45);
-  color: #be185d;
-}
-
-:root[data-theme="light"] .typo-lg-code-badge {
-  background: rgba(15, 23, 42, 0.065);
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
 /* --- Notifications Settings Page & Live Preview --- */
-:root[data-theme="light"] .notif-lg-preview-stage {
-  background: radial-gradient(
-    ellipse 88% 110% at 50% 105%,
-    rgba(59, 130, 246, 0.24) 0%,
-    rgba(255, 255, 255, 0.24) 65%,
-    transparent 100%
-  );
-  border-color: rgba(255, 255, 255, 0.65);
-}
-
-:root[data-theme="light"] .notif-lg-preview-pill {
-  background:
-    radial-gradient(ellipse 88% 58% at 50% 110%, rgba(59, 130, 246, 0.3) 0%, transparent 78%),
-    linear-gradient(155deg, rgba(242, 246, 253, 0.68) 0%, rgba(228, 236, 248, 0.56) 100%);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-color: rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 26px rgba(15, 23, 42, 0.12), 0 0 0 0.5px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .notif-lg-preview-icon {
-  background: linear-gradient(155deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.12));
-  border-color: rgba(37, 99, 235, 0.32);
-  color: #1d4ed8;
-}
-
-:root[data-theme="light"] .notif-lg-preview-copy strong,
-:root[data-theme="light"] .notif-preview-copy strong {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .notif-preview-copy small {
-  color: color-mix(in srgb, var(--notif-preview-accent, #2563eb) 82%, #0f172a);
-}
-
-:root[data-theme="light"] .notif-lg-preview-copy span,
-:root[data-theme="light"] .notif-preview-copy span {
-  color: rgba(15, 23, 42, 0.62);
-}
-
 :root[data-theme="light"] .notif-lg-bridge-msg {
   color: #047857;
 }
@@ -1107,164 +918,6 @@
 
 :root[data-theme="light"] .gh-bridge-alert.is-err {
   color: #b91c1c;
-}
-
-/* --- Island Studio Page & Live Preview --- */
-:root[data-theme="light"] .island-lg-preview-stage {
-  background:
-    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.18), transparent 65%),
-    linear-gradient(135deg, rgba(226, 232, 240, 0.72) 0%, rgba(203, 213, 225, 0.65) 100%);
-  border-color: rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .island-lg-preview-pill {
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.92), 0 8px 20px rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .island-lg-preview-eyes {
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: #0f172a;
-}
-
-:root[data-theme="light"] .island-lg-preview-bar {
-  background: rgba(15, 23, 42, 0.34);
-}
-
-:root[data-theme="light"] .island-lg-preview-slot {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .island-lg-preview-slot.is-battery {
-  color: #059669;
-}
-
-:root[data-theme="light"] .island-lg-preview-slot.is-net {
-  color: #0284c7;
-}
-
-/* --- Focus Guard & Game Optimization Pages --- */
-:root[data-theme="light"] .fg-lg-stat-chip {
-  background: rgba(15, 23, 42, 0.045);
-  border-color: rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .fg-lg-stat-chip strong {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .fg-lg-stat-chip span {
-  color: rgba(15, 23, 42, 0.62);
-}
-
-:root[data-theme="light"] .fg-lg-reset-btn,
-:root[data-theme="light"] .fg-lg-site-chip {
-  border-color: rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.8);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .fg-lg-reset-btn:hover,
-:root[data-theme="light"] .fg-lg-site-chip:hover {
-  background: #ffffff;
-}
-
-:root[data-theme="light"] .fg-lg-site-chip.active {
-  background: linear-gradient(155deg, rgba(14, 165, 233, 0.18) 0%, rgba(37, 99, 235, 0.1) 100%);
-  color: #0369a1;
-  border-color: rgba(2, 132, 199, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 4px 12px rgba(2, 132, 199, 0.12);
-}
-
-:root[data-theme="light"] .fg-lg-site-mono {
-  background: rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .gameopt-hero-icon {
-  color: #0f172a;
-  background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: inset 0 1px 0 #ffffff, 0 6px 14px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .gameopt-status-capsule {
-  background: rgba(15, 23, 42, 0.055);
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: none;
-  color: rgba(15, 23, 42, 0.72);
-}
-
-:root[data-theme="light"] .gameopt-status-capsule.is-ready {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.34);
-  color: #047857;
-}
-
-:root[data-theme="light"] .gameopt-status-capsule.is-live {
-  background: rgba(14, 165, 233, 0.15);
-  border-color: rgba(14, 165, 233, 0.36);
-  color: #0369a1;
-}
-
-:root[data-theme="light"] .gameopt-status-capsule.is-off {
-  color: rgba(15, 23, 42, 0.5);
-}
-
-:root[data-theme="light"] .gameopt-status-meta {
-  border-left-color: rgba(15, 23, 42, 0.16);
-  color: rgba(15, 23, 42, 0.68);
-}
-
-:root[data-theme="light"] .gameopt-preset-bar {
-  border-top-color: rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .gameopt-preset-label {
-  color: rgba(15, 23, 42, 0.6);
-}
-
-:root[data-theme="light"] .gameopt-segmented {
-  background: rgba(15, 23, 42, 0.055);
-  border-color: rgba(15, 23, 42, 0.1);
-  box-shadow: none;
-}
-
-:root[data-theme="light"] .gameopt-seg-btn {
-  color: rgba(15, 23, 42, 0.62);
-}
-
-:root[data-theme="light"] .gameopt-seg-btn:hover {
-  color: #0f172a;
-  background: rgba(15, 23, 42, 0.05);
-}
-
-:root[data-theme="light"] .gameopt-seg-btn.active {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .gameopt-impact-tag,
-:root[data-theme="light"] .gameopt-impact-tag.is-high,
-:root[data-theme="light"] .gameopt-impact-tag.is-med {
-  background: rgba(15, 23, 42, 0.055);
-  border-color: rgba(15, 23, 42, 0.12);
-  color: rgba(15, 23, 42, 0.72);
-  box-shadow: none;
-}
-
-:root[data-theme="light"] .gameopt-impact-tag.is-max {
-  background: rgba(244, 63, 94, 0.12);
-  border-color: rgba(244, 63, 94, 0.28);
-  color: #be123c;
-}
-
-:root[data-theme="light"] .gameopt-impact-tag.is-info {
-  background: rgba(14, 165, 233, 0.12);
-  border-color: rgba(14, 165, 233, 0.28);
-  color: #0369a1;
 }
 
 /* --- Bedo Chat History Studio Page --- */
@@ -1540,71 +1193,6 @@
 
 :root[data-theme="light"] .chat-studio-error {
   color: #dc2626;
-}
-
-/* --- Welcome / Onboarding Modal --- */
-:root[data-theme="light"] .bedo-welcome-backdrop {
-  background: rgba(226, 234, 247, 0.52);
-  backdrop-filter: blur(12px);
-}
-
-:root[data-theme="light"] .bedo-welcome-card {
-  background: linear-gradient(165deg, rgba(246, 250, 255, 0.78) 0%, rgba(232, 240, 252, 0.66) 100%);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 28px 64px rgba(15, 23, 42, 0.18), 0 0 0 0.5px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .bedo-welcome-pip {
-  background: rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .bedo-welcome-pip.is-active {
-  background: #0284c7;
-}
-
-:root[data-theme="light"] .bedo-welcome-body h2,
-:root[data-theme="light"] .bedo-welcome-shortcut-card strong {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-welcome-body p,
-:root[data-theme="light"] .bedo-welcome-shortcut-card span {
-  color: rgba(15, 23, 42, 0.64);
-}
-
-:root[data-theme="light"] .bedo-welcome-field label,
-:root[data-theme="light"] .bedo-welcome-switch-row {
-  color: rgba(15, 23, 42, 0.82);
-}
-
-:root[data-theme="light"] .bedo-welcome-seg {
-  background: rgba(15, 23, 42, 0.055);
-  border-color: rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .bedo-welcome-seg .seg-choice-btn {
-  color: rgba(15, 23, 42, 0.65);
-}
-
-:root[data-theme="light"] .bedo-welcome-seg .seg-choice-btn:hover:not(.active) {
-  background: rgba(15, 23, 42, 0.06);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-welcome-seg .seg-choice-btn.active {
-  background: #ffffff;
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .bedo-welcome-shortcut-card,
-:root[data-theme="light"] .bedo-welcome-switch-row {
-  background: rgba(255, 255, 255, 0.86);
-  border-color: rgba(15, 23, 42, 0.1);
-  box-shadow: none;
 }
 
 /* --- What's New Modal & Embedded Page --- */

@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { resolveRoboAppearance } from '../roboAppearance.mjs';
 import brandLogoUrl from '../../build/icon.png';
+import { BedoWardrobeAvatar } from './wardrobe/OutfitVector.jsx';
 
 /**
  * Unified Bedo logo mark. Renders the single-source-of-truth `build/icon.png`
@@ -16,6 +17,9 @@ export default function BedoLogoMark({
 }) {
   const uid = useId().replace(/:/g, '');
   const resolved = resolveRoboAppearance(appearance);
+  if (variant === 'wardrobe') {
+    return <BedoWardrobeAvatar size={size} outfit={resolved.outfit} bodyColor={resolved.bodyColor} eyeHex={resolved.eyeColorHex} />;
+  }
   const isCustomized =
     variant !== 'brand' &&
     (resolved.outfit !== 'None' ||

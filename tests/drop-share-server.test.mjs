@@ -156,6 +156,18 @@ test('renderMobileHtml applies Apple-grade mobile UX, i18n, and safe Bedo appear
   assert.ok(htmlEn.includes('--eye-color: #ffffff;'));
 });
 
+test('mobile page keeps retry separate from the picker and limits the embedded file data', () => {
+  const html = renderMobileHtml('demo', [
+    { id: '1', name: '</script> sample.pdf', path: 'private-folder', source: 'phone' },
+  ], 'tr');
+  assert.match(html, /<h1>Dosyalar<\/h1>/);
+  assert.match(html, /prefers-color-scheme: light/);
+  assert.match(html, /<button [^>]*id="uploadTrigger"[^>]*>[\s\S]*?<\/button>[\s\S]*?<button id="retryBtn"/);
+  assert.doesNotMatch(html, /private-folder|<\/script> sample/);
+  assert.ok(html.includes('\\u003c/script\\u003e sample.pdf'));
+  assert.match(renderMobileHtml('demo', [], 'en'), /<h1>Files<\/h1>/);
+});
+
 test('DropShareServer streams real-time SSE file updates', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bedo-drop-sse-'));
   const sampleFile = path.join(tmpDir, 'note.txt');

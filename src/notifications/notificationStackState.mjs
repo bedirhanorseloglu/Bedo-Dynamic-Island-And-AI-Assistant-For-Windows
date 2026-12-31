@@ -136,18 +136,14 @@ export function computeNotifStackLayout({
   const isFloating = islandStyle === 'Floating';
   const topOffset = isFloating ? 8 : 0;
 
-  const visibleCount = Math.min(safeCount, MAX_VISIBLE_STACK_CARDS);
+  const visibleCount = Math.min(safeCount, isExpandedStack ? MAX_VISIBLE_STACK_CARDS : 1);
   const visibleTrailingCount = Math.max(0, visibleCount - 1);
   const overflowCount = Math.max(0, safeCount - MAX_VISIBLE_STACK_CARDS);
 
   let stackHeight = 0;
   let totalHitHeight = safePrimaryHeight + topOffset + 4;
 
-  if (safeCount >= 2 && !isExpandedStack) {
-    const peekHeight = visibleTrailingCount >= 2 ? 21 : 12;
-    stackHeight = peekHeight;
-    totalHitHeight = safePrimaryHeight + peekHeight + topOffset + 6;
-  } else if (safeCount >= 2 && isExpandedStack) {
+  if (safeCount >= 2 && isExpandedStack) {
     const cardsHeight = 8 + visibleTrailingCount * (STACK_CARD_HEIGHT + STACK_CARD_GAP) - STACK_CARD_GAP;
     const footerHeight = overflowCount > 0 ? STACK_FOOTER_HEIGHT + 8 : 0;
     stackHeight = cardsHeight + footerHeight;

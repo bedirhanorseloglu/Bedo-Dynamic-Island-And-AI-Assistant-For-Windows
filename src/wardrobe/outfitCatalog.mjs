@@ -1,3 +1,4 @@
+import { REGIONAL_DESIGNS } from './regionalOutfits.mjs';
 // Pure catalog of classic and holiday/special-day outfits for Bedo Wardrobe.
 
 export const OUTFIT_CATALOG = [
@@ -5,7 +6,7 @@ export const OUTFIT_CATALOG = [
   {
     id: 'None',
     category: 'classic',
-    label: { tr: 'Yok', en: 'None' },
+    label: { tr: 'Sade', en: 'Original' },
   },
   {
     id: 'Crown',
@@ -53,7 +54,19 @@ export const OUTFIT_CATALOG = [
     label: { tr: 'Filiz', en: 'Sprout' },
   },
 
+  { id: 'Pilot', category: 'characters', label: { tr: 'Pilot', en: 'Pilot' } },
+  { id: 'Cat', category: 'characters', label: { tr: 'Kedi', en: 'Cat' } },
+  { id: 'Chef', category: 'characters', label: { tr: 'Şef', en: 'Chef' } },
+  { id: 'Cowboy', category: 'characters', label: { tr: 'Kovboy', en: 'Cowboy' } },
+  { id: 'Frog', category: 'characters', label: { tr: 'Kurbağa', en: 'Frog' } },
+  { id: 'Graduate', category: 'characters', label: { tr: 'Mezun', en: 'Graduate' } },
+  { id: 'Sailor', category: 'characters', label: { tr: 'Denizci', en: 'Sailor' } },
+  { id: 'Bunny', category: 'characters', label: { tr: 'Tavşan', en: 'Bunny' } },
+  { id: 'Builder', category: 'characters', label: { tr: 'Usta', en: 'Builder' } },
+  { id: 'Magician', category: 'characters', label: { tr: 'Sihirbaz', en: 'Magician' } },
+
   // ---- Special Days & Regional Outfits ----
+  ...REGIONAL_DESIGNS,
   {
     id: 'TrFlag',
     category: 'seasonal',

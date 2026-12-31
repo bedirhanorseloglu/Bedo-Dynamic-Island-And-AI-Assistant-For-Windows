@@ -1,0 +1,636 @@
+/* ============================================================
+   Bedo Stage — Apple / Awwwards Spatial Craft
+   ============================================================ */
+
+/* Optical vertical centering inside centered orb stage */
+.bedo-v2-orb:not(.is-top) .bedo-v2-orb-face {
+  transform: translateY(4px);
+}
+
+/* Generous vertical rhythm in centered state */
+.bedo-v2-shell.is-centered .bedo-v2-orb-bar.is-centered {
+  gap: 5px;
+  padding-top: 6px;
+}
+
+
+.bedo-ribbon {
+  --sky: #65dcff;
+  --ice: #e0faff;
+  --iris: #b29aff;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.bedo-ribbon[data-speaking="true"] {
+  --sky: #56efbd;
+  --iris: #67ceff;
+}
+.bedo-ribbon svg {
+  position: absolute;
+  width: min(340px, 75cqw);
+  height: 80px;
+  transition: transform 110ms ease-out;
+}
+.bedo-v2-top-row.is-centered { container-type: inline-size; }
+.bedo-ribbon path {
+  transform-origin: center;
+  animation: bedoRipple 3.6s ease-in-out infinite alternate;
+  stroke-width: 1.35;
+}
+.bedo-ribbon path:nth-child(2) {
+  animation-delay: -2s;
+  opacity: .68;
+}
+.bedo-ribbon path:last-child {
+  animation-delay: -3s;
+  opacity: .38;
+}
+.bedo-ribbon[data-speaking="true"] path { animation-duration: .85s; }
+.bedo-ribbon[data-paused="true"] path { animation-play-state: paused; }
+@keyframes bedoRipple {
+  from { transform: scaleY(.45); }
+  to { transform: scaleY(1.12); }
+}
+:root[data-theme="light"] .bedo-ribbon {
+  --sky: #007797;
+  --iris: #6045c6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bedo-ribbon path { animation: none; }
+  .bedo-ribbon svg { transition: none; }
+}
+
+/* ============================================================
+   Top Header & Compact Pill Live Wave (Speaking / Listening)
+   ============================================================ */
+.bedo-top-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.bedo-top-wave i {
+  width: 2px;
+  border-radius: 999px;
+  transform-origin: center center;
+}
+
+.bedo-top-wave.is-speaking i {
+  height: 12px;
+  background: #6ee7b7;
+  animation: bedoTopSpeakBar 0.82s cubic-bezier(0.42, 0.08, 0.58, 0.92) infinite;
+}
+
+.bedo-top-wave.is-listening i {
+  background: rgba(125, 211, 252, 0.42);
+  transition: height 0.08s ease, background-color 0.14s ease;
+}
+
+.bedo-top-wave.is-listening.has-voice i {
+  background: #7dd3fc;
+}
+
+.bedo-top-wave.is-paused i {
+  animation-play-state: paused;
+}
+
+:root[data-theme='light'] .bedo-top-wave.is-speaking i {
+  background: #059669;
+}
+
+:root[data-theme='light'] .bedo-top-wave.is-listening i {
+  background: rgba(2, 132, 199, 0.36);
+}
+
+:root[data-theme='light'] .bedo-top-wave.is-listening.has-voice i {
+  background: #0284c7;
+}
+
+@keyframes bedoTopSpeakBar {
+  0%, 100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  75% {
+    transform: scaleY(0.5);
+    opacity: 0.8;
+  }
+}
+
+/* ============================================================
+   Editorial Minimal Status Line (Centered Ready State)
+   ============================================================ */
+.bedo-editorial-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  color: rgba(241, 245, 249, 0.62);
+}
+
+.bedo-editorial-status.is-listening {
+  color: #eef6ff;
+}
+
+.bedo-editorial-status.is-speaking {
+  color: rgba(167, 243, 208, 0.92);
+}
+
+.bedo-editorial-status.is-error {
+  color: rgba(252, 165, 165, 0.9);
+}
+
+.bedo-editorial-label {
+  white-space: nowrap;
+}
+
+.bedo-editorial-sep {
+  opacity: 0.35;
+  user-select: none;
+}
+
+.bedo-editorial-action {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 6px;
+  color: rgba(125, 211, 252, 0.78);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.bedo-editorial-action:hover {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+/* Live 5-bar micro voice waveform */
+.bedo-ready-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 12px;
+}
+
+.bedo-ready-wave i {
+  width: 2px;
+  border-radius: 999px;
+  background: rgba(125, 211, 252, 0.32);
+  transition: height 0.08s ease, background-color 0.14s ease;
+}
+
+.bedo-ready-wave i.is-lit {
+  background: #7dd3fc;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
+}
+
+.bedo-v2-orb-meta.is-calm {
+  color: rgba(226, 232, 240, 0.62);
+}
+
+/* ============================================================
+   Whisper-Quiet Floating Top-Right Controls (visionOS Style)
+   ============================================================ */
+.bedo-v2-shell .bedo-v2-controls {
+  gap: 2px;
+  padding: 2px 3px;
+  background: linear-gradient(145deg, #ffffff12, #ffffff06);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  box-shadow: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.bedo-v2-shell .bedo-v2-controls:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+.bedo-v2-shell .bedo-v2-ctrl-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.74);
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.bedo-v2-shell .bedo-v2-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.96);
+  transform: none;
+}
+
+.bedo-v2-shell .bedo-v2-ctrl-btn:active {
+  transform: scale(0.92);
+}
+
+/* Active / Awake: crisp icon tint without noisy solid circle */
+.bedo-v2-shell .bedo-v2-ctrl-btn.is-active {
+  background: transparent;
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.bedo-v2-shell .bedo-v2-ctrl-btn.is-active:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+
+.bedo-v2-shell .bedo-v2-ctrl-btn.is-live {
+  background: #34d39920;
+  border-color: transparent;
+  color: #34d399;
+}
+
+.bedo-v2-shell .bedo-v2-ctrl-btn.is-live:hover {
+  background: rgba(52, 211, 153, 0.12);
+  color: #6ee7b7;
+}
+
+/* Muted mic/speaker: refined coral icon only — no muddy red blob */
+.bedo-v2-shell .bedo-v2-ctrl-btn.is-danger {
+  background: transparent;
+  border-color: transparent;
+  color: rgba(248, 113, 113, 0.82);
+}
+
+.bedo-v2-shell .bedo-v2-ctrl-btn.is-danger:hover {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+}
+
+/* Vertical Apple Control Center Volume Popover — compact & centered under speaker */
+.bedo-v2-shell .bedo-v2-speaker-popover.is-vertical {
+  top: calc(100% + 6px);
+  left: 50%;
+  right: auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 26px;
+  padding: 7px 0 5px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.9);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -4px) scale(0.95);
+  transform-origin: top center;
+}
+
+.bedo-v2-shell .bedo-v2-speaker-popover.is-vertical::before {
+  top: -8px;
+  left: -4px;
+  right: -4px;
+  height: 8px;
+}
+
+/* Override base :focus-within so mouse click/drag never pins the popover open after hover leaves */
+.bedo-v2-shell .bedo-v2-speaker-wrap:focus-within:not(:hover):not(.is-dragging) .bedo-v2-speaker-popover.is-vertical {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -4px) scale(0.95);
+}
+
+.bedo-v2-shell .bedo-v2-speaker-wrap:hover .bedo-v2-speaker-popover.is-vertical,
+.bedo-v2-shell .bedo-v2-speaker-wrap.is-dragging .bedo-v2-speaker-popover.is-vertical {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  pointer-events: auto;
+}
+
+.bedo-vol-vtrack {
+  position: relative;
+  width: 22px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.bedo-vol-vrail {
+  position: relative;
+  width: 6px;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  transition: width 0.14s ease;
+}
+
+.bedo-vol-vtrack:hover .bedo-vol-vrail,
+.bedo-v2-speaker-wrap.is-dragging .bedo-vol-vrail {
+  width: 8px;
+}
+
+.bedo-vol-vfill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.94);
+  transform-origin: bottom center;
+  will-change: transform;
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bedo-v2-speaker-wrap.is-dragging .bedo-vol-vfill {
+  transition: none;
+}
+
+.bedo-vol-vpct {
+  font-size: 9.5px;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.62);
+  user-select: none;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-speaker-popover.is-vertical {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 26px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme='light'] .bedo-vol-vrail {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme='light'] .bedo-vol-vfill {
+  background: #0f172a;
+}
+
+:root[data-theme='light'] .bedo-vol-vpct {
+  color: rgba(15, 23, 42, 0.62);
+}
+
+/* ============================================================
+   Architectural Floating Composer & Compact Attachment Chip
+   ============================================================ */
+.bedo-v2-shell .bedo-v2-composer.is-centered {
+  max-width: min(480px, 96%);
+}
+
+.bedo-v2-shell .bedo-v2-input-bar.is-centered {
+  max-width: 100%;
+}
+
+.bedo-v2-shell .bedo-v2-buddy-preview {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: min(260px, 100%);
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+.bedo-v2-shell .bedo-v2-buddy-thumb {
+  width: 38px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.bedo-v2-shell .bedo-v2-buddy-title {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.88);
+  letter-spacing: -0.01em;
+}
+
+.bedo-v2-shell .bedo-v2-buddy-remove {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.bedo-v2-shell .bedo-v2-buddy-remove:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* Sculptural 40px obsidian glass input bar */
+.bedo-v2-shell .bedo-v2-input-bar {
+  height: 42px;
+  padding: 0 6px 0 8px;
+  gap: 6px;
+  background: linear-gradient(160deg, #ffffff12, #ffffff08);
+  border: 1px solid #ffffff1c;
+  box-shadow: inset 0 1px 0 #ffffff10;
+}
+
+.bedo-v2-shell .bedo-v2-input-bar:focus-within {
+  background: #ffffff14;
+  border-color: #ffffff48;
+  box-shadow: inset 0 1px 0 #ffffff18;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-input-bar:focus-within {
+  border-color: #15274755;
+}
+
+.bedo-v2-shell .bedo-v2-input-bar input {
+  font-size: 13px;
+  font-weight: 440;
+  letter-spacing: -0.012em;
+}
+
+.bedo-v2-shell .bedo-v2-input-bar input::placeholder {
+  color: #ffffffa8;
+}
+
+.bedo-v2-shell .bedo-v2-attach-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
+  box-shadow: none;
+}
+
+.bedo-v2-shell .bedo-v2-attach-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Seamless borderless Agent toggle inside composer (eliminates double-border clutter) */
+.bedo-v2-shell .bedo-v2-input-bar .operator-agent-toggle {
+  height: 28px;
+  padding: 0 9px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.54);
+  box-shadow: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.bedo-v2-shell .bedo-v2-input-bar .operator-agent-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.bedo-v2-shell .bedo-v2-input-bar .operator-agent-toggle.is-enabled {
+  background: rgba(129, 140, 248, 0.18);
+  color: #c7d2fe;
+}
+
+.bedo-v2-shell .bedo-v2-send {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: rgba(255, 255, 255, 0.065);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.bedo-v2-shell .bedo-v2-send.is-ready {
+  background: #f8fafc;
+  color: #0b0d12;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.bedo-v2-shell .bedo-v2-send.is-ready:hover {
+  background: #ffffff;
+  transform: scale(1.05);
+}
+
+.bedo-v2-shell .bedo-v2-send.is-launching {
+  background: #e2e8f0;
+  color: #0b0d12;
+  box-shadow: none;
+}
+
+/* ============================================================
+   Light Theme Harmony
+   ============================================================ */
+:root[data-theme='light'] .bedo-live-aura-ambient {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(15, 23, 42, 0.08) 0%,
+    rgba(15, 23, 42, 0.025) 42%,
+    transparent 70%
+  );
+}
+
+:root[data-theme='light'] .bedo-editorial-status {
+  color: rgba(15, 23, 42, 0.56);
+}
+
+:root[data-theme='light'] .bedo-editorial-status.is-listening {
+  color: #0369a1;
+}
+
+:root[data-theme='light'] .bedo-editorial-action {
+  color: #0284c7;
+}
+
+:root[data-theme='light'] .bedo-ready-wave i {
+  background: rgba(2, 132, 199, 0.28);
+}
+
+:root[data-theme='light'] .bedo-ready-wave i.is-lit {
+  background: #0284c7;
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-controls {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.075);
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-ctrl-btn {
+  color: rgba(15, 23, 42, 0.52);
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-ctrl-btn:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: #0f172a;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-ctrl-btn.is-active {
+  color: #0f172a;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-ctrl-btn.is-danger {
+  color: #e11d48;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-input-bar {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-input-bar .operator-agent-toggle {
+  color: rgba(15, 23, 42, 0.58);
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-input-bar .operator-agent-toggle.is-enabled {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4338ca;
+}
+
+:root[data-theme='light'] .bedo-v2-shell .bedo-v2-send.is-ready {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+@keyframes bedoAmbientDrift {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes bedoLiveBreathe {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.74;
+  }
+  50% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+}

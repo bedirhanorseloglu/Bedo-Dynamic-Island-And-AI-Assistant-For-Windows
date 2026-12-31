@@ -1,13 +1,27 @@
-import React from 'react';
+import React, { useLayoutEffect, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
 import { isFocusCompletionNotification } from '../../focus/focusCompletionPolicy.mjs';
 import { shouldMountCollapsedLayer } from '../../performance/memoryHygiene.mjs';
 import NotifToastContent from '../NotifToastContent';
 import { NotifBrandIcon, NotificationAvatar } from '../../notifications/notificationVisuals';
 
-export default function NotifToastLayer({ activeToastBanner, handleCycleToastStack, handleDismissToastNotification, handleToastStackHoverChange, isNotifStackHovered, islandMode, islandSettings, notifBrand, notifPresentation, openNotification, resolveNotifBrand, t, toastNotifStack, toastStayMs }) {
+export default function NotifToastLayer({ activeToastBanner, handleCycleToastStack, handleDismissToastNotification, handleToastStackHoverChange, isHoverExpanded = false, isNotifStackHovered, islandMode, islandSettings, notifBrand, notifPresentation, openNotification, resolveNotifBrand, t, toastNotifStack, toastStayMs, transitionKind = 'arrive' }) {
+  const visible = islandMode === 'notif-toast';
+  const reduced = useReducedMotion();
+  const [retained, setRetained] = useState(false);
+  useLayoutEffect(() => {
+    if (visible || reduced) {
+      setRetained(visible && !reduced);
+      return;
+    }
+    if (!retained) return;
+    // Keep the outgoing content only for the shell's initial crossfade.
+    const timer = setTimeout(() => setRetained(false), 90);
+    return () => clearTimeout(timer);
+  }, [visible, reduced, retained]);
   return (
         <div
-          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${isNotifStackHovered ? 'is-paused' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(activeToastBanner) ? 'is-focus-complete' : ''}`}
+          className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${isNotifStackHovered ? 'is-paused' : ''} ${isHoverExpanded ? 'is-hover-expanded' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(activeToastBanner) ? 'is-focus-complete' : ''}`}
           role="button"
           tabIndex={0}
           title={t('topbar.openApp')}
@@ -24,6 +38,7 @@ export default function NotifToastLayer({ activeToastBanner, handleCycleToastSta
             openNotification(activeToastBanner);
           }}
           onKeyDown={(event) => {
+            if (event.target !== event.currentTarget) return;
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
               event.stopPropagation();
@@ -31,9 +46,10 @@ export default function NotifToastLayer({ activeToastBanner, handleCycleToastSta
             }
           }}
         >
-          {shouldMountCollapsedLayer('notif-toast', islandMode) && (
+          {shouldMountCollapsedLayer('notif-toast', islandMode, retained) && (
           <NotifToastContent
             notifKey={activeToastBanner.id || activeToastBanner.title}
+            transitionKind={transitionKind}
             avatarNode={
               <NotificationAvatar
                 banner={activeToastBanner}

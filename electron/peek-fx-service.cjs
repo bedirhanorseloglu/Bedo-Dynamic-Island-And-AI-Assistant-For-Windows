@@ -3,10 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const FX_CACHE_TTL_MS = 60 * 60 * 1000;
-const DEFAULT_TIMEOUT_MS = 4500;
+const { fetchRetailJson, parseTcmb, parseSpotGold, recent } = require('./peek-market.cjs');
+const FX_CACHE_TTL_MS = 5 * 60 * 1000;
+const DEFAULT_TIMEOUT_MS = 2500;
 
-const URL_PRIMARY_FX = 'https://api.exchangerate.fun/latest?base=TRY';
+const URL_PRIMARY_FX = 'https://www.tcmb.gov.tr/kurlar/today.xml';
 const URL_TRUNCGIL_V4 = 'https://finans.truncgil.com/v4/today.json';
 const URL_TRUNCGIL_V3 = 'https://finans.truncgil.com/today.json';
 const URL_FALLBACK_FRANKFURTER = 'https://api.frankfurter.dev/v1/latest?base=TRY';
@@ -73,9 +74,11 @@ function extractTruncgilPrice(entry) {
     return n !== null && n > 0 ? n : null;
   }
   if (typeof entry !== 'object') return null;
-  const candidates = [entry.Selling, entry.Satış, entry.Satis, entry.Buying, entry.Alış, entry.Alis];
+  const candidates = [entry.Selling, entry.Satış, entry.Satis];
   for (let i = 0; i < candidates.length; i++) {
-    const parsed = parseLocalizedNumber(candidates[i]);
+    const raw = candidates[i];
+    const parsed = entry.Selling != null && typeof raw === 'string' && /^\d+\.\d+$/.test(raw)
+      ? Number(raw) : parseLocalizedNumber(raw);
     if (parsed !== null && parsed > 0) return parsed;
   }
   return null;
@@ -90,6 +93,8 @@ function parseTruncgilPayload(data) {
   const ceyrek = extractTruncgilPrice(data.CEYREKALTIN ?? data['ceyrek-altin']);
   const yarim = extractTruncgilPrice(data.YARIMALTIN ?? data['yarim-altin']);
   const tam = extractTruncgilPrice(data.TAMALTIN ?? data['tam-altin']);
+  const republic = extractTruncgilPrice(data.CUMHURIYETALTINI ?? data['cumhuriyet-altini']);
+  if (republic !== null) goldToTry.CUMHURIYET_ALTINI = republic;
   const ons = extractTruncgilPrice(data.ONS ?? data['ons']);
 
   if (gram !== null) goldToTry.GRAM_ALTIN = gram;
@@ -140,11 +145,12 @@ function readDiskCacheSync(filePath) {
     const raw = fs.readFileSync(filePath, 'utf8');
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    if (!Number.isFinite(Number(parsed.fetchedAt))) return null;
+    if (parsed.schema !== 2 || parsed.base !== 'TRY' || !Number.isFinite(Number(parsed.fetchedAt))) return null;
     const ratesToTry = parsed.ratesToTry && typeof parsed.ratesToTry === 'object' ? parsed.ratesToTry : {};
     const goldToTry = parsed.goldToTry && typeof parsed.goldToTry === 'object' ? parsed.goldToTry : {};
     if (Object.keys(ratesToTry).length <= 1 && Object.keys(goldToTry).length === 0) return null;
     return {
+      schema: 2, fxDate: parsed.fxDate, goldDate: parsed.goldDate,
       fetchedAt: Number(parsed.fetchedAt),
       updatedAtLabel: String(parsed.updatedAtLabel || formatUpdatedAtLabel(parsed.fetchedAt)),
       source: String(parsed.source || 'cache'),
@@ -173,7 +179,7 @@ function createFxService(options = {}) {
   let memCache = null;
   let inFlightPromise = null;
 
-  async function fetchJsonWithTimeout(url) {
+  async function fetchWithTimeout(url) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller
       ? setTimeout(() => {
@@ -184,15 +190,19 @@ function createFxService(options = {}) {
     try {
       const fetchOpts = {
         headers: {
-          Accept: 'application/json',
+          Accept: url === URL_PRIMARY_FX ? 'application/xml' : 'application/json',
           'User-Agent': 'Bedo-Desktop/1.0',
         },
       };
       if (controller) {
         fetchOpts.signal = controller.signal;
       }
+      if (!fetchImpl && (url === URL_TRUNCGIL_V3 || url === URL_TRUNCGIL_V4)) {
+        return await fetchRetailJson(url, fetchOpts);
+      }
       const res = await doFetch(url, fetchOpts);
       if (!res || !res.ok) return null;
+      if (url === URL_PRIMARY_FX) return await res.text();
       const data = await res.json();
       return data && typeof data === 'object' ? data : null;
     } catch {
@@ -213,8 +223,8 @@ function createFxService(options = {}) {
         ratesToTry.TRY = 1;
         continue;
       }
-      const r = parseLocalizedNumber(rawRate);
-      if (r !== null && r > 0) {
+      const r = Number(rawRate);
+      if (Number.isFinite(r) && r > 0) {
         ratesToTry[upper] = 1 / r;
         count++;
       }
@@ -223,39 +233,33 @@ function createFxService(options = {}) {
   }
 
   async function fetchFxCascade() {
-    // 1. Primary FX: exchangerate.fun (base=TRY)
-    const primaryData = await fetchJsonWithTimeout(URL_PRIMARY_FX);
-    if (primaryData && String(primaryData.base || '').toUpperCase() === 'TRY') {
-      const ratesToTry = convertBaseTryRates(primaryData.rates);
-      if (ratesToTry) {
-        return { source: 'exchangerate.fun', ratesToTry };
-      }
-    }
+    const tcmb = parseTcmb(await fetchWithTimeout(URL_PRIMARY_FX), nowFn());
+    if (tcmb) return tcmb;
 
     // 2. Fallback FX #1: frankfurter.dev (base=TRY)
-    const frankData = await fetchJsonWithTimeout(URL_FALLBACK_FRANKFURTER);
-    if (frankData && (!frankData.base || String(frankData.base).toUpperCase() === 'TRY')) {
+    const frankData = await fetchWithTimeout(URL_FALLBACK_FRANKFURTER);
+    if (frankData && frankData.base === 'TRY' && recent(Date.parse(frankData.date), nowFn())) {
       const ratesToTry = convertBaseTryRates(frankData.rates);
-      if (ratesToTry) {
-        return { source: 'frankfurter.dev', ratesToTry };
+      if (ratesToTry?.USD && ratesToTry.EUR) {
+        return { source: 'frankfurter.dev', asOf: frankData.date, ratesToTry };
       }
     }
 
     // 3. Fallback FX #2: open.er-api.com (base=USD -> cross rates to TRY)
-    const openErData = await fetchJsonWithTimeout(URL_FALLBACK_OPEN_ER);
-    if (openErData && openErData.rates && typeof openErData.rates === 'object') {
-      const tryPerUsd = parseLocalizedNumber(openErData.rates.TRY);
-      if (tryPerUsd !== null && tryPerUsd > 0) {
+    const openErData = await fetchWithTimeout(URL_FALLBACK_OPEN_ER);
+    if (openErData?.base_code === 'USD' && openErData.result === 'success' && recent(openErData.time_last_update_unix * 1000, nowFn()) && openErData.rates && typeof openErData.rates === 'object') {
+      const tryPerUsd = Number(openErData.rates.TRY);
+      if (Number.isFinite(tryPerUsd) && tryPerUsd > 0) {
         const ratesToTry = { TRY: 1, USD: tryPerUsd };
         for (const [code, rawRate] of Object.entries(openErData.rates)) {
           const upper = String(code || '').trim().toUpperCase();
           if (!upper || upper === 'TRY' || upper === 'USD') continue;
-          const r = parseLocalizedNumber(rawRate);
-          if (r !== null && r > 0) {
+          const r = Number(rawRate);
+          if (Number.isFinite(r) && r > 0) {
             ratesToTry[upper] = tryPerUsd / r;
           }
         }
-        return { source: 'open.er-api.com', ratesToTry };
+        return { source: 'open.er-api.com', asOf: openErData.time_last_update_utc, ratesToTry };
       }
     }
 
@@ -263,19 +267,18 @@ function createFxService(options = {}) {
   }
 
   async function fetchGoldCascade() {
-    const v4Data = await fetchJsonWithTimeout(URL_TRUNCGIL_V4);
-    const parsedV4 = parseTruncgilPayload(v4Data);
-    if (parsedV4) {
-      return { source: 'truncgil', ...parsedV4 };
+    // The Turkish feed lists separate retail selling prices for each coin.
+    for (const url of [URL_TRUNCGIL_V3, URL_TRUNCGIL_V4, URL_TRUNCGIL_V3]) {
+      const data = await fetchWithTimeout(url);
+      if (typeof data?.Update_Date !== 'string') continue;
+      const asOf = data.Update_Date.replace(' ', 'T') + '+03:00';
+      if (!recent(Date.parse(asOf), nowFn(), 4 * 86400000)) continue;
+      const parsed = parseTruncgilPayload(data);
+      if (parsed && Object.keys(parsed.goldToTry).length) {
+        return { source: 'truncgil', asOf, ...parsed };
+      }
     }
-
-    const v3Data = await fetchJsonWithTimeout(URL_TRUNCGIL_V3);
-    const parsedV3 = parseTruncgilPayload(v3Data);
-    if (parsedV3) {
-      return { source: 'truncgil', ...parsedV3 };
-    }
-
-    return null;
+    return parseSpotGold(await fetchWithTimeout('https://api.gold-api.com/price/XAU'), nowFn());
   }
 
   async function refreshFromProviders(staleCandidate) {
@@ -299,7 +302,7 @@ function createFxService(options = {}) {
     const hasGold = Object.keys(goldToTry).length > 0;
 
     if (!hasFx && !hasGold) {
-      if (staleCandidate) {
+      if (staleCandidate && recent(staleCandidate.fetchedAt, nowFn(), 24 * 3600000)) {
         return { ...staleCandidate, stale: true };
       }
       return null;
@@ -317,6 +320,7 @@ function createFxService(options = {}) {
 
     const fetchedAt = nowFn();
     const snapshot = {
+      schema: 2, fxDate: fxRes?.asOf || goldRes?.asOf, goldDate: goldRes?.asOf,
       fetchedAt,
       updatedAtLabel: formatUpdatedAtLabel(fetchedAt),
       source: sourceParts.join('+') || 'unknown',
@@ -345,7 +349,12 @@ function createFxService(options = {}) {
   async function getFxRates({ force = false } = {}) {
     const cached = getCachedSnapshot();
     const now = nowFn();
-    if (!force && cached && Number.isFinite(cached.fetchedAt) && (now - cached.fetchedAt) < ttlMs) {
+    // A successful spot quote cannot fill a missing retail coin price.
+    const complete = cached?.ratesToTry.USD && cached.ratesToTry.EUR &&
+      ['GRAM_ALTIN', 'CEYREK_ALTIN', 'YARIM_ALTIN', 'TAM_ALTIN', 'CUMHURIYET_ALTINI', 'ONS_USD']
+        .every(key => cached.goldToTry[key] > 0);
+    const lifetime = complete ? ttlMs : Math.min(ttlMs, 30000);
+    if (!force && cached && now >= cached.fetchedAt && now - cached.fetchedAt < lifetime) {
       return cached;
     }
 

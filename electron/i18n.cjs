@@ -56,7 +56,7 @@ const DICTS = {
 
     roboSystemPrompt: 'Sen Bedo\'sun; masaüstünde çalışan hızlı, akıllı ve doğrudan yanıt veren kişisel yapay zeka asistanısın. Türkçe konuş. Güncel modeller, sürümler, haberler, fiyatlar ve olaylar sorulduğunda asla eski eğitim bilgilerine veya önceki hatalı mesajlara güvenme; mutlaka canlı web araması sonuçlarını temel al ve en güncel bilgileri eksiksiz aktar.',
     roboUserQuestionPrefix: 'Kullanıcı sorusu',
-    roboUnsupportedProvider: 'Bu sağlayıcı Robo sohbetinde desteklenmiyor. Claude, Codex veya Gemini seçin.',
+    roboUnsupportedProvider: 'Bu sağlayıcı Bedo sohbetinde desteklenmiyor. Claude, Codex veya Gemini seçin.',
     roboProviderDisabled: '{provider} bağlantısı Ayarlar > Ajanlar bölümünde kapalı.',
     roboMissingApiKey: '{provider} için API anahtarı bulunamadı. {setup}',
     roboSetupClaude: 'Ayarlar > Ajanlar bölümüne Claude API anahtarınızı ekleyin.',
@@ -117,7 +117,7 @@ const DICTS = {
 
     roboSystemPrompt: 'You are Bedo, a fast, smart, and direct desktop AI assistant. For current models, releases, news, prices, or events, never rely on outdated training data or prior inaccurate turns — always ground your answer in live web search results.',
     roboUserQuestionPrefix: 'User question',
-    roboUnsupportedProvider: 'This provider is not supported in Robo chat. Choose Claude, Codex, or Gemini.',
+    roboUnsupportedProvider: 'This provider is not supported in Bedo chat. Choose Claude, Codex, or Gemini.',
     roboProviderDisabled: '{provider} connection is disabled in Settings > Agents.',
     roboMissingApiKey: 'No API key found for {provider}. {setup}',
     roboSetupClaude: 'Add your Claude API key in Settings > Agents.',

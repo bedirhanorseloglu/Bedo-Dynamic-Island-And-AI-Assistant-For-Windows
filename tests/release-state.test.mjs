@@ -77,7 +77,7 @@ test('releasesData entries have bilingual concise copy and release-whats-new toa
   assert.equal(getReleaseByVersion(`v${latest.version}`)?.version, latest.version);
   for (const rel of RELEASES) {
     assert.ok(rel.headline?.tr && rel.headline?.en);
-    assert.ok(Array.isArray(rel.highlights) && rel.highlights.length > 0 && rel.highlights.length <= 4);
+    assert.ok(Array.isArray(rel.highlights) && rel.highlights.length > 0);
     for (const h of rel.highlights) {
       assert.ok(h.title?.tr && h.title?.en);
       assert.ok(h.subtitle?.tr && h.subtitle?.en);

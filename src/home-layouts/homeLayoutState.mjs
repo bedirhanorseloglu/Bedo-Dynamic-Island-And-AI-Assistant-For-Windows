@@ -1,3 +1,5 @@
+import { nextOccurrence } from '../../electron/agenda-schedule.mjs';
+import { resolveVoiceProvider, voiceProviders } from '../../electron/voice-provider.mjs';
 export const HOME_LAYOUTS = [
   { id: 'clock', name: 'Clock' },
   { id: 'grid', name: 'Grid' },
@@ -94,6 +96,7 @@ function extractFirstLine(text) {
 export function resolveSmartGridCard({ agendaItems = [], notesList = [], now = new Date() } = {}) {
   const todayKey = toIsoDateKey(now);
   const incompleteEvents = (Array.isArray(agendaItems) ? agendaItems : [])
+    .map(item => nextOccurrence(item,todayKey))
     .filter((item) => item && !item.completed && String(item.title || '').trim())
     .map((item) => {
       const rawDate = String(item.date || '').trim();
@@ -225,19 +228,9 @@ export function resolveMinimalStatusLine({
 
 export function resolveBedoStatusLabel(bedoStatus = {}, settings = {}, lang = 'tr') {
   const isTr = lang === 'tr';
-  const hasGem = Boolean(settings.geminiApiKey?.trim());
-  const hasOai = Boolean((settings.codexApiKey || settings.openaiApiKey)?.trim());
-  const hasCl = Boolean(settings.claudeApiKey?.trim());
-
-  if (!hasGem && !hasOai && !hasCl && !bedoStatus.running) {
-    return isTr ? 'API Gerekli' : 'API Needed';
-  }
-  if (!bedoStatus.running && hasGem) {
-    return 'Gemini';
-  }
-  if (!bedoStatus.running && !hasGem) {
-    if (hasOai) return 'GPT';
-    if (hasCl) return 'Claude';
+  if (!bedoStatus.running) {
+    const voice = resolveVoiceProvider(settings);
+    return voice.ready ? voiceProviders[voice.id] : isTr ? 'API Gerekli' : 'API Needed';
   }
   if (bedoStatus.paused) return isTr ? 'Uyku Modu' : 'Sleep Mode';
   if (!bedoStatus.running) return isTr ? 'Çevrimdışı' : 'Offline';

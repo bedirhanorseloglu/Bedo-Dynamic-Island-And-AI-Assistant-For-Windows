@@ -218,6 +218,7 @@ function createPeekWatcher(options = {}) {
 
       if (child && child.stdout && typeof child.stdout.on === 'function') {
         child.stdout.on('error', () => {});
+        child.stdout.setEncoding?.('utf8');
         child.stdout.on('data', (chunk) => {
           stdoutBuffer += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk || '');
           const lines = stdoutBuffer.split(/\r?\n/);

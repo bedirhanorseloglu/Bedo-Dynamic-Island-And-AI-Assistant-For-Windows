@@ -1,0 +1,47 @@
+.layer-hud .level-icon {
+  width: 20px;
+  color: color-mix(in srgb, rgb(var(--hud-accent)) 65%, white);
+}
+
+:root[data-theme="light"] .layer-hud .level-icon {
+  color: color-mix(in srgb, rgb(var(--hud-accent)) 56%, #111827);
+}
+
+.layer-hud.is-wheel-adjustable .hud-notch-label {
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.layer-hud.is-wheel-adjustable .hud-notch-val {
+  min-width: 42px;
+  font-weight: 600;
+}
+
+.level-sun path { transform-origin: 12px 4.5px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .level-sun path { transition: scale .18s ease-out; }
+  .level-sun circle { transition: fill-opacity .18s ease-out; }
+  .layer-hud.is-visible .level-icon {
+    animation: level-icon-in 240ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+
+  .level-icon svg {
+    transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .level-wave { transition: opacity 110ms ease; }
+  .level-mute { transition: stroke-dashoffset 160ms ease; }
+}
+
+@keyframes level-icon-in {
+  from { opacity: 0; transform: scale(.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer-hud.is-wheel-adjustable .hud-notch-track,
+  .layer-hud.is-wheel-adjustable .hud-notch-fill,
+  .notch-morph-shell.state-hud:has(.is-wheel-adjustable) {
+    transition: none;
+  }
+}

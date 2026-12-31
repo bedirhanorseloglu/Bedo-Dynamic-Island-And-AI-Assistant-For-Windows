@@ -1,0 +1,62 @@
+.guard-prompt {
+  --guard-ink: #f7f9fc;
+  --guard-bg: #10141d;
+  --guard-ring: #90e1d1;
+  color: var(--guard-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  flex: 1;
+  min-height: 0;
+  padding: 8px 22px 16px;
+  text-align: center;
+}
+[data-theme="light"] .guard-prompt {
+  --guard-ink: #122138;
+  --guard-bg: #fff;
+  --guard-ring: #087969;
+}
+.guard-clock {
+  position: relative;
+  color: var(--guard-ring);
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  font: 650 23px/1 var(--font-family-number);
+  font-variant-numeric: tabular-nums;
+}
+.guard-clock > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.guard-copy { max-width: 100%; display: grid; gap: 3px; }
+.guard-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.guard-copy span { font-size: 13px; opacity: .78; }
+.guard-actions { display: flex; gap: 9px; }
+.guard-actions button {
+  font: 600 13px var(--font-family-ui);
+  color: var(--guard-ink);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 9px 18px;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  cursor: pointer;
+}
+.guard-actions button:first-child { background: var(--guard-ink); color: var(--guard-bg); }
+.guard-actions button:disabled { opacity: .48; cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .guard-clock circle { transition: stroke-dashoffset 360ms ease; }
+  .guard-actions button { transition: transform 150ms ease, opacity 180ms ease; }
+  .guard-actions button:active:enabled { transform: scale(.97); }
+  .guard-prompt { animation: guard-in 230ms ease-out; }
+}
+@keyframes guard-in { from { opacity: 0; transform: translateY(4px); } }

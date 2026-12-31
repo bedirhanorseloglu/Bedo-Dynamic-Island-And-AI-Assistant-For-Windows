@@ -9,7 +9,6 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 const {
-  MEMORY_SWITCHES,
   CACHE_LIMITS,
   applyBootMemorySwitches,
   setBoundedMapEntry,
@@ -44,18 +43,17 @@ test('memory-policy boot switches apply expected Chromium memory budgets', () =>
   applyBootMemorySwitches(fakeApp);
   const byName = Object.fromEntries(switches);
 
-  assert.equal(byName['force-gpu-mem-available-mb'], '32');
+  assert.equal(byName['force-gpu-mem-available-mb'], undefined);
   assert.equal(byName['gpu-rasterization-msaa-sample-count'], '0');
-  assert.equal(byName['num-raster-threads'], '1');
+  assert.equal(byName['num-raster-threads'], undefined);
   assert.equal(byName['default-tile-width'], '256');
   assert.equal(byName['default-tile-height'], '256');
   assert.ok(Object.prototype.hasOwnProperty.call(byName, 'disable-2d-canvas-image-chromium'));
-  assert.equal(byName['js-flags'], '--expose-gc --max-old-space-size=128');
+  assert.equal(byName['js-flags'], undefined);
   assert.ok(byName['disable-features'].includes('BackForwardCache'));
   assert.ok(byName['disable-features'].includes('SkiaGraphite'));
   assert.ok(byName['disable-features'].includes('CanvasOopRasterization'));
   assert.ok(byName['disable-features'].includes('AudioServiceOutOfProcess'));
-  assert.equal(MEMORY_SWITCHES.forceGpuMemAvailableMb, '32');
   assert.ok(CACHE_LIMITS.appLogoCache <= 64);
   assert.ok(CACHE_LIMITS.trackCoverCache <= 24);
 });
@@ -106,12 +104,6 @@ test('createMemoryHygieneController debounces idle purge, cancels on leave, and 
   const events = [];
 
   const controller = createMemoryHygieneController({
-    sessionProvider: () => ({
-      clearCache: () => {
-        events.push('session.clearCache');
-        return Promise.resolve();
-      },
-    }),
     getMainWindow: () => ({
       isDestroyed: () => false,
       webContents: {
@@ -119,7 +111,6 @@ test('createMemoryHygieneController debounces idle purge, cancels on leave, and 
       },
     }),
     onTrimMainCaches: (reason) => events.push(`trim:${reason}`),
-    gcFn: () => events.push('gc'),
     idleDelayMs: 1000,
     settingsCloseDelayMs: 200,
     setTimeoutFn: (fn, delay) => {
@@ -145,7 +136,7 @@ test('createMemoryHygieneController debounces idle purge, cancels on leave, and 
   const idleEntry = [...timers.values()][0];
   timers.clear();
   idleEntry.fn();
-  assert.deepEqual(events, ['session.clearCache', 'trim:idle', 'memory:purge-cache:idle', 'gc']);
+  assert.deepEqual(events, ['trim:idle']);
 
   // Settings closed purge
   events.length = 0;
@@ -153,14 +144,18 @@ test('createMemoryHygieneController debounces idle purge, cancels on leave, and 
   const settingsEntry = [...timers.values()][0];
   timers.clear();
   settingsEntry.fn();
-  assert.deepEqual(events, ['session.clearCache', 'trim:settings-closed', 'memory:purge-cache:settings-closed', 'gc']);
+  assert.deepEqual(events, ['trim:settings-closed']);
 
   // Power pause purges immediately
   events.length = 0;
   controller.notifyPowerPause();
-  assert.deepEqual(events, ['session.clearCache', 'trim:power-pause', 'memory:purge-cache:power-pause', 'gc']);
+  assert.deepEqual(events, ['trim:power-pause', 'memory:purge-cache:power-pause']);
 
   controller.dispose();
+  events.length = 0;
+  controller.notifyPowerPause();
+  assert.equal(controller.purgeNow(), false);
+  assert.deepEqual(events, []);
   assert.ok(CACHE_LIMITS.coverCache <= 32);
 });
 

@@ -1,0 +1,105 @@
+.settings-page-body.general-page {
+  container: general / inline-size;
+  gap: 14px;
+  padding-block: 16px 30px;
+  --general-ink: #f3f5fa;
+  --general-secondary: #b4bdcd;
+  --general-glass: #ffffff0e;
+  --general-line: #ffffff18;
+}
+:root[data-theme="light"] .general-page {
+  --general-ink: #152239;
+  --general-secondary: #465775;
+  --general-glass: #ffffff66;
+  --general-line: #23344b22;
+}
+.general-page .settings-row { min-height: 48px; padding-block: 7px; }
+.general-page .settings-switch { flex: none; }
+.general-symbol {
+  display: grid;
+  place-content: center;
+  flex: 0 0 24px;
+  min-width: 0;
+  height: 28px;
+  color: var(--general-secondary);
+}
+.general-symbol .robo-stage-avatar { transition: transform .25s ease-out, opacity .22s ease-out; }
+.general-page .settings-row:has([aria-checked="false"]) .robo-stage-avatar {
+  opacity: .6;
+  transform: scale(.88) translateY(2px);
+}
+.general-page .bedo-theme-segmented, .general-page .slider-with-val {
+  width: 184px;
+  flex-shrink: 0;
+}
+.general-page .bedo-theme-seg-btn { flex: 1; justify-content: center; padding-inline: 5px; }
+.general-page .slider-with-val input[type="range"] { min-width: 0; flex: 1; margin: 0; }
+.general-page output {
+  color: var(--general-ink);
+  min-width: 36px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.general-tours, .general-page .general-disclosure, .general-tours button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.general-page .general-disclosure, .general-tours button {
+  cursor: pointer;
+  color: var(--general-secondary);
+  font: 550 13px var(--font-family-ui, sans-serif);
+  border: none;
+  background: transparent;
+  padding: 10px 0;
+  transition: color .16s ease, background-color .16s ease;
+}
+.general-page .general-disclosure { padding-left: 37px; }
+.general-disclosure svg { transition: transform .22s ease-out; }
+.general-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+#general-shortcuts {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .26s cubic-bezier(.2,.75,.25,1), opacity .18s ease;
+}
+#general-shortcuts[aria-hidden="true"] { grid-template-rows: 0fr; opacity: 0; }
+#general-shortcuts > div { overflow: hidden; }
+.general-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0 8px 37px;
+  border-top: 1px solid var(--general-line);
+  font-size: 13px;
+  color: var(--general-ink);
+}
+.general-key-row kbd {
+  display: inline-block;
+  min-width: 24px;
+  text-align: center;
+  margin-left: 4px;
+  padding: 3px 6px;
+  background: var(--general-glass);
+  border: 1px solid var(--general-line);
+  border-radius: 6px;
+  font: 550 12px var(--font-family-ui, sans-serif);
+}
+.general-tours { flex-wrap: wrap; justify-content: center; }
+.general-tours button { border-radius: 20px; padding-inline: 14px; }
+.general-tours button:hover { background: var(--general-glass); }
+.general-tours button:hover, .general-page .general-disclosure:hover { color: var(--general-ink); }
+@container general (max-width: 420px) {
+  .general-page .settings-row:has(.bedo-theme-segmented, .slider-with-val) { flex-wrap: wrap; gap: 6px; }
+  .general-key-row { padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .general-page *, #general-shortcuts { transition: none !important; animation: none !important; }
+}
+
+
+.general-page .settings-card:empty, .general-tours:empty,
+.general-page:has(.settings-row, .general-tours button) .general-empty { display: none; }
+.general-empty { color: var(--general-secondary); text-align: center; font-size: 14px; }

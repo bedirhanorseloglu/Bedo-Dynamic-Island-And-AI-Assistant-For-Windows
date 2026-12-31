@@ -11,7 +11,7 @@ export const PEEK_MAX_URL_LENGTH = 1024;
 export function evaluatePeek(rawText, options = {}) {
   if (typeof rawText !== 'string') return null;
 
-  const normalized = rawText.replace(/\r\n/g, '\n');
+  const normalized = rawText.replace(/[\u200b\u200e\u200f\ufeff]/g, '').replace(/\r\n/g, '\n');
   const trimmed = normalized.trim();
   if (!trimmed) return null;
 
@@ -32,7 +32,7 @@ export function evaluatePeek(rawText, options = {}) {
     parseUrlPeek(singleLine, options) ||
     parseColorPeek(singleLine, options) ||
     parseTimeOrDurationPeek(singleLine, options) ||
-    parseCurrencyOrGoldPeek(singleLine, options) ||
+    parseCurrencyOrGoldPeek(singleLine.replace(/([a-zçğıöşü₺$€£¥])[.,;!]$/i, '$1'), options) ||
     parseUnitPeek(singleLine, options) ||
     parseMathPeek(singleLine, options) ||
     null

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [int]$ElectronPid = 0,
     [long]$OverlayHwnd = 0
 )
@@ -1069,48 +1069,72 @@ function Get-NotificationProcessLogoDataUri($AppName, $AppId) {
             return $script:appProcessLogoCache[$cacheKey]
         }
 
+        $genericWords = @('windows','microsoft','notification','bildirim','sistem','system','app','apps','application','desktop','helper','service','update','updater','launcher','runner','host','client','agent','unknown')
         $candidates = New-Object System.Collections.Generic.List[string]
-        if ($AppId) {
-            $idTail = ($AppId -split '[!\\/.]')[-1]
-            if ($idTail) { $candidates.Add($idTail) }
-            $idClean = ($AppId -replace '^electron\.app\.', '')
-            if ($idClean) { $candidates.Add($idClean) }
-        }
-        if ($AppName -and $AppName -ne 'Windows') {
-            $candidates.Add($AppName)
-            $noSpaces = ($AppName -replace '\s+', '')
-            if ($noSpaces) { $candidates.Add($noSpaces) }
-            $lowApp = $AppName.ToLowerInvariant().Trim()
-            if ($lowApp -match 'visual studio code|vscode') { $candidates.Add('code') }
-            elseif ($lowApp -match 'google chrome') { $candidates.Add('chrome') }
-            elseif ($lowApp -match 'microsoft edge') { $candidates.Add('msedge') }
-            elseif ($lowApp -match 'telegram') { $candidates.Add('telegram') }
-            elseif ($lowApp -match 'g-?helper') { $candidates.Add('ghelper') }
-            elseif ($lowApp -match 'nvidia|geforce') { $candidates.Add('nvidia overlay'); $candidates.Add('nvcontainer') }
-            elseif ($lowApp -match 'windows security|defender') { $candidates.Add('securityhealthsystray') }
+        $seen = New-Object System.Collections.Generic.HashSet[string] ([System.StringComparer]::OrdinalIgnoreCase)
+        $addCand = {
+            param([string]$v)
+            $c = ($v + '').Trim()
+            if ($c.Length -lt 2) { return }
+            if ($genericWords -contains $c.ToLowerInvariant()) { return }
+            if ($seen.Add($c)) { $candidates.Add($c) }
         }
 
-        $exePath = ''
+        if ($AppName) {
+            & $addCand $AppName
+            & $addCand ($AppName -replace '\s+', '')
+            foreach ($w in ($AppName -split '[\s._\-–—:|/\\()]+')) {
+                if ($w.Length -ge 4) { & $addCand $w }
+            }
+        }
+        if ($AppId) {
+            $noExt = ($AppId -replace '\.exe$', '')
+            $idClean = ($noExt -replace '^electron\.app\.', '')
+            if ($idClean -and $idClean -notmatch '[!\\/]') { & $addCand $idClean }
+            $parts = @($noExt -split '[!\\/.]' | Where-Object { $_ })
+            if ($parts.Count -gt 0) { & $addCand $parts[-1] }
+        }
+
+        $scored = New-Object System.Collections.Generic.List[object]
         $procs = Get-Process -ErrorAction SilentlyContinue
-        foreach ($cand in ($candidates | Select-Object -Unique)) {
-            if (-not $cand -or $cand.Length -lt 2) { continue }
-            $lowCand = $cand.ToLowerInvariant()
-            $match = $procs | Where-Object {
-                $_.Path -and (
-                    $_.ProcessName.ToLowerInvariant() -eq $lowCand -or
-                    $_.ProcessName.ToLowerInvariant().Contains($lowCand) -or
-                    ($_.MainWindowTitle -and $_.MainWindowTitle.ToLowerInvariant().Contains($lowCand))
-                )
-            } | Select-Object -First 1
-            if ($null -ne $match -and $match.Path) {
-                $exePath = $match.Path
-                break
+        foreach ($proc in $procs) {
+            if (-not $proc.Path) { continue }
+            $pName = $proc.ProcessName.ToLowerInvariant()
+            $wTitle = if ($proc.MainWindowTitle) { $proc.MainWindowTitle.ToLowerInvariant() } else { '' }
+            $best = 0
+            for ($i = 0; $i -lt $candidates.Count; $i++) {
+                $low = $candidates[$i].ToLowerInvariant()
+                $boost = [Math]::Max(0, 30 - $i * 5)
+                if ($pName -eq $low) { $best = [Math]::Max($best, 520 + $boost) }
+                elseif ($low.Length -ge 4 -and $pName.StartsWith($low)) { $best = [Math]::Max($best, 320 + $boost - [Math]::Min(80, $pName.Length - $low.Length)) }
+                elseif ($low.Length -ge 4 -and $pName.Contains($low)) { $best = [Math]::Max($best, 220 + $boost - [Math]::Min(80, $pName.Length - $low.Length)) }
+                elseif ($wTitle -and $low.Length -ge 4 -and $wTitle.Contains($low)) { $best = [Math]::Max($best, 120 + $boost) }
+            }
+            if ($best -gt 0) {
+                if ($wTitle) { $best += 25 }
+                $scored.Add([PSCustomObject]@{ Path = $proc.Path; Score = $best })
             }
         }
 
         $dataUri = ''
-        if ($exePath -and (Test-Path -LiteralPath $exePath)) {
-            Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
+        Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
+        if (-not ([System.Management.Automation.PSTypeName]'BedoPsIconUtil').Type) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class BedoPsIconUtil {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
+    public static int GetIconCount(string path) {
+        try { return (int)ExtractIconEx(path, -1, null, null, 0); } catch { return 0; }
+    }
+}
+'@
+        }
+        foreach ($item in ($scored | Sort-Object Score -Descending | Select-Object -Unique Path)) {
+            $exePath = $item.Path
+            if (-not $exePath -or -not (Test-Path -LiteralPath $exePath)) { continue }
+            if ([BedoPsIconUtil]::GetIconCount($exePath) -le 0) { continue }
             $ico = $null; $bmp = $null; $ms = $null
             try {
                 $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($exePath)
@@ -1121,6 +1145,7 @@ function Get-NotificationProcessLogoDataUri($AppName, $AppId) {
                     $bytes = $ms.ToArray()
                     if ($bytes.Length -gt 0 -and $bytes.Length -le 524288) {
                         $dataUri = "data:image/png;base64,$([Convert]::ToBase64String($bytes))"
+                        break
                     }
                 }
             } finally {

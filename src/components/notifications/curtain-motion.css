@@ -1,0 +1,89 @@
+.expanded-notif-deck {
+  width: min(520px, calc(100% - 24px));
+}
+
+.notif-peek-count {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .topbar-center.is-viewing-notif .robo-unified-dome {
+    filter: drop-shadow(0 2px 5px rgba(var(--notif-pulse-rgb), .24));
+  }
+
+  .expanded-notif-curtain-wrap.is-open .expanded-notif-card-content {
+    animation: curtain-copy-in 170ms ease-out 235ms backwards;
+  }
+
+  .expanded-notif-curtain-wrap.is-leaving :is(.expanded-notif-card-content, .expanded-notif-countdown-track, .expanded-notif-card.is-behind) {
+    animation: curtain-fade-out 110ms ease-in forwards;
+  }
+
+  .expanded-notif-bedo-tether {
+    animation: curtain-light 450ms ease-out;
+  }
+
+  .is-leaving .expanded-notif-bedo-tether {
+    animation: curtain-return-light 360ms ease-in both;
+  }
+
+  .topbar-center.is-emitting-notif {
+    animation: bedo-notice 450ms ease-in-out;
+  }
+
+  .topbar-center.is-receiving-notif:not(.is-viewing-notif) {
+    animation: bedo-release 580ms ease-in-out;
+  }
+
+  .topbar-center.is-receiving-notif:not(.is-viewing-notif) .robo-eyes-wrap.normal .robo-eye {
+    animation: bedo-catch-blink 140ms ease-in-out 270ms;
+  }
+
+  .topbar-center.is-viewing-notif .robo-eyes-wrap:is(.normal, .surprised) .robo-eye {
+    translate: 0 1.3px;
+  }
+
+  .notif-peek-count {
+    animation: notif-count-in 210ms cubic-bezier(.22, 1, .36, 1);
+  }
+}
+
+@keyframes curtain-copy-in {
+  from { opacity: 0; translate: 0 -2px; }
+}
+
+@keyframes curtain-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes curtain-light {
+  0% { opacity: 0; scale: .4; }
+  45% { opacity: .95; scale: 1.2; }
+  100% { opacity: .22; scale: 1; }
+}
+
+@keyframes curtain-return-light {
+  0% { opacity: .22; }
+  66% { opacity: 1; scale: .8; }
+  100% { opacity: 0; scale: .4; }
+}
+
+@keyframes bedo-notice {
+  24% { translate: 0 2px; scale: 1.045 .94; }
+  56% { translate: 0 -1px; scale: .99 1.025; }
+}
+
+@keyframes bedo-release {
+  34% { translate: 0 1.5px; }
+  59% { translate: 0 -2px; scale: 1.055; }
+  80% { translate: 0 .5px; scale: .99; }
+}
+
+@keyframes bedo-catch-blink {
+  48% { scale: 1 .25; }
+}
+
+@keyframes notif-count-in {
+  from { opacity: .45; translate: 0 3px; }
+}

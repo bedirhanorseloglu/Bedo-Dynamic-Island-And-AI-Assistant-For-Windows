@@ -479,3 +479,142 @@
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Liquid Glass Light Theme Overrides — Wardrobe v2 Studio
+   ========================================================================== */
+:root[data-theme="light"] .wardrobe-v2-stage {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(15, 23, 42, 0.04) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(238, 243, 251, 0.72) 100%);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 14px 36px rgba(15, 23, 42, 0.08),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .wardrobe-v2-stage::before {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+}
+
+:root[data-theme="light"] .wardrobe-v2-eyebrow {
+  color: rgba(15, 23, 42, 0.48);
+}
+
+:root[data-theme="light"] .wardrobe-v2-live-chip {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wardrobe-v2-pedestal {
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.18) 0%, transparent 72%);
+}
+
+:root[data-theme="light"] .wardrobe-v2-caption {
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .wardrobe-v2-caption strong,
+:root[data-theme="light"] .wardrobe-v2-head-text strong {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wardrobe-v2-caption span,
+:root[data-theme="light"] .wardrobe-v2-head-text span {
+  color: rgba(15, 23, 42, 0.56);
+}
+
+:root[data-theme="light"] .wardrobe-v2-segmented {
+  background: rgba(15, 23, 42, 0.055);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .wardrobe-v2-seg-btn {
+  color: rgba(15, 23, 42, 0.6);
+}
+
+:root[data-theme="light"] .wardrobe-v2-seg-btn:hover {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wardrobe-v2-seg-btn.is-active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .wardrobe-v2-tile {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 247, 252, 0.52) 100%);
+  border-color: rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="light"] .wardrobe-v2-tile:hover {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .wardrobe-v2-tile.is-selected {
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.72) 0%, rgba(255, 255, 255, 0.85) 100%);
+  border-color: rgba(217, 119, 6, 0.45);
+  box-shadow: 0 6px 18px rgba(217, 119, 6, 0.12);
+}
+
+:root[data-theme="light"] .wardrobe-v2-region-tag {
+  color: rgba(15, 23, 42, 0.46);
+}
+
+:root[data-theme="light"] .wardrobe-v2-status-dot {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+:root[data-theme="light"] .wardrobe-v2-country-row {
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .wardrobe-v2-select {
+  background-color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+  background-image: linear-gradient(45deg, transparent 50%, rgba(15, 23, 42, 0.7) 50%),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.7) 50%, transparent 50%);
+}
+
+:root[data-theme="light"] .wardrobe-v2-select:hover,
+:root[data-theme="light"] .wardrobe-v2-select:focus {
+  background-color: #ffffff;
+  border-color: rgba(15, 23, 42, 0.26);
+}
+
+:root[data-theme="light"] .wardrobe-v2-select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wardrobe-v2-holiday-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(244, 247, 252, 0.56) 100%);
+  border-color: rgba(15, 23, 42, 0.09);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wardrobe-v2-holiday-card:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme="light"] .wardrobe-v2-holiday-card.is-active {
+  border-color: rgba(5, 150, 105, 0.44);
+  background: linear-gradient(180deg, rgba(209, 250, 229, 0.7) 0%, rgba(236, 253, 245, 0.55) 100%);
+}
+
+:root[data-theme="light"] .wardrobe-v2-holiday-meta small {
+  color: rgba(15, 23, 42, 0.54);
+}
+
+:root[data-theme="light"] .wardrobe-v2-holiday-card.is-active .wardrobe-v2-holiday-meta small {
+  color: #047857;
+}

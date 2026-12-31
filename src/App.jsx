@@ -1,13 +1,29 @@
+import { guardTerms } from './focus/guardTargets.mjs';
+import GuardPrompt from './components/focus-guard/GuardPrompt';
+import { restingSlot } from './island/restingSlots.mjs';
+import RestingSlot from './components/island/RestingSlot';
+import { clockFormatPatch, formatIslandClock, uses24HourClock } from './island/clockDisplay.mjs';
+import { useCompactWidth } from './components/music/useCompactWidth'
 import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import { useFirstExpansion } from './components/island/useFirstExpansion';
+import { resolveVoiceProvider } from '../electron/voice-provider.mjs';
+import HomeControls from './components/home-controls/HomeControls.jsx';
 import { AnimatePresence, motion } from 'motion/react';
 import './styles.css';
+import './components/bedo/bedo-wake.css';
+import './components/bedo/conversation.css';
 import { useDominantColor, hslToRgb } from './hooks/useDominantColor';
 import NotifToastLayer from './components/island/NotifToastLayer';
+import { useShellMotion } from './components/island/useShellMotion';
+import BedoIdleReturn from './components/bedo/BedoIdleReturn';
 import OperatorLiveLayer from './components/island/OperatorLiveLayer';
+import { createMicrophoneHud } from './hud/microphoneHud.mjs';
+import { ghelperPresentation } from './hud/ghelperPresentation.mjs';
 import SystemHudLayer from './components/island/SystemHudLayer';
 import BatteryAlertLayer from './components/island/BatteryAlertLayer';
 import RoboTabView from './components/island/RoboTabView';
 import HomeTabView from './components/island/HomeTabView';
+import { copyClip } from './clips/copyClip.mjs';
 import ClipsTabView from './components/island/ClipsTabView';
 import CodeTabView from './components/island/CodeTabView';
 import {
@@ -50,9 +66,11 @@ import ControlCenterMenuPopover from './components/control-menu/ControlCenterMen
 const AllAppsOverlay = lazy(() => import('./components/all-apps/AllAppsOverlay.jsx'));
 import { clampVolumePercent, resolveMuteToggle } from './volume/volumeControl.mjs';
 const FocusTabView = lazy(() => import('./components/focus/FocusTabView.jsx'));
-const NotificationHistoryPanel = lazy(() => import('./components/notification-history/NotificationHistoryPanel.jsx'));
+import { previewBounds } from './notifications/previewBounds.mjs';
+import NotificationHistoryPanel from './components/notification-history/NotificationHistoryPanel.jsx';
 import ModesTabView, { getModeIconComponent } from './components/modes/ModesTabView.jsx';
-import { ModesDockIcon } from './components/modes/ModeIcons.jsx';
+import { useModeGesture } from './components/modes/useModeGesture';
+import DockTabs, { DOCK_TAB_COUNT } from './components/island/DockTabs.jsx';
 import {
   getActiveModeRuleCount,
   getModeDefinition,
@@ -93,17 +111,13 @@ import {
 import {
   resolveEffectiveClockColor,
   resolveLightAmbientRgb,
-  resolveShellBgOpacity,
+  resolveGlassStyle,
 } from './theme/themeState.mjs';
 import {
-  Home,
   Terminal,
   Music,
-  Timer,
   Inbox,
   Copy,
-  FileText,
-  Calendar,
   Mail,
   Volume2,
   VolumeX,
@@ -143,7 +157,6 @@ import {
   Target,
   Tag,
   Bot,
-  Sunrise,
   MicOff,
   Gauge,
   Layers,
@@ -152,21 +165,20 @@ import {
   Palette,
   Keyboard,
   Sparkles,
-  Activity,
   Paperclip,
   AlignLeft,
-  Touchpad as TouchpadIcon,
-  UploadCloud,
   Smartphone,
-  Image as ImageIcon,
   File as FileIcon,
 } from 'lucide-react';
 import RoboEyes from './RoboEyes';
+import { useAgentActivity } from './components/island/useAgentActivity';
+import { directAgentTask } from './island/agentActivity.mjs';
 const MirrorOverlay = lazy(() => import('./components/MirrorOverlay'));
 const PerfMonitorTab = lazy(() => import('./components/PerfMonitorTab'));
-const DropShareTab = lazy(() => import('./components/DropShareTab'));
+import DropShareTab from './components/DropShareTab.jsx';
 import NotifToastContent from './components/NotifToastContent';
 import NotifDepthStack from './components/notifications/NotifDepthStack.jsx';
+import { startsNotificationStack } from './notifications/curtainMotion.mjs';
 import ExpandedNotifCurtain from './components/notifications/ExpandedNotifCurtain.jsx';
 import {
   pushNotificationToStack,
@@ -179,6 +191,7 @@ import {
 } from './notifications/notificationStackState.mjs';
 import {
   computeNotifToastWidth,
+  computeNotifToastHeight,
   resolveNotificationBodyFont,
 } from './notifications/notifToastSizing.mjs';
 import {
@@ -194,7 +207,6 @@ import {
   shouldSuppressMediaPeek,
   toShellBodyWidth,
 } from './focus/focusCompactBar.mjs';
-const BedoStage = lazy(() => import('./components/BedoStage'));
 import BedoIslandOverlay from './components/BedoIslandOverlay';
 const BedoTourOverlay = lazy(() => import('./components/BedoTourOverlay'));
 import BedoLogoMark from './components/BedoLogoMark';
@@ -244,6 +256,8 @@ import {
   TYPOGRAPHY_STORAGE_KEY,
 } from './typography';
 import NotificationText from './NotificationText';
+import AgendaPeek from './components/calendar/AgendaPeek';
+import { nextAgenda } from '../electron/agenda-schedule.mjs';
 const AgendaCalendar = lazy(() => import('./AgendaCalendar'));
 import {
   formatCalendarNotificationText,
@@ -254,16 +268,6 @@ import RoboMarkdown from './RoboMarkdown';
 import { playRoboSound, playNotifSound } from './sounds';
 import { LanguageProvider, createTranslator, getLocale, normalizeLanguage } from './i18n';
 import { useIslandFrameBudget } from './components/performance/useIslandFrameBudget';
-
-function RoboDockIcon({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 18 18" fill="none">
-      <rect x="1.5" y="3.5" width="15" height="11" rx="5.5" stroke="currentColor" strokeWidth="1.6" />
-      <line x1="7" y1="7" x2="7" y2="11" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <line x1="11" y1="7" x2="11" y2="11" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 const GHELPER_PERF_MODES = {
   0: { name: 'Dengeli', color: '#38a6ff', icon: Car },
@@ -394,18 +398,10 @@ export default function App() {
     dynamicOperatorWidth,
   } = useOperatorState();
   // [/Bedo Operator]
-  const [isShellMorphing, setIsShellMorphing] = useState(false);
-  const hasMountedModeRef = useRef(false);
-  useEffect(() => {
-    if (!hasMountedModeRef.current) {
-      hasMountedModeRef.current = true;
-      return undefined;
-    }
-    setIsShellMorphing(true);
-    const timer = setTimeout(() => setIsShellMorphing(false), 240);
-    return () => clearTimeout(timer);
-  }, [islandMode]);
+  const shellMotion = useShellMotion(islandMode);
+  const isShellMorphing = Boolean(shellMotion);
   const [expandedWarm, setExpandedWarm] = useState(false);
+  useFirstExpansion(islandMode, setExpandedWarm);
   const shouldRenderExpanded = islandMode === 'expanded' || expandedWarm;
   const [gameModeActive, setGameModeActive] = useState(false);
   // Right-click thin progress bar toggle
@@ -414,8 +410,6 @@ export default function App() {
   // Overlay inside expanded island: null | 'all-apps' | 'customize-carousel' | 'mirror'
   const [islandOverlay, setIslandOverlay] = useState(null);
   const dockRef = useRef(null);
-  const dockTabsRef = useRef(null);
-  const [dockBubble, setDockBubble] = useState({ left: 0, width: 0, visible: false });
   const [homeLayoutIndex, setHomeLayoutIndex] = useState(() => readSavedHomeLayoutIndex());
   useEffect(() => {
     saveHomeLayoutIndex(homeLayoutIndex);
@@ -463,17 +457,8 @@ export default function App() {
       if (!isTitleTruncated && !isBodyTruncated) return;
 
       const cardEl = buttonEl.closest('.notif-card') || buttonEl;
-      const rect = cardEl.getBoundingClientRect();
-      const viewportW = window.innerWidth;
-      const viewportH = window.innerHeight;
-      const width = Math.min(Math.max(rect.width, 260), viewportW - 20);
-      const left = Math.max(10, Math.min(viewportW - width - 10, rect.left));
-      const spaceBelow = viewportH - rect.bottom - 10;
-      const spaceAbove = rect.top - 10;
-      const placement = spaceBelow >= 130 || spaceBelow >= spaceAbove ? 'bottom' : 'top';
-      const availableSpace = placement === 'bottom' ? spaceBelow : spaceAbove;
-      const maxHeight = Math.min(240, Math.max(96, availableSpace - 6));
-      const top = placement === 'bottom' ? rect.bottom + 6 : rect.top - 6;
+      const bounds = previewBounds(cardEl.getBoundingClientRect(), window.innerWidth, window.innerHeight);
+      if (bounds.maxHeight < 60) return;
 
       setNotifPreview({
         visible: true,
@@ -482,11 +467,7 @@ export default function App() {
         time: formatNotifTime(item.timestamp),
         accentRgb: accent.rgb,
         accentHex: accent.hex,
-        x: left,
-        y: top,
-        width,
-        maxHeight,
-        placement,
+        ...bounds,
       });
     }, 450);
   }, []);
@@ -757,7 +738,7 @@ export default function App() {
   const [agentFilter, setAgentFilter] = useState('all');
   const [agentNowTick, setAgentNowTick] = useState(() => Date.now());
   const [pendingApproval, setPendingApproval] = useState(null);
-  const [activeHookTask, setActiveHookTask] = useState(null);
+  const [agentBusy, recordAgentActivity] = useAgentActivity();
 
   // Robo Ask state
   const [roboQuestion, setRoboQuestion] = useState('');
@@ -848,9 +829,7 @@ export default function App() {
         syncInitialStatus();
         return;
       }
-      // Only pre-spawn Python in sleep mode when "Hey Bedo" wake-word is enabled AND a Gemini key exists;
-      // otherwise stay at 0 MB RAM and lazy-start on first voice/UI trigger.
-      if (saved?.bedoEnableWake === false || !String(saved?.geminiApiKey || '').trim()) {
+      if (saved?.bedoEnableWake === false || !resolveVoiceProvider(saved || {}).ready) {
         syncInitialStatus();
         return;
       }
@@ -1330,6 +1309,10 @@ export default function App() {
   // MODES tab state
   const [modePrefs, setModePrefs] = useState(() => readModePreferences());
   const activeMode = modePrefs.activeMode;
+  const modeCenterRef = useModeGesture(
+    documentVisible && islandMode === 'expanded' && activeTab === 'sleep' && !islandOverlay
+      ? activeMode : null
+  );
   const modeEffects = useMemo(
     () => resolveEffectiveModeEffects(modePrefs.activeMode, modePrefs.rulesByMode),
     [modePrefs]
@@ -1380,13 +1363,6 @@ export default function App() {
   // TRAY tab & Global Drag-Drop state
   const morphShellRef = useRef(null);
 
-  const refreshRadioStates = async () => {
-    const states = await window.twocode?.getRadioStates?.();
-    if (states) {
-      setNetworkInfo((current) => ({ ...current, ...states }));
-      if (states.error) setRadioError(states.error);
-    }
-  };
 
   const lastNetworkRefreshRef = useRef(0);
   useEffect(() => {
@@ -1502,14 +1478,14 @@ export default function App() {
   const [clipsFilter, setClipsFilter] = useState('all');
   const [clipPreview, setClipPreview] = useState(null);
 
+  const copiedTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
   const handleCopyClip = async (clip) => {
-    if (!clip) return;
-    const ok = await window.twocode?.copyClip?.(clip);
-    if (!ok && clip.text) {
-      window.twocode?.copyText?.(clip.text);
-    }
+    if (!await copyClip(window.twocode, clip)) return;
+    clearTimeout(copiedTimer.current);
     setCopiedId(clip.id);
-    setTimeout(() => setCopiedId((curr) => (curr === clip.id ? null : curr)), 1100);
+    copiedTimer.current = setTimeout(() => setCopiedId(null), 1100);
   };
 
   // NOTE tab state (multi-note glassmorphism pockets persisted in localStorage)
@@ -1531,7 +1507,6 @@ export default function App() {
   const [notePreviewAtt, setNotePreviewAtt] = useState(null);
   const [noteDragOver, setNoteDragOver] = useState(false);
   const noteFileInputRef = useRef(null);
-  const noteImageInputRef = useRef(null);
   const noteTextareaRef = useRef(null);
 
   useEffect(() => {
@@ -1743,43 +1718,8 @@ export default function App() {
   islandSettingsRef.current = islandSettings;
 
   useLayoutEffect(() => {
-    applyThemeToDocument(islandSettings.theme);
+    applyThemeToDocument(islandSettings.theme, { animate: true });
   }, [islandSettings.theme]);
-
-  useLayoutEffect(() => {
-    const nav = dockTabsRef.current;
-    if (!nav || !shouldRenderExpanded) {
-      setDockBubble((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-      return;
-    }
-    const updateBubble = () => {
-      const activeBtn = nav.querySelector('.dock-tab-btn.is-active');
-      if (!activeBtn) {
-        setDockBubble((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-        return;
-      }
-      const nextLeft = activeBtn.offsetLeft;
-      const nextWidth = activeBtn.offsetWidth;
-      setDockBubble((prev) =>
-        prev.left === nextLeft && prev.width === nextWidth && prev.visible
-          ? prev
-          : { left: nextLeft, width: nextWidth, visible: true }
-      );
-    };
-    updateBubble();
-    const rafId = requestAnimationFrame(updateBubble);
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(updateBubble);
-      ro.observe(nav);
-      const activeBtn = nav.querySelector('.dock-tab-btn.is-active');
-      if (activeBtn) ro.observe(activeBtn);
-      return () => {
-        cancelAnimationFrame(rafId);
-        ro.disconnect();
-      };
-    }
-    return () => cancelAnimationFrame(rafId);
-  }, [activeTab, islandOverlay, shouldRenderExpanded, shortcuts.length, islandSettings.showAppsInDock]);
 
   const [screenWidth, setScreenWidth] = useState(() =>
     typeof window !== 'undefined' ? (window.screen?.availWidth || window.innerWidth || 1920) : 1920
@@ -1848,7 +1788,6 @@ export default function App() {
     if (shouldHibernateExpandedLayer({ islandMode, hasActiveOverlay: Boolean(islandOverlay), hasActiveTimer: timerRunning, notificationHistoryOpen, tourActive, showIslandWelcome })) {
       const hibernateTimer = setTimeout(() => {
         setExpandedWarm(false);
-        try { window.twocode?.clearRendererCache?.(); } catch {}
       }, EXPANDED_IDLE_HIBERNATE_MS);
       return () => clearTimeout(hibernateTimer);
     }
@@ -2047,6 +1986,10 @@ export default function App() {
   const [toastNotifStack, setToastNotifStack] = useState([]);
   const toastNotifStackRef = useRef([]);
   toastNotifStackRef.current = toastNotifStack;
+  const [notifTransitionMeta, setNotifTransitionMeta] = useState({
+    kind: 'arrive',
+    dismissedId: null,
+  });
   const [isNotifStackHovered, setIsNotifStackHovered] = useState(false);
   const isNotifStackHoveredRef = useRef(false);
   isNotifStackHoveredRef.current = isNotifStackHovered;
@@ -2140,6 +2083,7 @@ export default function App() {
       }
 
       toastNotifStackRef.current = nextItems;
+      setNotifTransitionMeta({ kind: 'promote-up', dismissedId: null });
       setToastNotifStack(nextItems);
       setToastBanner(nextItems[0]);
       setToastStayMs(nextStayMs);
@@ -2245,64 +2189,94 @@ export default function App() {
 
   const handleDismissToastNotification = useCallback((notifId) => {
     const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
-    setToastNotifStack((prev) => {
-      const next = dismissNotificationFromStack(prev, notifId);
-      if (next.length === 0) {
-        if (notifHoverLeaveTimerRef.current) {
-          clearTimeout(notifHoverLeaveTimerRef.current);
-          notifHoverLeaveTimerRef.current = null;
-        }
-        if (notifTimerRef.current) {
-          clearTimeout(notifTimerRef.current);
-          notifTimerRef.current = null;
-        }
-        notifRemainingMsRef.current = 0;
-        isShowingNotifToastRef.current = false;
-        setIsNotifStackHovered(false);
-        setIslandMode(
-          resolvePostToastMode({
-            prevMode: notifPrevModeRef.current,
-            resolvedCollapsedMode: resolvedCollapsedModeRef.current,
-          })
-        );
-      } else {
-        setToastBanner(next[0]);
-        setToastStayMs(stayMs);
-        if (isNotifStackHoveredRef.current) {
-          notifRemainingMsRef.current = stayMs;
-        } else {
-          scheduleToastDismiss(stayMs);
-        }
-      }
-      return next;
+    const prev = toastNotifStackRef.current;
+    const next = dismissNotificationFromStack(prev, notifId);
+    if (next.length === prev.length) return;
+
+    const dismissedFront = prev[0]?.id === notifId;
+    setNotifTransitionMeta({
+      kind: dismissedFront ? 'dismiss-front' : 'dismiss-trailing',
+      dismissedId: notifId,
     });
+    toastNotifStackRef.current = next;
+    setToastNotifStack(next);
+
+    if (next.length === 0) {
+      if (notifHoverLeaveTimerRef.current) {
+        clearTimeout(notifHoverLeaveTimerRef.current);
+        notifHoverLeaveTimerRef.current = null;
+      }
+      if (notifTimerRef.current) {
+        clearTimeout(notifTimerRef.current);
+        notifTimerRef.current = null;
+      }
+      notifRemainingMsRef.current = 0;
+      isShowingNotifToastRef.current = false;
+      setIsNotifStackHovered(false);
+      setIslandMode(
+        resolvePostToastMode({
+          prevMode: notifPrevModeRef.current,
+          resolvedCollapsedMode: resolvedCollapsedModeRef.current,
+        })
+      );
+      return;
+    }
+
+    isShowingNotifToastRef.current = true;
+    setToastBanner(next[0]);
+    setToastStayMs(stayMs);
+    notifRemainingMsRef.current = stayMs;
+    if (isNotifStackHoveredRef.current && (dismissedFront || next.length > 1)) {
+      if (notifTimerRef.current) {
+        clearTimeout(notifTimerRef.current);
+        notifTimerRef.current = null;
+      }
+    } else {
+      if (isNotifStackHoveredRef.current && !dismissedFront && next.length === 1) {
+        if (notifHoverLeaveTimerRef.current) clearTimeout(notifHoverLeaveTimerRef.current);
+        notifHoverLeaveTimerRef.current = setTimeout(() => {
+          notifHoverLeaveTimerRef.current = null;
+          setIsNotifStackHovered(false);
+        }, 250);
+      }
+      scheduleToastDismiss(stayMs);
+    }
   }, [scheduleToastDismiss]);
 
   const handleDismissExpandedNotification = useCallback((notifId) => {
     const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
-    setExpandedNotifStack((prev) => {
-      const next = dismissNotificationFromStack(prev, notifId);
-      if (next.length === 0) {
-        if (expandedNotifTimerRef.current) {
-          clearTimeout(expandedNotifTimerRef.current);
-          expandedNotifTimerRef.current = null;
-        }
-        expandedNotifRemainingMsRef.current = 0;
-        setIsExpandedCurtainHovered(false);
-        triggerBellAbsorbPulse();
-      } else {
-        setExpandedNotifStayMs(stayMs);
-        if (isExpandedCurtainHoveredRef.current) {
-          expandedNotifRemainingMsRef.current = stayMs;
-        } else {
-          scheduleExpandedCurtainDismiss(stayMs);
-        }
+    const prev = expandedNotifStackRef.current;
+    const next = dismissNotificationFromStack(prev, notifId);
+    if (next.length === prev.length) return;
+
+    expandedNotifStackRef.current = next;
+    setExpandedNotifStack(next);
+
+    if (next.length === 0) {
+      if (expandedNotifTimerRef.current) {
+        clearTimeout(expandedNotifTimerRef.current);
+        expandedNotifTimerRef.current = null;
       }
-      return next;
-    });
+      expandedNotifRemainingMsRef.current = 0;
+      setIsExpandedCurtainHovered(false);
+      triggerBellAbsorbPulse();
+      return;
+    }
+
+    setExpandedNotifStayMs(stayMs);
+    expandedNotifRemainingMsRef.current = stayMs;
+    if (isExpandedCurtainHoveredRef.current) {
+      if (expandedNotifTimerRef.current) {
+        clearTimeout(expandedNotifTimerRef.current);
+        expandedNotifTimerRef.current = null;
+      }
+    } else {
+      scheduleExpandedCurtainDismiss(stayMs);
+    }
   }, [scheduleExpandedCurtainDismiss, triggerBellAbsorbPulse]);
 
   const handleCycleToastStack = useCallback((direction = 1) => {
+    setNotifTransitionMeta({ kind: direction > 0 ? 'cycle-next' : 'cycle-prev', dismissedId: null });
     const stayMs = Math.max(3000, (Number(islandSettingsRef.current?.notifDurationSec) || 5) * 1000);
     setToastNotifStack((prev) => {
       const next = cycleNotificationStack(prev, direction);
@@ -2464,6 +2438,7 @@ export default function App() {
     }
 
     return computeNotifToastWidth({
+      preferredWidth: 432,
       title: notifPresentation.title,
       subtitle: notifPresentation.subtitle,
       app: notifPresentation.app,
@@ -2484,12 +2459,49 @@ export default function App() {
     textFontIndex,
   ]);
 
-  const dynamicNotifToastHeight = useMemo(() => {
-    const title = String(notifPresentation.title || '').trim();
-    const rawSub = String(notifPresentation.subtitle || '').trim();
-    const hasSub = Boolean(rawSub && rawSub !== title && rawSub !== notifPresentation.app);
-    return hasSub ? 60 : 50;
-  }, [notifPresentation.title, notifPresentation.subtitle, notifPresentation.app]);
+  const notifToastHeightState = useMemo(() => {
+    let fontFamily;
+    let measureText = null;
+
+    if (typeof document !== 'undefined') {
+      try {
+        fontFamily = resolveNotificationBodyFont(getComputedStyle(document.documentElement));
+        const canvas = (window.__twocodeMeasureCanvas ||= document.createElement('canvas'));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          measureText = (segment, fontSpec) => {
+            ctx.font = fontSpec;
+            return ctx.measureText(segment).width;
+          };
+        }
+      } catch {}
+    }
+
+    return computeNotifToastHeight({
+      title: notifPresentation.title,
+      subtitle: notifPresentation.subtitle,
+      app: notifPresentation.app,
+      width: dynamicNotifToastWidth,
+      stackCount: toastNotifStack.length,
+      hasTrailingPill: Boolean(
+        isFocusCompletionNotification(activeToastBanner) && activeToastBanner.durationLabel
+      ),
+      hasDismiss: true,
+      isHovered: isNotifStackHovered,
+      fontFamily,
+      measureText,
+    });
+  }, [
+    notifPresentation.title,
+    notifPresentation.subtitle,
+    notifPresentation.app,
+    dynamicNotifToastWidth,
+    toastNotifStack.length,
+    activeToastBanner,
+    isNotifStackHovered,
+    textFontIndex,
+  ]);
+  const dynamicNotifToastHeight = notifToastHeightState.height;
 
   const notifStackLayout = useMemo(
     () =>
@@ -2517,23 +2529,11 @@ export default function App() {
       };
     }
     if (hudOverlay.type === 'ghelper' && hudOverlay.ghelper) {
-      if (hudOverlay.ghelper.category === 'aura') {
-        const valLen = String(hudOverlay.ghelper.valueText || '').trim().length;
-        return {
-          width: Math.round(Math.min(346, Math.max(290, 210 + valLen * 7.5))),
-          height: 38,
-        };
-      }
-      const labelLen = String(hudOverlay.ghelper.label || '').trim().length;
-      const valLen = String(hudOverlay.ghelper.valueText || '').trim().length;
-      const hasDots = hudOverlay.ghelper.category === 'backlight' && typeof hudOverlay.ghelper.level === 'number';
-      const extra = (hasDots ? 28 : 0) + (hudOverlay.ghelper.category === 'mic' ? 12 : 0);
-      const w = Math.round(Math.min(340, Math.max(200, 96 + labelLen * 6.8 + valLen * 8.2 + extra)));
-      return { width: w, height: 38 };
+      return ghelperPresentation(hudOverlay.ghelper, t);
     }
     // Volume or Brightness HUD: compact & balanced
     return { width: 278, height: 36 };
-  }, [hudOverlay]);
+  }, [hudOverlay, t]);
 
   // Active media comes strictly from live Windows SMTC without triggering 4Hz App re-renders
   const currentMedia = useMemo(() => {
@@ -2738,13 +2738,7 @@ export default function App() {
     };
   }, [currentMedia.lyrics, currentMedia.title, currentMedia.artist, islandSettings.lyricsEnabled, activeLyricIndex, liveMedia]);
 
-  // Dynamic width for the compact music/karaoke notch taking into account cover art + lyric + soundwave
-  const dynamicMusicBarWidth = useMemo(() => {
-    const text = primaryLine || currentMedia.title || '';
-    const charLen = Math.min(38, Math.max(8, text.length));
-    // A compact cap keeps the media notch from covering neighboring dock tabs.
-    return Math.round(Math.min(322, Math.max(222, charLen * 5.2 + 170)));
-  }, [primaryLine, currentMedia.title]);
+  const [dynamicMusicBarWidth, compactTitleRef] = useCompactWidth();
 
   // Determine which collapsed state to use when mouse leaves
   // IMPORTANT: Only show music-bar when media is actively playing (`currentMedia.isPlaying`).
@@ -2771,8 +2765,24 @@ export default function App() {
     currentMedia.isPlaying,
   ]);
 
-  const hasLeftRestingSlot = Boolean(islandSettings.leftOfRobo && islandSettings.leftOfRobo !== 'Nothing');
-  const hasRightRestingSlot = Boolean(islandSettings.rightOfRobo && islandSettings.rightOfRobo !== 'Nothing');
+  const leftSlot = restingSlot(islandSettings.leftOfRobo);
+  const rightSlot = restingSlot(islandSettings.rightOfRobo);
+  const hasLeftRestingSlot = leftSlot !== 'Nothing';
+  const hasRightRestingSlot = rightSlot !== 'Nothing';
+  const [agendaTarget, setAgendaTarget] = useState(null);
+  const upcoming = useMemo(() => nextAgenda(agendaItems, now), [agendaItems, now]);
+  const showAgenda = Boolean(upcoming && resolvedCollapsedMode === 'idle' && !gameModeActive && !islandSettings.doNotDisturb && !modeEffects.muteNotifications);
+  const peekRef = useRef(null);
+  peekRef.current = showAgenda ? upcoming : null;
+  const openAgenda = item => {
+    setAgendaTarget({id:item.id,date:item.date});
+    setIslandOverlay(null);
+    setActiveTab('cal');
+    setIslandMode('expanded');
+  };
+  useEffect(() => {
+    if (activeTab !== 'cal' || islandMode !== 'expanded') setAgendaTarget(null);
+  }, [activeTab,islandMode]);
   const hasRestingSlots = hasLeftRestingSlot || hasRightRestingSlot;
 
   // Unified Dual-Zone: Focus + Music stay visible side by side; track title peeks briefly on change.
@@ -2787,6 +2797,7 @@ export default function App() {
   });
 
   const collapsedBaseWidth = useMemo(() => {
+    if (showAgenda) return 272;
     if (resolvedCollapsedMode === 'music-bar') return dynamicMusicBarWidth + 18;
     if (resolvedCollapsedMode === 'mini-progress') return 268;
     if (resolvedCollapsedMode === 'focus-bar') return FOCUS_PILL_WIDTH_SOLO;
@@ -2797,7 +2808,7 @@ export default function App() {
       hasLeftRestingSlot,
       hasRightRestingSlot,
     });
-  }, [resolvedCollapsedMode, dynamicMusicBarWidth, focusDualWidth, screenWidth, hasLeftRestingSlot, hasRightRestingSlot, islandSettings.roboEyesVisible]);
+  }, [showAgenda, resolvedCollapsedMode, dynamicMusicBarWidth, focusDualWidth, screenWidth, hasLeftRestingSlot, hasRightRestingSlot, islandSettings.roboEyesVisible]);
 
   const hasBedoFeed = Boolean(
     !tourActive &&
@@ -2905,11 +2916,15 @@ export default function App() {
       } catch {}
       try {
         if (window.twocode?.copyText) {
-          await window.twocode.copyText(action.value);
+          if (await window.twocode.copyText(action.value) === false) return;
         } else if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(action.value);
+        } else {
+          return;
         }
-      } catch {}
+      } catch {
+        return;
+      }
       if (peekCopiedTimerRef.current) {
         clearTimeout(peekCopiedTimerRef.current);
       }
@@ -2967,11 +2982,11 @@ export default function App() {
 
       if (!payload || typeof payload.text !== 'string' || !canPresentPeek()) return;
 
-      const reqId = ++peekRequestIdRef.current;
       const initialLang = normalizeLanguage(islandSettingsRef.current?.language);
       let resolvedLang = initialLang;
       let result = evaluatePeek(payload.text, { lang: initialLang, allowPendingFx: true });
       if (!result) return;
+      const reqId = ++peekRequestIdRef.current;
 
       if (result.needsFx) {
         let fxData = null;
@@ -3022,7 +3037,7 @@ export default function App() {
     } else if (islandMode === 'hud') {
       window.twocode?.setIslandMode('hud', dynamicHudSize.width);
     } else if (islandMode === 'battery') {
-      window.twocode?.setIslandMode('battery', 366);
+      window.twocode?.setIslandMode('battery');
     } else if (islandMode === 'peek') {
       window.twocode?.setIslandMode('peek', dynamicPeekSize.width, dynamicPeekSize.height);
     } else if (islandMode === 'bedo-live') {
@@ -3033,6 +3048,8 @@ export default function App() {
     // [/Bedo Operator]
     } else if (islandMode === 'focus-bar-media') {
       window.twocode?.setIslandMode('focus-bar-media', toShellBodyWidth(focusDualWidth));
+    } else if (islandMode === 'idle' && showAgenda) {
+      window.twocode?.setIslandMode('idle-live', toShellBodyWidth(272));
     } else if (islandMode === 'idle' && hasRestingSlots) {
       window.twocode?.setIslandMode('idle-live');
     } else if (islandMode === 'expanded') {
@@ -3045,7 +3062,7 @@ export default function App() {
     } else {
       window.twocode?.setIslandMode(islandMode);
     }
-  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, notifStackLayout.totalHitHeight, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, focusDualWidth, hasRestingSlots, hasBedoFeed]);
+  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, notifStackLayout.totalHitHeight, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, focusDualWidth, showAgenda, hasRestingSlots, hasBedoFeed]);
 
   // Keep collapsed notch updated if media starts/pauses/stops while collapsed
   useEffect(() => {
@@ -3118,10 +3135,7 @@ export default function App() {
           }
         }
         if (!matchedKey && cfg.focusGuardCustom) {
-          const customTerms = String(cfg.focusGuardCustom)
-            .split(',')
-            .map((t) => t.trim())
-            .filter((t) => t.length >= 2);
+          const customTerms = guardTerms(cfg.focusGuardCustom);
           for (const term of customTerms) {
             if (lowerApp.includes(term.toLowerCase())) {
               matchedLabel = term;
@@ -3562,11 +3576,10 @@ export default function App() {
     if (isFocusDone) {
       setRoboMood('happy');
       triggerRoboReaction('focus-complete', 4, 1650);
-    } else {
-      setRoboMood('surprised');
-      triggerRoboReaction('notification', 4, 1450);
+      setTimeout(() => setRoboMood('normal'), 2600);
+    } else if (startsNotificationStack(islandModeRef.current, toastNotifStackRef.current.length, expandedNotifStackRef.current.length)) {
+      triggerRoboReaction('notification', 4, 900);
     }
-    setTimeout(() => setRoboMood('normal'), 2600);
 
     const stayMs = Math.max(3000, (Number(liveSettings.notifDurationSec) || 5) * 1000);
     // [Bedo Operator]
@@ -3607,6 +3620,7 @@ export default function App() {
     }
     const wasToastEmpty = toastNotifStackRef.current.length === 0;
     const nextToastStack = pushNotificationToStack(toastNotifStackRef.current, notification);
+    setNotifTransitionMeta({ kind: 'arrive', dismissedId: null });
     toastNotifStackRef.current = nextToastStack;
     if (nextToastStack[0]) {
       setToastBanner(nextToastStack[0]);
@@ -3741,7 +3755,6 @@ export default function App() {
         }
         if (updated.onboardingCompleted === true) {
           setShowIslandWelcome(false);
-          suppressHoverCollapseUntilRef.current = 0;
           if (wasOnboardingIncompleteRef.current) {
             wasOnboardingIncompleteRef.current = false;
             clearTimeout(previewEmotionTimerRef.current);
@@ -3912,6 +3925,7 @@ export default function App() {
         }
         if (Date.now() < suppressHoverExpandUntilRef.current) return;
         if (!isMiniProgressBar) {
+          if (islandModeRef.current === 'idle' && peekRef.current) return openAgenda(peekRef.current);
           setIslandMode('expanded');
         }
       } else {
@@ -4057,7 +4071,7 @@ export default function App() {
         time: new Date(ev.timestamp || Date.now()).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
         type: ev.type || 'active',
       };
-      setActiveHookTask(ev.type === 'thinking' || ev.type === 'working' || ev.type === 'approval' ? newEntry : null);
+      recordAgentActivity(ev);
       setAgentActivity((items) => [newEntry, ...items.filter((item) => item.id !== newEntry.id)].slice(0, 20));
 
       const agentId = (ev.agent || '').toLowerCase();
@@ -4068,7 +4082,6 @@ export default function App() {
 
       if (ev.type === 'approval') {
         setPendingApproval(ev);
-        setRoboMood('curious');
         triggerRoboReaction('agent-approval', 3, 1500);
         setIslandMode('expanded');
         setActiveTab('code');
@@ -4077,17 +4090,16 @@ export default function App() {
         if (ev.type === 'done') setJobsToday((j) => j + 1);
       }
       if (ev.type === 'done') {
-        setRoboMood('happy');
         triggerRoboReaction('success', 3, 1450);
       }
     });
 
-    const unsubHud = window.twocode.onSystemHud?.((hud) => {
+    const microphoneHud = createMicrophoneHud();
+    const unsubHud = window.twocode.onSystemHud?.((event) => {
+      if (!event) return;
+      if (event.type === 'mic-mute' && typeof event.muted === 'boolean') setSystemMicMuted(event.muted);
+      const hud = microphoneHud(event);
       if (!hud) return;
-      if (hud.type === 'mic-mute') {
-        if (typeof hud.muted === 'boolean') setSystemMicMuted(hud.muted);
-        return;
-      }
       if (hud.isInit || hud.type === 'init-audio') {
         if (
           !isVolumeDraggingRef.current &&
@@ -4119,14 +4131,7 @@ export default function App() {
         if (hud.ghelper?.category === 'fnlock') {
           return;
         }
-        if (hud.ghelper?.category === 'mic') {
-          window.twocode?.getSystemMicMuted?.().then((realMuted) => {
-            if (typeof realMuted === 'boolean') setSystemMicMuted(realMuted);
-          }).catch(() => {});
-          if (Date.now() < suppressMicHudUntilRef.current) {
-            return;
-          }
-        }
+        if (hud.ghelper?.category === 'mic' && Date.now() < suppressMicHudUntilRef.current) return;
         if (hud.ghelper?.category === 'mode' && typeof hud.ghelper.modeIndex === 'number') {
           setGhelperStatus((prev) => ({
             ...prev,
@@ -4134,7 +4139,7 @@ export default function App() {
             performanceName: hud.ghelper.valueText || prev.performanceName,
           }));
         }
-        if (Date.now() < suppressGHelperHudUntilRef.current) {
+        if (hud.ghelper?.category !== 'mic' && Date.now() < suppressGHelperHudUntilRef.current) {
           return;
         }
       }
@@ -4294,55 +4299,19 @@ export default function App() {
     return `${hh}:${mm}`;
   };
 
-  const formatClockDisplay = (d) => {
-    const hour = d.getHours();
-    const use24Hour =
-      islandSettings.clockFormat === '24-hour · 18:30'
-        ? true
-        : islandSettings.clockFormat === '12-hour · 6:30 PM'
-        ? false
-        : clock24Hour;
-    const displayHour = use24Hour ? hour : hour % 12 || 12;
-    const time = `${String(displayHour).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return { time, suffix: use24Hour ? '' : hour < 12 ? 'AM' : 'PM' };
+  const clockDisplay = formatIslandClock(now, islandSettings.clockFormat, clock24Hour);
+  const handleClockFormatChange = (next24Hour) => {
+    setClock24Hour(next24Hour);
+    const patch = clockFormatPatch(islandSettings.clockFormat, next24Hour);
+    if (!patch) return;
+    setIslandSettings(current => ({ ...current, ...patch }));
+    window.twocode?.saveSettings?.(patch);
   };
-
-  const renderRestingSlot = (slotKey) => {
-    if (!slotKey || slotKey === 'Nothing') return null;
-    if (slotKey === 'Time') {
-      const { time, suffix } = formatClockDisplay(now);
-      return (
-        <span className="idle-slot-badge is-time">
-          {time}{suffix ? ` ${suffix}` : ''}
-        </span>
-      );
-    }
-    if (slotKey === 'Battery') {
-      return (
-        <span
-          className={`idle-slot-badge is-battery ${batteryPercent <= 20 && !batteryCharging ? 'is-low' : ''} ${batteryCharging ? 'is-charging' : ''}`}
-          title={batteryCharging ? batteryChargingSubtext : undefined}
-        >
-          {batteryCharging ? '⚡' : ''}{batteryPercent}%
-        </span>
-      );
-    }
-    if (slotKey === 'Wi-Fi') {
-      return (
-        <span className={`idle-slot-badge is-icon ${networkInfo.wifiConnected ? 'is-on' : 'is-off'}`} title={networkInfo.wifi || 'Wi-Fi'}>
-          <Wifi size={11} strokeWidth={2.4} />
-        </span>
-      );
-    }
-    if (slotKey === 'Bluetooth') {
-      return (
-        <span className={`idle-slot-badge is-icon ${networkInfo.bluetoothState === 'On' ? 'is-on' : 'is-off'}`} title="Bluetooth">
-          <Bluetooth size={11} strokeWidth={2.4} />
-        </span>
-      );
-    }
-    return null;
-  };
+  const renderRestingSlot = slotKey => (
+    <RestingSlot slotKey={slotKey} clock={clockDisplay} batteryPercent={batteryPercent}
+      batteryCharging={batteryCharging} batteryChargingSubtext={batteryChargingSubtext}
+      date={now} locale={locale} unreadCount={unreadNotificationCount}/>
+  );
 
   const renderDateTop = (d, compact = false) => {
     const wd = d.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '').toUpperCase();
@@ -4895,11 +4864,16 @@ export default function App() {
     setRoboQuestion('');
     lastBedoTurnActivityRef.current = Date.now();
     setRoboLoading(true);
-    setRoboMood('curious');
-    triggerRoboReaction('thinking', 3, 1800);
+    const entryId = 'job_' + Date.now();
+    const agentTask = directAgentTask(selectedAiProvider, entryId);
+    if (agentTask) {
+      recordAgentActivity(agentTask);
+    } else {
+      setRoboMood('curious');
+      triggerRoboReaction('thinking', 3, 1800);
+    }
     playRoboSound('curious', islandSettings.soundEffects !== false);
     const timeStr = formatTimeHHMM(new Date());
-    const entryId = 'job_' + Date.now();
     const entry = {
       id: entryId,
       agent: selectedAiProvider,
@@ -4923,7 +4897,7 @@ export default function App() {
       setRoboReply(null);
       setRoboLoading(true);
       const isOsDesktopCommand = /\b(aç\b|kapat\b|sesi\b|ses\s+seviye|parlaklık|alarm|hatırlat|zamanlayıcı|ekran\s+görüntüsü|kamerayı|open\s+|launch\s+|close\s+|volume|brightness)/i.test(q);
-      const canLazyStartLiveEngine = Boolean(bedoStatus.available && islandSettings.geminiApiKey?.trim());
+      const canLazyStartLiveEngine = Boolean(bedoStatus.available && resolveVoiceProvider(islandSettings).ready);
       const shouldUseLiveVoiceEngine = (bedoStatus.running || canLazyStartLiveEngine) && (!bedoStatus.paused || isOsDesktopCommand);
       if (shouldUseLiveVoiceEngine) {
         if (bedoStatus.paused) {
@@ -5023,6 +4997,8 @@ export default function App() {
             : item
         )
       );
+    } finally {
+      if (agentTask) recordAgentActivity({ ...agentTask, type: 'done' });
     }
   };
 
@@ -5056,21 +5032,6 @@ export default function App() {
   };
 
   // Agents, Mail and Clips are temporarily disabled; keep their entries for later.
-  const navItems = [
-    { id: 'home', label: t('dock.home'), icon: Home },
-    { id: 'music', label: t('dock.music'), icon: Music },
-    { id: 'drop', label: t('dock.drop'), icon: UploadCloud },
-    // { id: 'code', label: t('dock.agents'), icon: Terminal, badge: pendingApproval ? '!' : null },
-    { id: 'robo', label: 'Bedo', icon: RoboDockIcon },
-    { id: 'timer', label: t('dock.focus'), icon: Timer },
-    { id: 'sleep', label: t('dock.modes'), icon: ModesDockIcon },
-    // { id: 'clips', label: t('dock.clips'), icon: Copy },
-    { id: 'notes', label: t('dock.notes'), icon: FileText },
-    { id: 'cal', label: t('dock.agenda'), icon: Calendar },
-    { id: 'perf', label: t('dock.perf'), icon: Activity },
-    // { id: 'inbox', label: t('dock.mail'), icon: Mail },
-  ];
-
   useEffect(() => {
     if (activeTab !== 'code') return;
     window.twocode?.getAgentIntegrationStatus?.().then((status) => {
@@ -5150,14 +5111,12 @@ export default function App() {
         ? 'music'
         : (islandSettings.doNotDisturb || modeEffects.muteNotifications)
           ? 'dnd-sleep'
-          : activeHookTask
-            ? 'thinking'
-            : bedoStatus.paused
-              ? 'sleepy'
-              : roboMood;
+          : bedoStatus.paused
+            ? 'sleepy'
+            : roboMood;
+  const showAgentActivity = agentBusy && !previewEmotion && !isIslandTucked;
 
   const currentLayoutId = HOME_LAYOUTS[homeLayoutIndex]?.id || 'clock';
-  const clockDisplay = formatClockDisplay(now);
   const activeModeOption = getModeDefinition(activeMode);
   const ActiveModeIcon = getModeIconComponent(activeModeOption.icon);
   const activeModeRuleCount = getActiveModeRuleCount(activeMode, modePrefs.rulesByMode);
@@ -5228,10 +5187,7 @@ export default function App() {
     islandSize: islandSettings.islandSize,
     screenWidth,
   });
-  const computedIslandBgOpacity = resolveShellBgOpacity(
-    islandSettings.theme,
-    islandSettings.islandSeeThrough ?? 4
-  );
+  const glassStyle = resolveGlassStyle(islandSettings.theme, islandSettings.islandSeeThrough);
   const computedLightAmbientRgb = resolveLightAmbientRgb(
     islandSettings.islandMusicColour !== false ? musicAccent.rgb : '110, 142, 185'
   );
@@ -5240,7 +5196,7 @@ export default function App() {
     <LanguageProvider language={islandSettings.language}>
     <div
       className="notch-stage"
-      style={{ '--clock-number-font': CLOCK_FONT_FAMILIES[clockFontIndex] || CLOCK_FONT_FAMILIES[1] }}
+      style={{ ...glassStyle, '--clock-number-font': CLOCK_FONT_FAMILIES[clockFontIndex] || CLOCK_FONT_FAMILIES[1] }}
       onContextMenu={handleNotchContextMenu}
       onMouseMove={(e) => {
         if (isDraggingRuler && activeTab === 'timer') {
@@ -5253,15 +5209,12 @@ export default function App() {
     >
       <div
         ref={morphShellRef}
+        data-motion={shellMotion}
         className={`notch-morph-shell state-${islandMode} mode-${activeTab} ${isPointerYielding ? 'is-pointer-yielding' : ''} ${isIslandTucked ? 'is-tucked' : ''} ${isIslandUntucking ? 'is-untucking' : ''} ${tourActive ? 'is-tour-active' : ''} ${isShellMorphing ? 'is-morphing' : ''} ${hasRestingSlots ? 'has-resting-slots' : ''} ${islandSettings.islandStyle === 'Floating' ? 'style-floating' : 'style-attached'} ${islandSettings.islandSize === 'Compact' ? 'size-compact' : islandSettings.islandSize === 'Large' ? 'size-large' : 'size-normal'} ${Number(islandSettings.islandSeeThrough ?? 4) >= 10 ? 'is-see-through' : ''} ${batteryAlertKind === 'charging' ? 'is-charging' : ''} ${activeTab === 'home' && isCustomizingClock ? 'customizing-clock' : ''
           } ${activeTab === 'robo' && !bedoStatus.paused && (roboLoading || bedoStatus.jarvisState === 'THINKING') ? 'is-bedo-thinking' : ''
-          } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'peek' && peekData?.kind === 'color' ? 'is-color-peek' : ''} ${islandMode === 'hud' && hudOverlay.ghelper?.category === 'aura'
-            ? `has-aura-hud effect-${hudOverlay.ghelper.effectType || 'static'}`
-            : ''
-          }`}
+          } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'peek' && peekData?.kind === 'color' ? 'is-color-peek' : ''}`}
         style={{
           '--island-scale': computedIslandScale,
-          '--island-bg-opacity': computedIslandBgOpacity.toFixed(2),
           '--music-accent-rgb': musicAccent.rgb,
           '--music-accent-hex': musicAccent.hex,
           '--island-light-ambient-rgb': computedLightAmbientRgb,
@@ -5308,11 +5261,6 @@ export default function App() {
             '--peek-accent-hex': peekData.accentHex || '#0A84FF',
             '--peek-accent-rgb': peekData.accentRgb || '10, 132, 255',
           } : {}),
-          ...(hudOverlay.ghelper?.color ? {
-            '--ghelper-aura-color': hudOverlay.ghelper.color,
-            '--ghelper-aura-color2': hudOverlay.ghelper.color2 || hudOverlay.ghelper.color,
-            '--ghelper-aura-gradient': hudOverlay.ghelper.gradient || `linear-gradient(135deg, ${hudOverlay.ghelper.color}, ${hudOverlay.ghelper.color2 || hudOverlay.ghelper.color})`,
-          } : {}),
           ...(hudOverlay.ghelper?.category === 'mode' ? {
             '--hud-mode-color': (GHELPER_PERF_MODES[typeof hudOverlay.ghelper.modeIndex === 'number' ? hudOverlay.ghelper.modeIndex : ghelperStatus.performanceMode] || GHELPER_PERF_MODES[0]).color,
           } : {}),
@@ -5337,12 +5285,13 @@ export default function App() {
             hoverExpandTimerRef.current = null;
           }
           if (islandMode !== 'expanded' && !isMiniProgressBar) {
+            if (showAgenda && islandMode === 'idle') return openAgenda(upcoming);
             setIslandMode('expanded');
           }
         }}
         onMouseLeave={(e) => {
           if (window.twocode?.onNotchHoverChange) return;
-          if (Date.now() < suppressHoverCollapseUntilRef.current) return;
+          if (tourActive || Date.now() < suppressHoverCollapseUntilRef.current) return;
           if (e.clientX === 0 && e.clientY === 0) return;
           const rect = morphShellRef.current?.getBoundingClientRect();
           if (
@@ -5429,11 +5378,19 @@ export default function App() {
             ============================================================ */}
         <div className={`morph-layer layer-idle ${islandMode === 'idle' ? 'is-visible' : ''}`}>
             <div className={`idle-resting-row ${hasRestingSlots ? 'has-slots' : ''}`}>
-              {renderRestingSlot(islandSettings.leftOfRobo)}
+              {!showAgenda && renderRestingSlot(leftSlot)}
               {islandSettings.roboEyesVisible !== false ? (
-                <div className="idle-eyes-center">
+                <BedoIdleReturn
+                  batteryKind={batteryAlertKind}
+                  mode={islandMode}
+                  visible={documentVisible && !isIslandTucked && !bedoStatus.paused}
+                  mood={topEyeMood}
+                  reaction={roboReaction?.name}
+                  preview={Boolean(previewEmotion)}
+                >
                   <RoboEyes
                     mood={topEyeMood}
+                    agentBusy={showAgentActivity}
                     reaction={roboReaction}
                     active={documentVisible && islandMode === 'idle'}
                     trackCursor={false}
@@ -5456,11 +5413,11 @@ export default function App() {
                     unreadNotificationCount={previewEmotion ? 0 : unreadNotificationCount}
                     pendingAgendaCount={previewEmotion ? 0 : pendingAgendaCount}
                   />
-                </div>
+                </BedoIdleReturn>
               ) : !hasRestingSlots ? (
                 <span className="idle-minimal-bar" />
               ) : null}
-              {renderRestingSlot(islandSettings.rightOfRobo)}
+              {showAgenda ? <AgendaPeek item={upcoming} onOpen={openAgenda} lang={langCode}/> : renderRestingSlot(rightSlot)}
             </div>
         </div>
 
@@ -5483,11 +5440,9 @@ export default function App() {
             ============================================================ */}
         <BatteryAlertLayer
           batteryAlertKind={batteryAlertKind}
+          chargingDetail={batteryChargingSubtext}
           batteryPercent={batteryPercent}
           islandMode={islandMode}
-          langCode={langCode}
-          resolvedCollapsedModeRef={resolvedCollapsedModeRef}
-          setIslandMode={setIslandMode}
           t={t}
         />
 
@@ -5498,8 +5453,6 @@ export default function App() {
           FileIcon={FileIcon}
           GHELPER_GPU_MODES={GHELPER_GPU_MODES}
           GHELPER_PERF_MODES={GHELPER_PERF_MODES}
-          Sunrise={Sunrise}
-          TouchpadIcon={TouchpadIcon}
           ghelperStatus={ghelperStatus}
           handleHudHoverChange={handleHudHoverChange}
           handleHudWheel={handleHudWheel}
@@ -5523,6 +5476,7 @@ export default function App() {
             roboReaction={roboReaction}
             outfit={islandSettings.outfit || 'None'}
             seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+            countryCode={islandSettings.countryCode || 'AUTO'}
             blinkingEnabled={islandSettings.blinkingEnabled !== false}
             userTranscript={bedoUserTranscript}
             reply={roboReply}
@@ -5583,7 +5537,9 @@ export default function App() {
           handleCycleToastStack={handleCycleToastStack}
           handleDismissToastNotification={handleDismissToastNotification}
           handleToastStackHoverChange={handleToastStackHoverChange}
+          isHoverExpanded={notifToastHeightState.isExpanded}
           isNotifStackHovered={isNotifStackHovered}
+          transitionKind={notifTransitionMeta.kind}
           islandMode={islandMode}
           islandSettings={islandSettings}
           notifBrand={notifBrand}
@@ -5641,21 +5597,13 @@ export default function App() {
           <div className="compact-center">
             <span
               key={hasSyncedLyrics ? `compact-${activeLyricIndex}` : 'compact-static'}
+              ref={compactTitleRef}
+              title={hasSyncedLyrics ? undefined : primaryLine}
               className={`compact-lyric ${hasSyncedLyrics ? 'karaoke-fill' : ''}`}
             >
               {primaryLine}
             </span>
           </div>
-          {/* Equalizer soundwave commented out to keep music-bar at 0 FPS / 0% CPU-GPU while playing:
-          <div className="compact-right">
-            <div className={`soundwave ${currentMedia.isPlaying ? 'playing' : 'paused'}`}>
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-          */}
         </div>
 
         {/* ============================================================
@@ -5976,6 +5924,7 @@ export default function App() {
               }
               return (
                 <div
+                  ref={modeCenterRef}
                   className={`topbar-center ${bedoEmitPulse ? 'is-emitting-notif' : ''} ${bellAbsorbPulse ? 'is-receiving-notif' : ''} ${isExpandedCurtainVisible ? 'is-viewing-notif' : ''}`}
                   style={{ '--notif-pulse-rgb': lastCurtainAccentRgbRef.current }}
                 >
@@ -5983,6 +5932,7 @@ export default function App() {
                     (activeTab !== 'code' && activeTab !== 'robo')) && (
                       <RoboEyes
                         mood={topEyeMood}
+                        agentBusy={showAgentActivity}
                         reaction={roboReaction}
                         active={documentVisible && islandMode === 'expanded'}
                         blinkingEnabled={islandSettings.blinkingEnabled !== false}
@@ -6006,64 +5956,20 @@ export default function App() {
             <div className="topbar-right">
               {activeTab === 'home' && !islandOverlay && (
                 <>
-                  {(ghelperStatus.ghelperInstalled !== false) && (
-                  <div className="topbar-ghelper-group" role="group" aria-label={t('topbar.ghelperGroup')}>
-                    {(() => {
-                      const perfMeta = GHELPER_PERF_MODES[ghelperStatus.performanceMode] || GHELPER_PERF_MODES[0];
-                      const PerfIcon = perfMeta.icon;
-                      const perfLabel = t('topbar.ghelperPerf', { name: t(`ghelper.perf.${ghelperStatus.performanceMode in GHELPER_PERF_MODES ? ghelperStatus.performanceMode : 0}`) });
-                      return (
-                        <button
-                          type="button"
-                          className={`topbar-ghelper-btn perf-mode-${ghelperStatus.performanceMode}`}
-                          style={{ '--gh-color': perfMeta.color }}
-                          aria-label={perfLabel}
-                          data-tooltip={perfLabel}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            suppressGHelperHudUntilRef.current = Date.now() + 6000;
-                            playRoboSound('tap', islandSettings.soundEffects !== false);
-                            window.twocode?.openGHelper?.();
-                          }}
-                        >
-                          <PerfIcon size={13} strokeWidth={2.2} />
-                        </button>
-                      );
-                    })()}
-                    {(() => {
-                      const gpuMeta = GHELPER_GPU_MODES[ghelperStatus.gpuMode] || GHELPER_GPU_MODES[0];
-                      const GpuIcon = gpuMeta.icon;
-                      const gpuLabel = t('topbar.ghelperGpu', { name: t(`ghelper.gpu.${ghelperStatus.gpuMode in GHELPER_GPU_MODES ? ghelperStatus.gpuMode : 0}`) });
-                      return (
-                        <button
-                          type="button"
-                          className={`topbar-ghelper-btn gpu-mode-${ghelperStatus.gpuMode}`}
-                          style={{ '--gh-color': gpuMeta.color }}
-                          aria-label={gpuLabel}
-                          data-tooltip={gpuLabel}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            suppressGHelperHudUntilRef.current = Date.now() + 6000;
-                            playRoboSound('tap', islandSettings.soundEffects !== false);
-                            window.twocode?.openGHelper?.();
-                          }}
-                        >
-                          <GpuIcon size={13} strokeWidth={2.2} />
-                        </button>
-                      );
-                    })()}
-                  </div>
-                  )}
-                  <button
-                    type="button"
-                    className="topbar-mode-btn"
-                    style={{ '--mode-color': activeModeOption.color }}
-                    onClick={(event) => { event.stopPropagation(); setActiveTab('sleep'); setNotificationHistoryOpen(false); setShowMenu(false); }}
-                    aria-label={t('topbar.openMode', { name: t(activeModeOption.labelKey) })}
-                    title={`${t(activeModeOption.labelKey)} · ${activeModeSummary}`}
-                  >
-                    <ActiveModeIcon size={14} strokeWidth={2.2} />
-                  </button>
+                  <HomeControls
+                    status={ghelperStatus} performanceModes={GHELPER_PERF_MODES} gpuModes={GHELPER_GPU_MODES}
+                    mode={activeModeOption} ModeIcon={ActiveModeIcon} summary={activeModeSummary} t={t}
+                    onHardware={() => {
+                      suppressGHelperHudUntilRef.current = Date.now() + 6000;
+                      playRoboSound('tap', islandSettings.soundEffects !== false);
+                      window.twocode?.openGHelper?.();
+                    }}
+                    onMode={() => {
+                      setActiveTab('sleep');
+                      setNotificationHistoryOpen(false);
+                      setShowMenu(false);
+                    }}
+                  />
                   <button
                     ref={notificationHistoryTriggerRef}
                     type="button"
@@ -6111,7 +6017,7 @@ export default function App() {
                 }}
                 title={t('common.menu')}
               >
-                <MoreHorizontal size={16} />
+                <MoreHorizontal size={activeTab === 'home' && !islandOverlay ? 14 : 16} />
               </button>
             </div>
 
@@ -6219,9 +6125,10 @@ export default function App() {
             onOpenHistory={handleOpenHistoryFromStack}
           />
 
+          <AnimatePresence>
           {notificationHistoryOpen && (
-            <Suspense fallback={null}>
             <NotificationHistoryPanel
+              key="notification-history"
               panelRef={notificationHistoryPanelRef}
               items={notificationHistory}
               unreadCount={unreadNotificationCount}
@@ -6249,8 +6156,8 @@ export default function App() {
               onPreviewLeave={hideNotifPreview}
               onListScroll={hideNotifPreview}
             />
-            </Suspense>
           )}
+          </AnimatePresence>
 
           {updateBanner && (
             <div className="island-update-pill" role="status">
@@ -6283,64 +6190,27 @@ export default function App() {
               OVERLAY 0: FILE DRAG-DROP 3-CARD TARGETS (Matches media_1794049683895_d176ec76.jpg)
               ============================================================ */}
           {focusGuardPrompt ? (
-            <div className="focus-guard-island-overlay">
-              <div className="focus-guard-breath-ring">
-                <span>{focusGuardPrompt.secondsLeft > 0 ? focusGuardPrompt.secondsLeft : '✓'}</span>
-              </div>
-              <div className="focus-guard-copy">
-                <strong>
-                  {langCode === 'tr'
-                    ? `${focusGuardPrompt.appLabel} açılıyor — bir an dur`
-                    : `Opening ${focusGuardPrompt.appLabel} — pause for a moment`}
-                </strong>
-                <span>
-                  {focusGuardPrompt.secondsLeft > 0
-                    ? langCode === 'tr'
-                      ? `Derin bir nefes al (${focusGuardPrompt.secondsLeft} sn)...`
-                      : `Take a deep breath (${focusGuardPrompt.secondsLeft}s)...`
-                    : langCode === 'tr'
-                    ? 'Odakta kalmak ister misin?'
-                    : 'Do you want to stay focused?'}
-                </span>
-              </div>
-              <div className="focus-guard-actions">
-                <button
-                  type="button"
-                  className="focus-guard-btn primary"
-                  onClick={() => {
-                    recordFocusGuardStat('turnedBack');
-                    setFocusGuardPrompt(null);
-                    setIslandMode(resolvedCollapsedMode);
-                  }}
-                >
-                  {langCode === 'tr' ? 'Geri dön' : 'Turn back'}
-                </button>
-                <button
-                  type="button"
-                  className="focus-guard-btn ghost"
-                  disabled={focusGuardPrompt.secondsLeft > 0}
-                  onClick={() => {
-                    const leaveMin = Number(islandSettingsRef.current?.focusGuardLeaveMin) || 5;
-                    focusGuardCooldownRef.current[focusGuardPrompt.matchedKey] = Date.now() + leaveMin * 60 * 1000;
-                    recordFocusGuardStat('openedAnyway');
-                    setFocusGuardPrompt(null);
-                    setIslandMode(resolvedCollapsedMode);
-                  }}
-                >
-                  {langCode === 'tr'
-                    ? `Yine de aç (${Number(islandSettingsRef.current?.focusGuardLeaveMin) || 5} dk)`
-                    : `Open anyway (${Number(islandSettingsRef.current?.focusGuardLeaveMin) || 5}m)`}
-                </button>
-              </div>
-            </div>
+            <GuardPrompt {...focusGuardPrompt} langCode={langCode}
+              leaveMin={Number(islandSettings.focusGuardLeaveMin) || 5}
+              onBack={() => {
+                recordFocusGuardStat('turnedBack');
+                setFocusGuardPrompt(null);
+                setIslandMode(resolvedCollapsedMode);
+              }}
+              onContinue={() => {
+                const leaveMin = Number(islandSettingsRef.current?.focusGuardLeaveMin) || 5;
+                focusGuardCooldownRef.current[focusGuardPrompt.matchedKey] = Date.now() + leaveMin * 60 * 1000;
+                recordFocusGuardStat('openedAnyway');
+                setFocusGuardPrompt(null);
+                setIslandMode(resolvedCollapsedMode);
+              }}
+            />
           ) : tourActive ? (
             <Suspense fallback={null}>
             <BedoTourOverlay
               open={tourActive}
               langCode={langCode}
-              soundEffects={islandSettings.soundEffects !== false}
-              outfit={islandSettings.outfit || 'None'}
-              seasonalOutfits={Boolean(islandSettings.seasonalOutfits)}
+              settings={islandSettings}
               step={tourStep}
               onStepChange={setTourStep}
               onComplete={finishIslandTour}
@@ -6569,6 +6439,8 @@ export default function App() {
                       if (previewId === 'minimal') {
                         return (
                           <MinimalHomeLayout
+                            now={now}
+                            langCode={langCode}
                             clockDisplay={clockDisplay}
                             clockFontIndex={clockFontIndex}
                             clockColor={effectiveClockColor}
@@ -6667,7 +6539,7 @@ export default function App() {
                         appContext={appContext}
                         bedoMicLevel={bedoMicLevel}
                         bedoStatus={bedoStatus}
-                        clock24Hour={clock24Hour}
+                        clock24Hour={uses24HourClock(islandSettings.clockFormat, clock24Hour)}
                         clockColor={clockColor}
                         clockDisplay={clockDisplay}
                         clockFontIndex={clockFontIndex}
@@ -6694,7 +6566,7 @@ export default function App() {
                         roboMood={roboMood}
                         roboReaction={roboReaction}
                         setActiveTab={setActiveTab}
-                        setClock24Hour={setClock24Hour}
+                        setClock24Hour={handleClockFormatChange}
                         setClockColor={setClockColor}
                         setClockFontIndex={setClockFontIndex}
                         setClockSizePercent={setClockSizePercent}
@@ -6717,7 +6589,7 @@ export default function App() {
                       />
                     )}
 
-                    {activeTab === 'drop' && <Suspense fallback={null}><DropShareTab /></Suspense>}
+                    {activeTab === 'drop' && <DropShareTab />}
 
                     {/* ============================================================
                         2. CODEX / CLAUDE TAB
@@ -6946,7 +6818,6 @@ export default function App() {
                         noteAttCopiedId={noteAttCopiedId}
                         noteTextareaRef={noteTextareaRef}
                         noteFileInputRef={noteFileInputRef}
-                        noteImageInputRef={noteImageInputRef}
                         suppressHoverCollapseUntilRef={suppressHoverCollapseUntilRef}
                         t={t}
                       />
@@ -6958,6 +6829,10 @@ export default function App() {
                     {activeTab === 'cal' && (
                       <Suspense fallback={null}>
                       <AgendaCalendar
+                        now={now}
+                        target={agendaTarget}
+                        onCelebrate={() => triggerRoboReaction('happy', 4, 1200)}
+                        onUpdateEvent={(id, patch, date) => window.twocode?.updateAgendaEvent?.(id, patch, date)}
                         events={agendaItems}
                         onAddEvent={handleAddAgendaEvent}
                         onDeleteEvent={handleDeleteAgendaEvent}
@@ -7029,40 +6904,17 @@ export default function App() {
 
               {/* BOTTOM NAVIGATION DOCK */}
               <footer className="island-dock" ref={dockRef}>
-                <nav className="dock-tabs" ref={dockTabsRef} aria-label={t('dock.modesAria')}>
-                  <div
-                    className={`dock-liquid-bubble ${dockBubble.visible ? 'is-visible' : ''}`}
-                    style={{
-                      width: `${dockBubble.width}px`,
-                      transform: `translate3d(${dockBubble.left}px, 0, 0)`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id && !islandOverlay;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`dock-tab-btn ${isActive ? 'is-active' : ''}`}
-                        onClick={() => {
-                          playRoboSound('tap', islandSettings.soundEffects !== false);
-                          setIslandOverlay(null);
-                          setActiveTab(item.id);
-                          if (item.id === 'robo' && bedoStatus.paused) {
-                            window.twocode?.bedoSetPaused?.(false);
-                          }
-                        }}
-                        title={item.label}
-                      >
-                        <Icon size={14} strokeWidth={2} />
-                        {isActive && <span className="dock-tab-label">{item.label}</span>}
-                        {item.badge && <span className="dock-tab-badge">{item.badge}</span>}
-                      </button>
-                    );
-                  })}
-                </nav>
+                <DockTabs
+                  visible={islandMode === 'expanded'}
+                  activeTab={islandOverlay ? null : activeTab}
+                  t={t}
+                  onSelect={(id) => {
+                    playRoboSound('tap', islandSettings.soundEffects !== false);
+                    setIslandOverlay(null);
+                    setActiveTab(id);
+                    if (id === 'robo' && bedoStatus.paused) window.twocode?.bedoSetPaused?.(false);
+                  }}
+                />
 
                 {islandSettings.showAppsInDock !== false && (
                   <>
@@ -7071,7 +6923,7 @@ export default function App() {
                       shortcuts={shortcuts}
                       setShortcuts={setShortcuts}
                       dockRef={dockRef}
-                      navTabCount={navItems.length}
+                      navTabCount={DOCK_TAB_COUNT}
                       onPersistShortcuts={(latest) => {
                         window.twocode?.saveSettings?.({ apps: latest });
                       }}
@@ -7099,8 +6951,9 @@ export default function App() {
 
       {/* Unified Liquid Depth Stack when 2+ notifications arrive while collapsed */}
       <NotifDepthStack
-        visible={islandMode === 'notif-toast' && toastNotifStack.length > 1}
+        visible={islandMode === 'notif-toast'}
         items={toastNotifStack}
+        dismissedId={notifTransitionMeta.dismissedId}
         primaryWidth={dynamicNotifToastWidth}
         primaryHeight={dynamicNotifToastHeight}
         islandScale={computedIslandScale}

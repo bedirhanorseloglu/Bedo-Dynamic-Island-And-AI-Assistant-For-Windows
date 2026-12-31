@@ -165,3 +165,27 @@ test('createDistAutoReloader reloads only file:// windows when dist/index.html m
   reloader.stop();
   assert.equal(reloader.isWatching(), false);
 });
+
+test('missed directory events reload once after index returns', async (t) => {
+  let mtimeMs = 10;
+  let reloads = 0;
+  const loader = createDistAutoReloader({
+    distHtmlPath: 'dist/index.html',
+    pollMs: 10,
+    debounceMs: 5,
+    watchFn: () => { throw new Error('watch unavailable'); },
+    statSyncFn: () => ({ size: 200, mtimeMs }),
+    getWindows: () => [{ webContents: {
+      getURL: () => 'file:///dist/index.html',
+      reloadIgnoringCache: () => reloads++,
+    } }],
+  });
+  loader.start();
+  t.after(() => loader.stop());
+  mtimeMs = 0;
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(reloads, 0);
+  mtimeMs = 20;
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(reloads, 1);
+});

@@ -68,6 +68,20 @@ class Mem0IntegrationTests(unittest.TestCase):
         mem0_layer.reset_mem0_client()
         self._tmp.cleanup()
 
+    def test_scoped_prompt_and_search_with_new_mem0(self):
+        class Client:
+            def get_all(self, *, filters, top_k):
+                return {"results": [{"memory": f"{filters['user_id']} {top_k}"}]}
+
+            def search(self, query, *, filters, top_k):
+                return self.get_all(filters=filters, top_k=top_k)
+
+        with mock.patch.object(mem0_layer, "_get_client", return_value=Client()):
+            items = mem0_layer.get_all_semantic_memories(user_id="a", limit=3)
+            self.assertEqual(items[0]["memory"], "a 3")
+            hits = mem0_layer.search_semantic_memories("coffee", user_id="b", limit=2)
+            self.assertEqual(hits[0]["memory"], "b 2")
+
     def test_graceful_degradation_when_mem0_disabled(self):
         with mock.patch.dict(os.environ, {"BEDO_DISABLE_MEM0": "1"}):
             self.assertFalse(mem0_layer.is_mem0_available())

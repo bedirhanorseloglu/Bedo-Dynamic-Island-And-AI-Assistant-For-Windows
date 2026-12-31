@@ -4,10 +4,10 @@ import {
   Copy,
   ExternalLink,
   FileText,
-  Image as ImageIcon,
   List,
   Paperclip,
-  Plus,
+  PanelLeft,
+  SquarePen,
   RotateCcw,
   Trash2,
   X,
@@ -17,13 +17,14 @@ import {
   DEFAULT_NOTE_ACCENT,
   canShowSummarize,
   countNoteWords,
-  extractNotePreviewLabel,
   extractNoteSummaryLines,
   hexToRgba,
   joinNoteContent,
   splitNoteContent,
 } from '../../notes/noteModel.mjs';
+import NoteList from './NoteList.jsx';
 import './notes-canvas.css';
+import { useSelectionMotion } from '../island/useSelectionMotion';
 
 export default function NotesCanvasView({
   notesList,
@@ -49,13 +50,13 @@ export default function NotesCanvasView({
   noteAttCopiedId,
   noteTextareaRef,
   noteFileInputRef,
-  noteImageInputRef,
   suppressHoverCollapseUntilRef,
   t,
 }) {
   const titleInputRef = useRef(null);
   const editorScrollRef = useRef(null);
-  const [showSavedPulse, setShowSavedPulse] = useState(false);
+  const [listHidden, setListHidden] = useState(false);
+  const surfaceRef = useSelectionMotion(activeNote?.id, activeNoteIndex);
   const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false });
   const [aiMode, setAiMode] = useState('summary');
   const [aiLoading, setAiLoading] = useState(false);
@@ -63,7 +64,7 @@ export default function NotesCanvasView({
   const [aiNotice, setAiNotice] = useState('');
   const aiCacheRef = useRef(new Map());
   const aiRequestIdRef = useRef(0);
-  const savedTimerRef = useRef(null);
+
 
   const noteText = activeNote?.text || '';
   const attachments = activeNote?.attachments || [];
@@ -86,9 +87,12 @@ export default function NotesCanvasView({
     [accent],
   );
 
-  useEffect(() => () => {
-    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-  }, []);
+  useLayoutEffect(() => {
+    aiRequestIdRef.current++;
+    setAiLoading(false);
+    setAiResult(null);
+    setAiNotice('');
+  }, [activeNote?.id]);
 
   const syncScrollEdges = () => {
     const el = editorScrollRef.current;
@@ -100,15 +104,13 @@ export default function NotesCanvasView({
 
   useLayoutEffect(() => {
     const el = editorScrollRef.current;
-    const textarea = noteTextareaRef?.current;
-    if (textarea) {
-      const prevScrollTop = el ? el.scrollTop : 0;
-      textarea.style.height = 'auto';
-      textarea.style.height = `${Math.max(76, textarea.scrollHeight)}px`;
-      if (el) el.scrollTop = prevScrollTop;
-    }
+    if (!el) return;
+    const observer = new ResizeObserver(syncScrollEdges);
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
     syncScrollEdges();
-  }, [body, activeNote?.id, noteSummaryOpen, notePreviewAtt, noteTextareaRef]);
+    return () => observer.disconnect();
+  }, [activeNote?.id, noteSummaryOpen, notePreviewAtt, attachments.length]);
 
   useEffect(() => {
     const el = editorScrollRef.current;
@@ -131,15 +133,11 @@ export default function NotesCanvasView({
     };
   }, [activeNote?.id, noteSummaryOpen, notePreviewAtt]);
 
-  const triggerSavedPulse = () => {
-    setShowSavedPulse(true);
-    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-    savedTimerRef.current = setTimeout(() => setShowSavedPulse(false), 1400);
-  };
-
   const runAiTransform = async (nextMode = aiMode) => {
     const clean = noteText.trim();
     if (!clean) return;
+    const reqId = ++aiRequestIdRef.current;
+    setAiResult(null);
     setAiMode(nextMode);
     setAiNotice('');
     setNoteSummaryOpen(true);
@@ -159,7 +157,6 @@ export default function NotesCanvasView({
       return;
     }
 
-    const reqId = ++aiRequestIdRef.current;
     setAiLoading(true);
     try {
       const res = await window.twocode.transformNote({
@@ -191,7 +188,6 @@ export default function NotesCanvasView({
     setNoteSummaryOpen(false);
     setAiResult(null);
     setAiNotice('');
-    triggerSavedPulse();
   };
 
   const copyCurrentContent = () => {
@@ -203,7 +199,6 @@ export default function NotesCanvasView({
   const commitNoteText = (nextTitle, nextBody) => {
     const nextText = joinNoteContent(nextTitle, nextBody);
     onUpdateActiveNote((n) => ({ ...n, text: nextText }));
-    triggerSavedPulse();
   };
 
   const handleTitlePaste = (e) => {
@@ -233,14 +228,14 @@ export default function NotesCanvasView({
     }
   };
 
-  const focusEditor = () => {
-    setTimeout(() => {
-      if (hasText && body) {
-        noteTextareaRef?.current?.focus();
-      } else {
-        titleInputRef.current?.focus();
-      }
-    }, 35);
+  const selectNote = (index, edit) => {
+    setActiveNoteIndex(index);
+    setNoteSummaryOpen(false);
+    setNotePreviewAtt(null);
+    if (edit) requestAnimationFrame(() => {
+      const target = noteTextareaRef?.current;
+      (target?.value ? target : titleInputRef.current)?.focus();
+    });
   };
 
   const renderAttachmentsStrip = () => {
@@ -357,80 +352,25 @@ export default function NotesCanvasView({
           e.target.value = '';
         }}
       />
-      <input
-        ref={noteImageInputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="note-hidden-file-input"
-        onChange={(e) => {
-          onHandleFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
 
-      {/* Top Strip: Living Note Pills + Quiet Actions */}
       <div className="note-canvas-topbar">
-        <div className="note-canvas-switcher" role="tablist" aria-label={t('notes.contentAria')}>
-          {notesList.map((n, idx) => {
-            const isActive = idx === activeNoteIndex;
-            const dotColor = n.color || DEFAULT_NOTE_ACCENT;
-            const fallbackLabel = t('notes.noteN', { n: idx + 1 });
-            const pillLabel = extractNotePreviewLabel(n.text, fallbackLabel, 14);
-            return (
-              <button
-                key={n.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`note-switcher-item ${isActive ? 'is-active' : ''}`}
-                style={{ '--dot-color': dotColor }}
-                onClick={() => {
-                  setActiveNoteIndex(idx);
-                  setNoteSummaryOpen(false);
-                  setAiResult(null);
-                  setAiNotice('');
-                  setNotePreviewAtt(null);
-                  focusEditor();
-                }}
-                onMouseDown={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                  }
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (onDeleteNoteAt) {
-                      onDeleteNoteAt(idx);
-                    } else if (isActive) {
-                      onDeleteNote?.();
-                    }
-                  }
-                }}
-                aria-label={fallbackLabel}
-                title={pillLabel}
-              >
-                <span className="note-switcher-dot" />
-                {isActive && <span className="note-switcher-label">{pillLabel}</span>}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className="note-canvas-tool note-canvas-add"
-            onClick={() => {
-              onAddNote();
-              setTimeout(() => titleInputRef.current?.focus(), 45);
-            }}
-            title={t('notes.newNote')}
-            aria-label={t('notes.newNote')}
-          >
-            <Plus size={12.5} />
-          </button>
-        </div>
-
+        <button type="button" className="note-list-toggle" aria-expanded={!listHidden}
+          title={t(listHidden ? 'notes.showList' : 'notes.hideList')}
+          onClick={() => setListHidden(hidden => !hidden)}>
+          <PanelLeft size={15} />
+          {t('notes.list')}
+          <span>{notesList.length}</span>
+        </button>
+        <button type="button" className="note-canvas-tool note-compose"
+          onClick={() => {
+            onAddNote();
+            setTimeout(() => titleInputRef.current?.focus(), 45);
+          }} title={t('notes.newNote')} aria-label={t('notes.newNote')}>
+          <SquarePen size={15} />
+        </button>
+        {wordCount > 0 && !noteSummaryOpen && !notePreviewAtt && (
+          <span className="note-word-count">{t(wordCount === 1 ? 'notes.oneWord' : 'notes.words', { count: wordCount })}</span>
+        )}
         <div className="note-canvas-tools">
           {showSummarizePill && !notePreviewAtt && (
             <>
@@ -479,20 +419,6 @@ export default function NotesCanvasView({
               if (suppressHoverCollapseUntilRef) {
                 suppressHoverCollapseUntilRef.current = Date.now() + 15000;
               }
-              noteImageInputRef.current?.click();
-            }}
-            title={t('notes.attachImage')}
-            aria-label={t('notes.attachImage')}
-          >
-            <ImageIcon size={13} />
-          </button>
-          <button
-            type="button"
-            className="note-canvas-tool"
-            onClick={() => {
-              if (suppressHoverCollapseUntilRef) {
-                suppressHoverCollapseUntilRef.current = Date.now() + 15000;
-              }
               noteFileInputRef.current?.click();
             }}
             title={t('notes.attachFile')}
@@ -507,6 +433,7 @@ export default function NotesCanvasView({
             onClick={copyCurrentContent}
             title={t('notes.copy')}
             aria-label={t('notes.copy')}
+            aria-hidden={!hasText}
             tabIndex={hasText ? 0 : -1}
           >
             {noteCopied ? <Check size={12.5} /> : <Copy size={12} />}
@@ -526,187 +453,197 @@ export default function NotesCanvasView({
         </div>
       </div>
 
-      {/* Borderless Canvas Surface */}
-      <div className="note-canvas-surface" key={activeNote?.id || 'default'}>
-        {notePreviewAtt ? (
-          <div className="note-glass-lightbox">
-            <img
-              src={notePreviewAtt.thumb}
-              alt={notePreviewAtt.name}
-              className="note-lightbox-img"
-            />
-            <div className="note-lightbox-bar">
-              <span className="note-lightbox-name">{notePreviewAtt.name}</span>
-              <div className="note-lightbox-btns">
-                <button
-                  type="button"
-                  className="note-canvas-tool"
-                  onClick={() => onCopyAttachment(notePreviewAtt)}
-                  title={t('clips.copyImage')}
-                  aria-label={t('clips.copyImage')}
-                >
-                  {noteAttCopiedId === notePreviewAtt.id ? <Check size={12} /> : <Copy size={12} />}
-                </button>
-                <button
-                  type="button"
-                  className="note-canvas-tool"
-                  onClick={() => window.twocode?.openNoteAttachment?.({
-                    path: notePreviewAtt.path || '',
-                    thumb: notePreviewAtt.thumb || '',
-                  })}
-                  title={t('notes.openExternal')}
-                  aria-label={t('notes.openExternal')}
-                >
-                  <ExternalLink size={12} />
-                </button>
-                <button
-                  type="button"
-                  className="note-canvas-tool"
-                  onClick={() => setNotePreviewAtt(null)}
-                  title={t('common.close')}
-                  aria-label={t('clips.closePreview')}
-                >
-                  <X size={12} />
-                </button>
+      <div className="note-workspace" data-collapsed={listHidden}>
+        <NoteList notes={notesList} index={activeNoteIndex} hidden={listHidden}
+          onSelect={selectNote} t={t}
+          onDelete={i => {
+            if (onDeleteNoteAt) onDeleteNoteAt(i);
+            else if (i === activeNoteIndex) onDeleteNote?.();
+          }} />
+        <div className="note-canvas-surface" ref={surfaceRef} key={activeNote?.id || 'default'}>
+          {notePreviewAtt ? (
+            <div className="note-glass-lightbox">
+              <img
+                src={notePreviewAtt.thumb}
+                alt={notePreviewAtt.name}
+                className="note-lightbox-img"
+              />
+              <div className="note-lightbox-bar">
+                <span className="note-lightbox-name">{notePreviewAtt.name}</span>
+                <div className="note-lightbox-btns">
+                  <button
+                    type="button"
+                    className="note-canvas-tool"
+                    onClick={() => onCopyAttachment(notePreviewAtt)}
+                    title={t('clips.copyImage')}
+                    aria-label={t('clips.copyImage')}
+                  >
+                    {noteAttCopiedId === notePreviewAtt.id ? <Check size={12} /> : <Copy size={12} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="note-canvas-tool"
+                    onClick={() => window.twocode?.openNoteAttachment?.({
+                      path: notePreviewAtt.path || '',
+                      thumb: notePreviewAtt.thumb || '',
+                    })}
+                    title={t('notes.openExternal')}
+                    aria-label={t('notes.openExternal')}
+                  >
+                    <ExternalLink size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="note-canvas-tool"
+                    onClick={() => setNotePreviewAtt(null)}
+                    title={t('common.close')}
+                    aria-label={t('clips.closePreview')}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ) : noteSummaryOpen ? (
-          <div className="note-canvas-summary-wrap">
-            <div className="note-ai-modes" role="tablist" aria-label={t('notes.summarize')}>
-              {[
-                { id: 'summary', label: t('notes.modeSummary') },
-                { id: 'polish', label: t('notes.modeRewrite') },
-                { id: 'actions', label: t('notes.modeTasks') },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={aiMode === m.id}
-                  className={`note-ai-mode-btn ${aiMode === m.id ? 'is-active' : ''}`}
-                  onClick={() => runAiTransform(m.id)}
-                  disabled={aiLoading && aiMode === m.id}
-                >
-                  {m.label}
-                </button>
-              ))}
-              {aiResult?.provider && !aiLoading && (
-                <span className="note-ai-provider">{aiResult.provider}</span>
-              )}
-            </div>
+          ) : noteSummaryOpen ? (
+            <div className="note-canvas-summary-wrap">
+              <div className="note-ai-modes" role="tablist" aria-label={t('notes.summarize')}>
+                {[
+                  { id: 'summary', label: t('notes.modeSummary') },
+                  { id: 'polish', label: t('notes.modeRewrite') },
+                  { id: 'actions', label: t('notes.modeTasks') },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={aiMode === m.id}
+                    className={`note-ai-mode-btn ${aiMode === m.id ? 'is-active' : ''}`}
+                    onClick={() => runAiTransform(m.id)}
+                    disabled={aiLoading && aiMode === m.id}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+                {aiResult?.provider && !aiLoading && (
+                  <span className="note-ai-provider">{aiResult.provider}</span>
+                )}
+              </div>
 
-            <div className="note-canvas-summary">
-              {aiLoading ? (
-                <div className="note-ai-skeleton" aria-busy="true">
-                  <span className="note-skeleton-line is-title" />
-                  <span className="note-skeleton-line" />
-                  <span className="note-skeleton-line is-short" />
-                </div>
-              ) : aiResult ? (
-                aiMode === 'polish' ? (
-                  <div className="note-ai-polish">
-                    {aiResult.headline && (
-                      <div className="note-ai-headline">{aiResult.headline}</div>
-                    )}
-                    <div className="note-ai-prose">
-                      {aiResult.formattedText
-                        .split(/\n+/)
-                        .slice(aiResult.headline ? 1 : 0)
-                        .map((line, i) => (
-                          <p key={`p-${i}`} className="note-ai-prose-line">
-                            <NotificationText text={line} />
-                          </p>
-                        ))}
+              <div className="note-canvas-summary">
+                {aiLoading ? (
+                  <div className="note-ai-skeleton" aria-busy="true">
+                    <span className="note-skeleton-line is-title" />
+                    <span className="note-skeleton-line" />
+                    <span className="note-skeleton-line is-short" />
+                  </div>
+                ) : aiResult ? (
+                  aiMode === 'polish' ? (
+                    <div className="note-ai-polish">
+                      {aiResult.headline && (
+                        <div className="note-ai-headline">{aiResult.headline}</div>
+                      )}
+                      <div className="note-ai-prose">
+                        {aiResult.formattedText
+                          .split(/\n+/)
+                          .slice(aiResult.headline ? 1 : 0)
+                          .map((line, i) => (
+                            <p key={`p-${i}`} className="note-ai-prose-line">
+                              <NotificationText text={line} />
+                            </p>
+                          ))}
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="note-ai-structured">
-                    {aiResult.headline && (
-                      <div className="note-ai-headline">{aiResult.headline}</div>
-                    )}
-                    {aiResult.bullets.map((line, i) => (
-                      <div
-                        key={`${activeNote?.id}-ai-${aiMode}-${i}`}
-                        className="note-summary-item"
-                        style={{ '--stagger': `${i * 45}ms` }}
-                      >
-                        <span className="note-summary-marker" />
-                        <span className="note-summary-copy">
-                          <NotificationText text={line} />
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )
-              ) : (
-                <>
-                  {aiNotice && <div className="note-ai-notice">{aiNotice}</div>}
-                  {summaryLines.length > 0 ? (
-                    summaryLines.map((line, i) => (
-                      <div
-                        key={`${activeNote?.id}-sum-${i}`}
-                        className="note-summary-item"
-                        style={{ '--stagger': `${i * 45}ms` }}
-                      >
-                        <span className="note-summary-marker" />
-                        <span className="note-summary-copy">
-                          <NotificationText text={line} />
-                        </span>
-                      </div>
-                    ))
                   ) : (
-                    <span className="note-glass-empty">{t('notes.noTextToSummarize')}</span>
-                  )}
-                </>
-              )}
+                    <div className="note-ai-structured">
+                      {aiResult.headline && (
+                        <div className="note-ai-headline">{aiResult.headline}</div>
+                      )}
+                      {aiResult.bullets.map((line, i) => (
+                        <div
+                          key={`${activeNote?.id}-ai-${aiMode}-${i}`}
+                          className="note-summary-item"
+                          style={{ '--stagger': `${i * 45}ms` }}
+                        >
+                          <span className="note-summary-marker" />
+                          <span className="note-summary-copy">
+                            <NotificationText text={line} />
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <>
+                    {aiNotice && <div className="note-ai-notice">{aiNotice}</div>}
+                    {summaryLines.length > 0 ? (
+                      summaryLines.map((line, i) => (
+                        <div
+                          key={`${activeNote?.id}-sum-${i}`}
+                          className="note-summary-item"
+                          style={{ '--stagger': `${i * 45}ms` }}
+                        >
+                          <span className="note-summary-marker" />
+                          <span className="note-summary-copy">
+                            <NotificationText text={line} />
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <span className="note-glass-empty">{t('notes.noTextToSummarize')}</span>
+                    )}
+                  </>
+                )}
+                {renderAttachmentsStrip()}
+              </div>
+            </div>
+          ) : (
+            <div
+              ref={editorScrollRef}
+              className={`note-canvas-editor ${scrollEdges.top ? 'has-scroll-top' : ''} ${scrollEdges.bottom ? 'has-scroll-bottom' : ''}`}
+              onScroll={syncScrollEdges}
+              onClick={e => {
+                if (e.target === e.currentTarget) noteTextareaRef.current?.focus();
+              }}
+            >
+              <input
+                ref={titleInputRef}
+                type="text"
+                className="note-canvas-title"
+                placeholder={t('notes.titlePlaceholder')}
+                value={title}
+                onPaste={handleTitlePaste}
+                onChange={(e) => commitNoteText(e.target.value, body)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    noteTextareaRef?.current?.focus();
+                  }
+                }}
+                aria-label={t('notes.titlePlaceholder')}
+              />
+              <textarea
+                ref={noteTextareaRef}
+                className="note-canvas-body"
+                placeholder={t('notes.bodyPlaceholder')}
+                value={body}
+                onPaste={handleBodyPaste}
+                onChange={(e) => commitNoteText(title, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Backspace' && !body && title) {
+                    e.preventDefault();
+                    titleInputRef.current?.focus();
+                    const end = title.length;
+                    requestAnimationFrame(() => {
+                      titleInputRef.current?.setSelectionRange?.(end, end);
+                    });
+                  }
+                }}
+                aria-label={t('notes.contentAria')}
+              />
               {renderAttachmentsStrip()}
             </div>
-          </div>
-        ) : (
-          <div
-            ref={editorScrollRef}
-            className={`note-canvas-editor ${scrollEdges.top ? 'has-scroll-top' : ''} ${scrollEdges.bottom ? 'has-scroll-bottom' : ''}`}
-            onScroll={syncScrollEdges}
-          >
-            <input
-              ref={titleInputRef}
-              type="text"
-              className="note-canvas-title"
-              placeholder={t('notes.titlePlaceholder')}
-              value={title}
-              onPaste={handleTitlePaste}
-              onChange={(e) => commitNoteText(e.target.value, body)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  noteTextareaRef?.current?.focus();
-                }
-              }}
-              aria-label={t('notes.titlePlaceholder')}
-            />
-            <textarea
-              ref={noteTextareaRef}
-              className="note-canvas-body"
-              placeholder={t('notes.bodyPlaceholder')}
-              value={body}
-              onPaste={handleBodyPaste}
-              onChange={(e) => commitNoteText(title, e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Backspace' && !body && title) {
-                  e.preventDefault();
-                  titleInputRef.current?.focus();
-                  const end = title.length;
-                  requestAnimationFrame(() => {
-                    titleInputRef.current?.setSelectionRange?.(end, end);
-                  });
-                }
-              }}
-              aria-label={t('notes.contentAria')}
-            />
-            {renderAttachmentsStrip()}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

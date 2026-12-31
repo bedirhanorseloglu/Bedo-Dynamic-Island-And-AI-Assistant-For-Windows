@@ -9,7 +9,7 @@ export default function CodeTabView({ islandSettings, activeThinkingCount, t, jo
                           <div
                             className="codex-giant-eyes"
                             onClick={() => playRoboSound('happy', islandSettings.soundEffects !== false)}
-                            title="Robo"
+                            title="Bedo"
                           >
                             <span className="giant-eye" />
                             <span className="giant-eye" />

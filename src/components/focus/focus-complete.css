@@ -89,8 +89,8 @@
 
 .layer-notif-toast.is-focus-complete .notif-toast-ambient {
   background:
-    radial-gradient(ellipse 88% 85% at 22% 112%, rgba(176, 133, 245, 0.26) 0%, transparent 66%),
-    radial-gradient(ellipse 70% 75% at 88% 108%, rgba(139, 92, 246, 0.16) 0%, transparent 68%);
+    radial-gradient(ellipse 88% 85% at 22% 112%, rgba(176, 133, 245, calc(0.26 * var(--glass-density, 1))) 0%, transparent 66%),
+    radial-gradient(ellipse 70% 75% at 88% 108%, rgba(139, 92, 246, calc(0.16 * var(--glass-density, 1))) 0%, transparent 68%);
 }
 
 .layer-notif-toast.is-focus-complete .notif-kinetic-title {

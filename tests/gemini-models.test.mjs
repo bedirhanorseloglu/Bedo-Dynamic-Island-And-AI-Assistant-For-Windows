@@ -172,5 +172,5 @@ test('Static checks on electron/main.cjs, electron/gemini-models.cjs, and script
 
   // prepare-release.cjs minifies all top-level electron/*.cjs files (including gemini-models.cjs)
   assert.match(prepareSrc, /readdirSync\(ELECTRON_SRC/);
-  assert.match(prepareSrc, /\\\.\(cjs\|js\)\$/);
+  assert.match(prepareSrc, /\\\.\(cjs\|js\|mjs\)\$/);
 });

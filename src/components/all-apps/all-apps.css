@@ -345,7 +345,9 @@
 }
 
 .all-apps-segmented {
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
   align-items: center;
   padding: 2px;
   border-radius: 999px;
@@ -379,7 +381,10 @@
 
 .all-apps-segmented-thumb {
   position: absolute;
-  inset: 0;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  transform: translateX(calc(var(--filter-index) * 100%));
+  pointer-events: none;
   border-radius: 999px;
   background: linear-gradient(
     180deg,
@@ -417,30 +422,39 @@
 .all-apps-page-dots {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 0;
   padding: 0;
   background: transparent;
   border: none;
 }
 
 .all-apps-page-dot {
-  width: 5px;
-  height: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.26);
+  background: transparent;
   cursor: pointer;
+}
+.all-apps-page-dot::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.26);
   transition:
     width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.18s ease;
 }
 
-.all-apps-page-dot:hover {
+.all-apps-page-dot:hover::before {
   background: rgba(255, 255, 255, 0.56);
 }
 
-.all-apps-page-dot.is-active {
+.all-apps-page-dot.is-active::before {
   width: 13px;
   background: rgba(255, 255, 255, 0.9);
 }
@@ -637,15 +651,15 @@
   border: none;
 }
 
-:root[data-theme="light"] .all-apps-page-dot {
+:root[data-theme="light"] .all-apps-page-dot::before {
   background: rgba(15, 23, 42, 0.24);
 }
 
-:root[data-theme="light"] .all-apps-page-dot:hover {
+:root[data-theme="light"] .all-apps-page-dot:hover::before {
   background: rgba(15, 23, 42, 0.48);
 }
 
-:root[data-theme="light"] .all-apps-page-dot.is-active {
+:root[data-theme="light"] .all-apps-page-dot.is-active::before {
   background: #0f172a;
 }
 
@@ -669,4 +683,30 @@
 :root[data-theme="light"] .all-apps-empty-btn:hover {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.24);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .all-apps-segmented-thumb {
+    transition: transform 260ms cubic-bezier(.22,1,.36,1);
+  }
+  .all-apps-cell, .all-apps-empty {
+    animation: apps-arrive 220ms cubic-bezier(.22,1,.36,1) backwards;
+  }
+  .all-apps-cell:nth-child(n+7) { animation-delay: 28ms; }
+  .all-apps-cell:is(:hover, :focus-visible) .all-apps-bedo-stage {
+    animation: apps-nod 340ms ease-in-out;
+  }
+}
+@keyframes apps-arrive {
+  from { opacity: .28; translate: calc(12px * var(--page-direction)) 2px; }
+}
+@keyframes apps-nod {
+  40% { translate: 0 2px; rotate: -4deg; }
+  75% { translate: 0 -1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .all-apps-overlay-view :is(.all-apps-squircle, .all-apps-label, .all-apps-empty-btn,
+    .all-apps-segmented-btn),
+  .all-apps-overlay-view .all-apps-page-dot::before { transition: none; }
+  .all-apps-overlay-view .all-apps-cell:is(:hover, :active) .all-apps-squircle { transform: none; }
 }

@@ -1,0 +1,25 @@
+@media (prefers-reduced-motion: no-preference) {
+  .agenda-tab-view :is(.agenda-date-cell, .agenda-month-day).selected,
+  .agenda-tab-view .agenda-event-check.is-checked svg {
+    animation: agenda-select 210ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .agenda-tab-view :is(.agenda-quick-add, .agenda-time-popover) {
+    animation: agenda-open 190ms ease-out;
+  }
+}
+
+@keyframes agenda-select {
+  from { scale: .92; }
+}
+
+@keyframes agenda-open {
+  from { translate: 0 -3px; opacity: .4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-canvas-stage :is(.note-switcher-item, .note-switcher-label, .note-summary-item, .note-summarize-pill) {
+    animation: none;
+    transition: none;
+  }
+}

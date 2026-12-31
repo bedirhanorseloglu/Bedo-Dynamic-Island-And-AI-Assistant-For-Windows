@@ -1,11 +1,18 @@
 import React, { useId } from 'react';
 import { ROBO_BODY_PALETTE } from '../../roboAppearance.mjs';
+import CharacterHat from './CharacterHat.jsx';
+import RegionalAccessory from './RegionalAccessory.jsx';
+import { REGIONAL_DESIGNS } from '../../wardrobe/regionalOutfits.mjs';
+import { getOutfitsByCategory } from '../../wardrobe/outfitCatalog.mjs';
 
 /**
  * Returns a refined ambient spotlight color for the live Wardrobe Studio stage
  * matching the selected or hovered outfit's material palette.
  */
+const regionalColors = new Map(REGIONAL_DESIGNS.map(item => [item.id, item.color]));
+
 export function getOutfitStageGlow(outfit = 'None', fallbackHex = '#27272a') {
+  if (regionalColors.has(outfit)) return regionalColors.get(outfit) + '4d';
   switch (outfit) {
     case 'TrFlag':
       return 'rgba(190, 18, 60, 0.34)';
@@ -43,6 +50,8 @@ export function getOutfitStageGlow(outfit = 'None', fallbackHex = '#27272a') {
 }
 
 const TALL_OUTFITS = new Set([
+  ...regionalColors.keys(),
+  ...getOutfitsByCategory('characters').map(item => item.id),
   'Crown',
   'Party hat',
   'Beanie',
@@ -164,6 +173,7 @@ function BedoAccessoryDefs({ uid }) {
  * the Dynamic Island Bedo.
  */
 function BedoAccessoryLayer({ outfit = 'None', uid }) {
+  if (regionalColors.has(outfit)) return <RegionalAccessory outfit={outfit} />;
   switch (outfit) {
     case 'Crown':
       return (
@@ -513,7 +523,7 @@ function BedoAccessoryLayer({ outfit = 'None', uid }) {
       );
 
     default:
-      return null;
+      return <CharacterHat outfit={outfit} uid={uid} />;
   }
 }
 

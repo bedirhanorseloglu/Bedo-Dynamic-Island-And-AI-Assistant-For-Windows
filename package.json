@@ -6,6 +6,7 @@
   "description": "Bedo - The Dynamic Island & AI Assistant for Windows",
   "main": "electron/main.cjs",
   "scripts": {
+    "preview:release": "node scripts/preview-release.mjs",
     "dev:vite": "vite",
     "dev:electron": "electron .",
     "build": "vite build",
@@ -77,13 +78,15 @@
     }
   },
   "dependencies": {
+    "@aptabase/electron": "^0.3.1",
     "electron-updater": "^6.8.11",
-    "lucide-react": "^1.16.0",
-    "motion": "^14.14.0",
+    "lucide-react": "^1.97.0",
+    "motion": "^15.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "36.9.5",
     "electron-builder": "^26.18.0",

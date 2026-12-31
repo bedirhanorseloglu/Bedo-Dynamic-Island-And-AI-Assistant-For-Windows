@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LYRIC_LEAD_SEC,
   resolveMediaPosition,
   computeLyricIndex,
   computeNextLyricDelayMs,
@@ -74,20 +73,19 @@ test('computeLyricIndex and computeNextLyricDelayMs respect leadSec and manual o
   ];
 
   assert.equal(computeLyricIndex(list, 8.0), -2);
-  // With default -0.2s latency compensation, 10.1s is still intro (effective 9.9s < 10.0s).
-  assert.equal(computeLyricIndex(list, 10.1), -2);
-  // At 10.25s, effective position is 10.05s >= 10.0s -> enters First line right on vocal.
-  assert.equal(computeLyricIndex(list, 10.25), 0);
-  // With -1.0s offset (shift lyrics later), 11.0s is still intro (effective 9.8s < 10.0s).
-  assert.equal(computeLyricIndex(list, 11.0, { offsetSec: -1.0 }), -2);
-  // With +1.0s offset (shift lyrics earlier), 14.3s enters Second line (effective 15.1s >= 15.0s).
-  assert.equal(computeLyricIndex(list, 14.3, { offsetSec: 1.0 }), 1);
+  // The default anticipates vocals by 120 ms.
+  assert.equal(computeLyricIndex(list, 9.87), -2);
+  assert.equal(computeLyricIndex(list, 9.89), 0);
+  assert.equal(computeLyricIndex(list, 10.8, { offsetSec: -1 }), -2);
+  assert.equal(computeLyricIndex(list, 14.3, { offsetSec: 1 }), 1);
+  assert.equal(computeNextLyricDelayMs(list, 0, 10.2), 4680);
 
-  const delay = computeNextLyricDelayMs(list, 0, 10.2, {
-    leadSec: LYRIC_LEAD_SEC,
-    offsetSec: 0,
-  });
-  assert.equal(delay, 5000);
+  // Explicit latency compensation still works independently of the default.
+  const delayed = { leadSec: -0.2 };
+  assert.equal(computeLyricIndex(list, 10.1, delayed), -2);
+  assert.equal(computeLyricIndex(list, 10.25, delayed), 0);
+  assert.equal(computeLyricIndex(list, 11, { ...delayed, offsetSec: -1 }), -2);
+  assert.equal(computeNextLyricDelayMs(list, 0, 10.2, delayed), 5000);
   assert.equal(computeNextLyricDelayMs(list, 2, 25.0), null);
 });
 

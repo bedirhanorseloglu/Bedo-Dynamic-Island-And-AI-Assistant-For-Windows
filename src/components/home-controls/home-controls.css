@@ -1,0 +1,72 @@
+.topbar-right:has(> .home-controls) {
+  --ink: white;
+  --tint: 78%;
+  gap: 4px;
+}
+
+:root[data-theme="light"] .topbar-right:has(> .home-controls) {
+  --ink: #101829;
+  --tint: 56%;
+}
+
+.home-controls,
+.home-controls [role="group"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.home-controls::after,
+.home-controls [role="group"]::after {
+  content: "";
+  position: absolute;
+  right: -2.5px;
+  width: 1px;
+  height: 11px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  pointer-events: none;
+}
+
+.home-controls button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--accent, #90baff) var(--tint), var(--ink));
+  cursor: pointer;
+}
+
+.home-controls span { display: flex; pointer-events: none; }
+
+:root .topbar-right:has(> .home-controls) button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .topbar-right:has(> .home-controls) button:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+.topbar-right:has(> .home-controls) button:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--ink) 65%, transparent);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .topbar-right:has(> .home-controls) button {
+    transition: background-color 160ms ease, color 180ms ease;
+  }
+
+  .topbar-right:has(> .home-controls) button > svg,
+  .home-controls button > span > svg {
+    transition: scale 180ms ease;
+  }
+
+  .topbar-right:has(> .home-controls) button:hover svg { scale: 1.05; }
+  .topbar-right:has(> .home-controls) button:active svg { scale: 0.92; }
+}

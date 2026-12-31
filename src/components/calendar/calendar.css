@@ -1,0 +1,88 @@
+.planner [hidden] {display:none!important}
+.planner .agenda-week-strip {position:relative; gap:0; isolation:isolate}
+.planner .agenda-week-strip::before {
+  content:'';position:absolute;inset:0 auto 0 0;width:calc(100% / 7);z-index:-1;
+  translate:calc(var(--day) * 100%) 0;border-radius:15px;
+  background:linear-gradient(150deg,#ffffff24,#ffffff12);
+  box-shadow:inset 0 0 0 1px #ffffff21;
+}
+:root[data-theme=light] .planner .agenda-week-strip::before {background:#fff9;box-shadow:inset 0 0 0 1px #18223718}
+.planner.agenda-tab-view .agenda-week-strip .agenda-date-cell {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  padding:2px 0 7px;gap:1px;min-height:40px;animation:none;
+}
+.planner .agenda-date-cell:not(.selected):not(:hover) {opacity:.86}
+.planner {
+  --calendar-ambient: rgb(var(--music-accent-rgb, 110, 142, 185));
+  --calendar-ink: oklch(from var(--calendar-ambient) max(l, .83) c h);
+  --calendar-surface: #12151b;
+}
+:root[data-theme=light] .planner {
+  --calendar-ambient: rgb(var(--island-light-ambient-rgb, var(--music-accent-rgb, 110, 142, 185)));
+  --calendar-ink: oklch(from var(--calendar-ambient) min(l, .38) c h);
+  --calendar-surface: white;
+}
+:root .planner.agenda-tab-view .agenda-week-strip .agenda-date-cell.today strong,
+:root .planner.agenda-tab-view .agenda-month-grid .agenda-month-day.today {
+  color: var(--calendar-ink);
+  transition: color .24s ease;
+}
+:root .planner.agenda-tab-view :is(.agenda-empty-state,.agenda-controls-right) :is(.agenda-empty-action,.agenda-plus-circle) {
+  color: var(--calendar-ink);
+  background: color-mix(in srgb, var(--calendar-ambient) 16%, var(--calendar-surface) 70%);
+  border-color: color-mix(in srgb, var(--calendar-ink) 30%, transparent);
+}
+:root .planner.agenda-tab-view :is(.agenda-empty-state,.agenda-controls-right) :is(.agenda-empty-action,.agenda-plus-circle):hover {
+  background: color-mix(in srgb, var(--calendar-ambient) 26%, var(--calendar-surface) 68%);
+}
+:root .planner .plan-editor .agenda-quick-add > button.agenda-submit-btn:not(:disabled) {
+  color: var(--calendar-surface);
+  background: var(--calendar-ink);
+  box-shadow: none;
+}
+:root .planner .plan-editor .agenda-quick-add > button.agenda-submit-btn:disabled {
+  color: inherit;
+  opacity: .45;
+  background: #8882;
+  box-shadow: none;
+}
+.planner .agenda-empty-action svg {color:inherit;margin:0}
+.planner .agenda-week-strip .agenda-date-cell .plan-dots,.planner .agenda-month-day .plan-dots {
+  position:absolute;bottom:3px;left:50%;translate:-50% 0;display:flex;gap:2px;
+}
+.plan-dots b {height:3px;width:3px;border-radius:50%}
+.planner .agenda-month-day .plan-dots {bottom:0}
+.planner .agenda-month-day {position:relative}
+.planner .agenda-event-card.plan-card {
+  position:relative;grid-template-columns:18px 38px 2px minmax(0,1fr) 20px;
+  min-height:36px;padding:4px 8px;gap:8px;background:#ffffff09;box-shadow:none;
+  border:0;border-radius:11px;overflow:hidden;cursor:grab;
+}
+.planner .agenda-event-list {gap:4px;overflow-y:auto;padding:0 1px}
+.planner .plan-card.past {opacity:.57}
+.planner .plan-card.targeted {outline:1px solid #659cf6aa;outline-offset:-1px}
+.planner .plan-title {display:flex;align-items:center;gap:8px;min-width:0;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}
+.planner .plan-title strong {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.planner .plan-title small {white-space:nowrap;margin:0;display:flex;align-items:center;gap:4px}
+.planner .plan-title>svg,.planner .plan-card .agenda-event-delete {opacity:0;transition:opacity .16s}
+.planner .plan-card:is(:hover,:focus-within) :is(.agenda-event-delete,.plan-title>svg) {opacity:1}
+.planner .plan-progress {position:absolute;bottom:0;left:0;height:2px;background:#6eaaff}
+.planner .plan-editor {display:grid;gap:10px;align-content:start;flex:1;min-height:0}
+.planner .plan-editor .agenda-quick-add {overflow:visible;z-index:3}
+.planner .plan-editor .agenda-time-popover {bottom:auto;top:calc(100% + 2px);height:94px}
+.planner .plan-fields {display:grid;grid-template-columns:1.4fr .8fr .95fr 1fr 1.25fr;gap:4px}
+.planner .plan-editor small {font-size:11px;opacity:.75}
+@media(prefers-reduced-motion:no-preference){
+ .planner .agenda-week-strip::before {transition:translate .3s cubic-bezier(.2,.85,.28,1)}
+ .planner .agenda-month-grid:not([class*="is-slide"]) {animation:month-open .25s ease-out;transform-origin:top}
+ .planner .plan-editor {animation:plan-open .23s ease-out;transform-origin:top right}
+ .planner .plan-editor .agenda-quick-add {animation:none}
+}
+@keyframes month-open {from{scale:1 .92;opacity:.3}}
+@keyframes plan-open {from{translate:0 -4px;scale:.96;opacity:.3}}
+
+.plan-series {display:flex;align-items:center;justify-content:space-between}
+.plan-series button {color:#ff7168;font-size:12px;background:none;cursor:pointer;border:none}
+.planner .plan-card .plan-title small {opacity:1;font-size:11px;color:inherit}
+.planner .agenda-event-card.plan-card .agenda-event-delete {width:20px}
+.planner .agenda-month-grid .agenda-month-day:not(.selected):not(:hover):not(.today) {background:transparent;box-shadow:none}

@@ -16,6 +16,10 @@ const CURRENCY_ALIASES = new Map([
   ['₺', 'TRY'],
   ['try', 'TRY'],
   ['tl', 'TRY'],
+  ['lira', 'TRY'],
+  ['türk lirası', 'TRY'],
+  ['turk lirasi', 'TRY'],
+  ['turkish lira', 'TRY'],
   ['chf', 'CHF'],
   ['¥', 'JPY'],
   ['jpy', 'JPY'],
@@ -54,7 +58,7 @@ const GOLD_PATTERNS = [
   { key: 'YARIM_ALTIN', regex: /^yar[ıi]m\s+alt[ıi]n$/i, labelTr: 'Yarım Altın', labelEn: 'Half Gold' },
   { key: 'TAM_ALTIN', regex: /^tam\s+alt[ıi]n$/i, labelTr: 'Tam Altın', labelEn: 'Full Gold' },
   { key: 'CUMHURIYET_ALTINI', regex: /^cumhuriyet\s+alt[ıi]n[ıi]$/i, labelTr: 'Cumhuriyet Altını', labelEn: 'Republic Gold' },
-  { key: 'ONS_ALTIN', regex: /^(?:ons\s+alt[ıi]n|oz\s+gold|xau)$/i, labelTr: 'Ons Altın', labelEn: 'Gold Oz (XAU)' },
+  { key: 'ONS_ALTIN', regex: /^(?:ons\s+alt[ıi]n|(?:ons|oz)\s+gold|xau)$/i, labelTr: 'Ons Altın', labelEn: 'Gold Oz (XAU)' },
 ];
 
 export function parseFlexibleNumber(raw) {
@@ -106,8 +110,8 @@ export function parseFlexibleNumber(raw) {
 
 function resolveCurrencyToken(token) {
   if (!token) return null;
-  const key = token.trim().toLowerCase();
-  return CURRENCY_ALIASES.get(key) || null;
+  const key = token.trim().replace(/\s+/g, ' ');
+  return CURRENCY_ALIASES.get(key.toLowerCase()) || CURRENCY_ALIASES.get(key.toLocaleLowerCase('tr-TR')) || null;
 }
 
 function resolveGoldToken(token) {
@@ -132,7 +136,7 @@ function parseSourcePart(rawSource) {
 
   // 1. Gold expression: optional leading number + gold unit
   const goldMatch = s.match(
-    /^(?:(\d[\d.,]*)\s+)?((?:gram|gr|g|[çc]eyrek|yar[ıi]m|tam|cumhuriyet|ons)\s+alt[ıi]n[ıi]?|(?:gram|gr|g|oz)\s+gold|xau)$/i,
+    /^(?:(\d[\d.,]*)\s+)?((?:gram|gr|g|[çc]eyrek|yar[ıi]m|tam|cumhuriyet|ons)\s+alt[ıi]n[ıi]?|(?:gram|gr|g|oz|ons)\s+gold|xau)$/i,
   );
   if (goldMatch) {
     const amount = goldMatch[1] ? parseFlexibleNumber(goldMatch[1]) : 1;
@@ -148,7 +152,7 @@ function parseSourcePart(rawSource) {
   }
 
   // 2. Prefix symbol or code: $49.99, € 100, USD 100, ₺1.250,50
-  const prefixMatch = s.match(/^([\$€£₺¥]|[a-zA-Z]{2,8})\s*(\d[\d.,]*)$/);
+  const prefixMatch = s.match(/^([\$€£₺¥]|\p{L}+(?:\s+\p{L}+)?)\s*(\d[\d.,]*)$/u);
   if (prefixMatch) {
     const code = resolveCurrencyToken(prefixMatch[1]);
     const amount = parseFlexibleNumber(prefixMatch[2]);
@@ -162,7 +166,7 @@ function parseSourcePart(rawSource) {
   }
 
   // 3. Suffix symbol, code, or name: 100 USD, 1.250,50 TL, 49.99$, 250 euro, 100 dolar
-  const suffixMatch = s.match(/^(\d[\d.,]*)\s*([\$€£₺¥]|[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,10})$/);
+  const suffixMatch = s.match(/^(\d[\d.,]*)\s*([\$€£₺¥]|\p{L}+(?:\s+\p{L}+)?)$/u);
   if (suffixMatch) {
     const amount = parseFlexibleNumber(suffixMatch[1]);
     const code = resolveCurrencyToken(suffixMatch[2]);
@@ -184,12 +188,12 @@ function parseFxExpression(text) {
   if (!trimmed || trimmed.length > 160) return null;
   if (trimmed.includes('${') || trimmed.includes('$$')) return null;
 
-  const cleaned = trimmed.replace(/\?+$/, '').trim();
+  const cleaned = trimmed.replace(/(\d)[ \u00a0\u202f](?=\d{3}(?:\D|$))/g, '$1').replace(/\?+$/, '').trim();
   if (!cleaned) return null;
 
   // Check pair separator: "100 USD to EUR", "250 EUR kaç TL", "5 gram altın in USD"
   const pairMatch = cleaned.match(
-    /^(.+?)\s+(?:to|in|->|=>|kaç|kac|=)\s+([\$€£₺¥]|[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,10})$/i,
+    /^(.+?)\s+(?:to|in|->|=>|kaç|kac|=)\s+([\$€£₺¥]|\p{L}+(?:\s+\p{L}+)?)$/iu,
   );
 
   if (pairMatch) {
@@ -266,11 +270,6 @@ function resolveGoldRateToTry(goldKey, fxData) {
     return null;
   }
 
-  if (goldKey === 'CUMHURIYET_ALTINI') {
-    const val = gold.CUMHURIYET_ALTINI ?? gold.TAM_ALTIN;
-    return Number.isFinite(val) && val > 0 ? val : null;
-  }
-
   const direct = gold[goldKey];
   return Number.isFinite(direct) && direct > 0 ? direct : null;
 }
@@ -298,6 +297,8 @@ export function convertCurrencyOrGold(parsedInput, fxData, options = {}) {
   }
 
   const tryAmount = parsed.amount * sourceRateToTry;
+  const estimatedGram = parsed.sourceCode === 'GRAM_ALTIN' && !fxData.goldToTry?.GRAM_ALTIN;
+  const quoteLabel = estimatedGram ? (lang === 'en' ? 'Estimate' : 'Tahmini') : null;
   const badge = fxData.updatedAtLabel ? `· ${fxData.updatedAtLabel}` : undefined;
 
   if (parsed.targetCode === 'SUMMARY_USD_EUR') {
@@ -355,7 +356,7 @@ export function convertCurrencyOrGold(parsedInput, fxData, options = {}) {
         targetCode: 'SUMMARY_USD_EUR',
         usdValue: usdVal !== null ? Number(usdVal.toFixed(4)) : null,
         eurValue: eurVal !== null ? Number(eurVal.toFixed(4)) : null,
-        fxSource: fxData.source || null,
+        quoteLabel, fxSource: fxData.source || null,
         updatedAtLabel: fxData.updatedAtLabel || null,
         stale: Boolean(fxData.stale),
       },
@@ -415,7 +416,7 @@ export function convertCurrencyOrGold(parsedInput, fxData, options = {}) {
       amount: parsed.amount,
       convertedValue: Number(converted.toFixed(4)),
       unitRate: Number(unitRate.toFixed(6)),
-      fxSource: fxData.source || null,
+      quoteLabel, fxSource: fxData.source || null,
       updatedAtLabel: fxData.updatedAtLabel || null,
       stale: Boolean(fxData.stale),
     },

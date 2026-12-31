@@ -481,11 +481,13 @@ test('Static guardrails: no Sparkles/emoji, no stdlib operator shadowing, person
   assert.match(liveStripSrc, /<BedoLogoMark[^>]*appearance=\{settings\}/);
   assert.match(liveStripSrc, /resolveRoboAppearance\(settings\)/);
 
-  // Zero new dock tabs in src/App.jsx navItems
+  // The dock registry lives in the shared DockTabs component.
   const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'App.jsx'), 'utf8');
-  const navMatch = appSrc.match(/const\s+navItems\s*=\s*\[([\s\S]*?)\];/);
-  assert.ok(navMatch, 'Could not locate navItems in src/App.jsx');
-  const activeNavIds = [...navMatch[1].matchAll(/^\s*\{\s*id:\s*'([^']+)'/gm)].map((m) => m[1]);
+  assert.match(appSrc, /<DockTabs\b/);
+  const dock = fs.readFileSync(path.join(REPO_ROOT, 'src/components/island/DockTabs.jsx'), 'utf8');
+  const navMatch = dock.match(/const\s+tabs\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(navMatch, 'Could not locate tabs in DockTabs.jsx');
+  const activeNavIds = [...navMatch[1].matchAll(/^\s*\['([^']+)'/gm)].map(m => m[1]);
   assert.deepEqual(activeNavIds, ['home', 'music', 'drop', 'robo', 'timer', 'sleep', 'notes', 'cal', 'perf']);
 });
 

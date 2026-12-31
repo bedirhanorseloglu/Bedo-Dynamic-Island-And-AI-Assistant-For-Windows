@@ -638,7 +638,7 @@ function ensureBuiltDist() {
   }
 }
 
-function buildMockPreloadSource({ partialMock = false, startTaskError = null } = {}) {
+function buildMockPreloadSource({ partialMock = false, startTaskError = null, settings = {} } = {}) {
   return `
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -682,6 +682,7 @@ const mockSettings = {
   eyeColorName: 'Cyan',
   eyeColorHex: '#22d3ee',
   outfit: 'Crown',
+  ...${JSON.stringify(settings)},
 };
 
 const api = {
@@ -851,6 +852,7 @@ const api = {
   onOperatorStatus: (cb) => addListener('operator-status', cb),
   quitApp: () => {},
   __emitMockIpc: (channel, payload) => emitChannel(channel, payload),
+  __hasMockListener: channel => Boolean(listeners.get(channel)?.size),
   __getMockCalls: () => JSON.parse(JSON.stringify(calls)),
 };
 
@@ -858,7 +860,7 @@ contextBridge.exposeInMainWorld('twocode', api);
 `;
 }
 
-async function runElectronScenario({ scenarioName, targetUrl, preloadCode, runnerBodySource, timeoutMs = 20000 }) {
+async function runElectronScenario({ scenarioName, targetUrl, preloadCode, runnerBodySource, offscreen = false, timeoutMs = 20000 }) {
   ensureBuiltDist();
   const electronBinary = require('electron');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bedo-op-render-'));
@@ -901,6 +903,8 @@ app.whenReady().then(async () => {
     height: 440,
     show: false,
     webPreferences: {
+      offscreen: ${offscreen},
+      backgroundThrottling: ${!offscreen},
       preload: ${JSON.stringify(preloadPath)},
       contextIsolation: true,
       nodeIntegration: false,
@@ -1066,6 +1070,175 @@ test('Built bundle Main Island (dist/index.html) renders without GlobalErrorBoun
   assert.equal(outcome.result.hasOperatorLayer, true, 'Expected .layer-operator-live to exist in DOM');
 });
 
+test('Expanded dock settles on the latest tab when navigation reverses', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'dock-travel',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource({ settings: { lastSeenReleaseVersion: '1.0.13' } }),
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('notch-hover-change')");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('notch-hover-change', true)");
+      await waitFor(win, "document.querySelector('.state-expanded .dock-liquid-bubble.is-visible')?.offsetWidth > 0");
+      for (const name of ['ODAK', 'ANA', 'MÜZİK']) {
+        await win.webContents.executeJavaScript("document.querySelector('.dock-tab-btn[title=\\\"" + name + "\\\"]').click()");
+        await new Promise(resolve => setTimeout(resolve, 65));
+      }
+      const result = await waitFor(win, \`(() => {
+        const nav = document.querySelector('.state-expanded .dock-tabs');
+        const selected = nav?.querySelector('button[aria-pressed=true]');
+        const marker = nav?.querySelector('.dock-liquid-bubble.is-visible');
+        if (!selected || !marker || marker.getAnimations().length) return null;
+        return {
+          label: selected.title,
+          aligned: Math.abs(selected.getBoundingClientRect().left - marker.getBoundingClientRect().left) < 1,
+          widthMatches: selected.offsetWidth === marker.offsetWidth,
+          count: nav.querySelectorAll('button[aria-pressed=true]').length,
+        };
+      })()\`);
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  assert.deepEqual(outcome.result, { label: 'MÜZİK', aligned: true, widthMatches: true, count: 1 });
+});
+
+test('Floating idle island reserves the full height of Bedo’s hat', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'floating-hat',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource({ settings: {
+      islandStyle: 'Floating', outfit: 'Santa', seasonalOutfits: false, lastSeenReleaseVersion: '1.0.13',
+    } }),
+    offscreen: true,
+    runnerBodySource: `
+      const result = await waitFor(win, \`(() => {
+        const shell = document.querySelector('.style-floating.state-idle');
+        const layer = shell?.querySelector('.layer-idle.is-visible');
+        if (!layer?.querySelector('.idle-outfit-tall .robo-unified-overlay') || shell.offsetHeight !== 28) return null;
+        return {
+          shell: shell.offsetHeight,
+          layer: layer.offsetHeight,
+          face: layer.querySelector('.idle-eyes-center').offsetHeight,
+          rounded: parseFloat(getComputedStyle(shell).borderTopLeftRadius) >= 14,
+        };
+      })()\`);
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  assert.deepEqual(outcome.result, { shell: 28, layer: 28, face: 28, rounded: true });
+});
+
+test('Built bundle keeps the expanded notification readable during a burst', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'expanded-notifications',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource({ settings: { lastSeenReleaseVersion: '1.0.13' } }),
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('windows-notification')");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('notch-hover-change', true)");
+      await waitFor(win, "Boolean(document.querySelector('.state-expanded .topbar-center'))");
+      const result = [];
+      for (const title of ['Bir', 'İki', 'Üç']) {
+        const message = JSON.stringify({ id: title, title, app: 'Notes', body: 'Hatırlatma' });
+        await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('windows-notification'," + message + ")");
+        const snapshot = await waitFor(win, "(() => {" +
+          "const deck = document.querySelector('.expanded-notif-deck');" +
+          "if (!deck || deck.querySelectorAll('.expanded-notif-card').length !== " + (result.length + 1) + ") return null;" +
+          "return {width: deck.offsetWidth, title: deck.querySelector('.is-front .expanded-notif-curtain-title').textContent," +
+          "count: deck.querySelector('.is-front .notif-peek-count')?.textContent || ''," +
+          "watching: !!document.querySelector('.topbar-center.is-viewing-notif .robo-eyes-wrap')};})()", 1800);
+        if (!snapshot) throw new Error('Missing notification ' + title);
+        result.push(snapshot);
+      }
+      await win.webContents.executeJavaScript("document.querySelector('.expanded-notif-card.is-front .notif-dismiss-orb').click()");
+      const promoted = await waitFor(win, "document.querySelector('.expanded-notif-card.is-front .expanded-notif-curtain-title')?.textContent === 'İki'", 1500);
+      if (!promoted) throw new Error('Second notification did not advance');
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  assert.deepEqual(outcome.result.map(item => item.count), ['', '+1', '+2']);
+  for (const item of outcome.result) {
+    assert.equal(item.watching, true);
+    assert.equal(item.title, 'Bir');
+    assert.ok(item.width > 250 && item.width <= 520);
+    assert.equal(item.width, outcome.result[0].width);
+  }
+});
+
+test('Built bundle displays live Windows mic changes in the island', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'mic-hud',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource({ settings: { lastSeenReleaseVersion: '1.0.13' } }),
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('system-hud')");
+      const result = [];
+      for (const muted of [true, false]) {
+        const payload = JSON.stringify({ type: 'mic-mute', muted, isInit: false });
+        await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('system-hud', " + payload + ")");
+        const selector = '.state-hud .layer-hud.is-visible .cat-mic' + (muted ? ':has(.is-mic-muted)' : ':not(:has(.is-mic-muted))');
+        const title = await waitFor(win, "document.querySelector('" + selector + "')?.title", 1800);
+        result.push(title);
+      }
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  assert.deepEqual(outcome.result, ['Mikrofon · Sessiz', 'Mikrofon · Açık']);
+});
+
+for (const theme of ['dark', 'light']) {
+  test(`Built bundle AURA keeps its anchors and fits effect names in ${theme} mode`, async () => {
+    const { resolveGHelperToast } = require('../electron/ghelper-service.cjs');
+    const effects = ['Sabit', 'Audio Spectrum', 'Gökkuşağı'].map(resolveGHelperToast);
+    function measure(value) {
+      const shell = document.querySelector('.notch-morph-shell.state-hud');
+      const hud = shell?.querySelector('.layer-hud.is-visible .cat-aura');
+      const text = hud?.querySelector('.gh-value');
+      const strip = hud?.querySelector('.gh-spectrum');
+      if (!text || text.textContent !== value || strip?.childElementCount !== 1) return null;
+      if (shell.offsetWidth !== parseInt(shell.style.getPropertyValue('--dynamic-hud-w'), 10)) return null;
+      if (getComputedStyle(strip.firstElementChild).opacity !== '1') return null;
+      return {
+        theme: document.documentElement.dataset.theme,
+        anchors: [shell.offsetWidth, hud.querySelector('.gh-symbol').offsetLeft, text.offsetLeft, strip.offsetLeft],
+        fits: text.clientWidth > 0 && text.scrollWidth <= text.clientWidth,
+        paint: getComputedStyle(strip.firstElementChild).backgroundImage,
+        animation: getComputedStyle(strip.firstElementChild).animationName,
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      };
+    }
+    const outcome = await runElectronScenario({
+      scenarioName: 'aura-' + theme,
+      targetUrl: pathToFileURL(DIST_HTML).toString(),
+      preloadCode: buildMockPreloadSource({ settings: { theme, lastSeenReleaseVersion: '1.0.13' } }),
+      offscreen: true,
+      runnerBodySource: `
+        await waitFor(win, "window.twocode.__hasMockListener('system-hud')");
+        await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
+        const result = [];
+        for (const ghelper of ${JSON.stringify(effects)}) {
+          const payload = JSON.stringify({ type: 'ghelper', ghelper });
+          await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('system-hud', " + payload + ")");
+          const snap = await waitFor(win, ${JSON.stringify('(' + measure.toString() + ')(')} + JSON.stringify(ghelper.valueText) + ")", 1800);
+          if (!snap) throw new Error('AURA failed to settle for ' + ghelper.valueText);
+          result.push(snap);
+        }
+      `,
+    });
+    assertCleanConsoleAndHost(outcome);
+    for (const snap of outcome.result) {
+      assert.equal(snap.theme, theme);
+      assert.equal(snap.fits, true);
+      assert.deepEqual(snap.anchors, outcome.result[0].anchors);
+    }
+    assert.equal(new Set(outcome.result.map(snap => snap.paint)).size, effects.length);
+    assert.deepEqual(outcome.result.map(snap => snap.animation), outcome.result[0].reduced
+      ? ['none', 'none', 'none'] : ['none', 'gh-breathe', 'gh-flow']);
+  });
+}
+
 test('Built bundle Operator Live Flow switches states, renders personalized Bedo & approval controls, and survives partial/failing mocks', async () => {
   const targetUrl = pathToFileURL(DIST_HTML).toString();
 
@@ -1223,9 +1396,12 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
     targetUrl,
     preloadCode: buildMockPreloadSource({
       partialMock: true,
+      settings: { lastSeenReleaseVersion: '1.0.13' },
       startTaskError: 'Simulated bridge unavailable',
     }),
     runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('notch-hover-change')");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('notch-hover-change', true)");
       const mounted = await waitFor(win, \`Boolean(document.querySelector('.notch-morph-shell') && document.querySelector('button.dock-tab-btn[title="Bedo"]'))\`);
       if (!mounted) throw new Error('Main island did not mount with partial mock');
 
@@ -1233,7 +1409,7 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
         document.querySelector('button.dock-tab-btn[title="Bedo"]').click();
       })()\`, true);
 
-      const inputReady = await waitFor(win, \`Boolean(document.querySelector('input[aria-label="Bedo komutu"]') && document.querySelector('.operator-agent-toggle'))\`);
+      const inputReady = await waitFor(win, \`Boolean(document.querySelector('.bedo-v2-input-wrap input[aria-label="Mesaj"]') && document.querySelector('.operator-agent-toggle'))\`);
       if (!inputReady) throw new Error('Bedo command input or OperatorAgentToggle did not mount');
 
       const toggleCheck = await win.webContents.executeJavaScript(\`(() => ({
@@ -1243,7 +1419,7 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
       }))()\`, true);
 
       await win.webContents.executeJavaScript(\`(() => {
-        const input = document.querySelector('input[aria-label="Bedo komutu"]');
+        const input = document.querySelector('.bedo-v2-input-wrap input[aria-label="Mesaj"]');
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
         setter.call(input, "Chrome'u aç ve tıkla");
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1308,4 +1484,33 @@ test('Built bundle Settings Window (dist/index.html?window=settings) mounts clea
   assertCleanConsoleAndHost(outcome);
   assert.equal(outcome.result.errorBoundary, false, `GlobalErrorBoundary rendered in Settings: ${outcome.result.text}`);
   assert.equal(outcome.result.hasSettingsWindow, true, 'Expected .twocode-settings-window to mount');
+});
+
+test('First island expansion reaches the next frame with the home controls mounted', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'first-expansion',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource({ settings: { lastSeenReleaseVersion: '1.0.13' } }),
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('notch-hover-change')");
+      await new Promise(resolve => setTimeout(resolve, 900));
+      const result = await win.webContents.executeJavaScript(\`new Promise(resolve => {
+        const header = () => document.querySelector('.layer-expanded .topbar-center');
+        const prepared = header();
+        requestAnimationFrame(() => {
+          const start = performance.now();
+          window.twocode.__emitMockIpc('notch-hover-change', true);
+          const check = () => {
+            if (!document.querySelector('.state-expanded') || !header()) return requestAnimationFrame(check);
+            resolve({ reused: prepared === header(), elapsed: performance.now() - start });
+          };
+          requestAnimationFrame(check);
+        });
+      })\`);
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  console.log('First expansion', outcome.result);
+  assert.equal(outcome.result.reused, true);
 });

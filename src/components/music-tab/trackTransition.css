@@ -1,12 +1,4 @@
-/* ==========================================================================
-   Apple Music Track Transition Choreography
-   - Layered deck cover cross-glide with outgoing depth veil & incoming
-     leading-edge shadow (pure translate3d + opacity, zero scale/blur jitter)
-   - Staggered editorial typography cascade & synced scrubber glide-reset
-   - Strict containment so outer Dynamic Island shell stays 100% locked
-   ========================================================================== */
-
-/* ---- 1. Layered Deck Cover Cross-Glide ---- */
+/* Keep both covers inside one fixed mask during the directional dissolve. */
 .music-view.theme-apple-music .music-cover-art {
   position: relative;
   overflow: hidden;
@@ -47,13 +39,13 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.34);
+  background: rgba(0, 0, 0, 0.16);
   opacity: 0;
   pointer-events: none;
 }
 
 .music-cover-layer.is-incoming {
-  will-change: transform, opacity, box-shadow;
+  will-change: transform, opacity;
 }
 
 .music-cover-layer img {
@@ -63,7 +55,7 @@
   display: block;
 }
 
-/* Outgoing recedes cleanly underneath the opaque incoming sleeve (zero gap, zero alpha dip) */
+/* Keep the outgoing image visible until the incoming cover settles. */
 .music-view.theme-apple-music.is-track-transitioning.dir-next .music-cover-layer.is-outgoing {
   animation: coverDeckOutNext 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -76,7 +68,7 @@
   animation: coverDepthVeilIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Incoming sweeps smoothly across with a subtle leading-edge shadow */
+/* Match the direction of the title. */
 .music-view.theme-apple-music.is-track-transitioning.dir-next .music-cover-layer.is-incoming {
   animation: coverDeckInNext 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -87,12 +79,12 @@
 
 @keyframes coverDeckOutNext {
   0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  100% { opacity: 1; transform: translate3d(-28%, 0, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(-2%, 0, 0) scale(1.04); }
 }
 
 @keyframes coverDeckOutPrev {
   0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  100% { opacity: 1; transform: translate3d(28%, 0, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(2%, 0, 0) scale(1.04); }
 }
 
 @keyframes coverDepthVeilIn {
@@ -101,29 +93,13 @@
 }
 
 @keyframes coverDeckInNext {
-  0% {
-    opacity: 1;
-    transform: translate3d(100%, 0, 0);
-    box-shadow: -14px 0 24px rgba(0, 0, 0, 0.45);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(14%, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes coverDeckInPrev {
-  0% {
-    opacity: 1;
-    transform: translate3d(-100%, 0, 0);
-    box-shadow: 14px 0 24px rgba(0, 0, 0, 0.45);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(-14%, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 /* ---- 2. Tactile Skip-Button Directional Impulse ---- */

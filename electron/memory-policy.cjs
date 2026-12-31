@@ -1,16 +1,12 @@
 'use strict';
 
-const DEFAULT_GPU_MEM_AVAILABLE_MB = '32';
-
+// Leave GPU memory, raster concurrency and heap sizing to Chromium and V8.
 const MEMORY_SWITCHES = Object.freeze({
-  forceGpuMemAvailableMb: DEFAULT_GPU_MEM_AVAILABLE_MB,
   gpuProgramCacheSizeKb: '2048',
   gpuRasterizationMsaaSampleCount: '0',
-  numRasterThreads: '1',
   defaultTileWidth: '256',
   defaultTileHeight: '256',
   disable2dCanvasImageChromium: true,
-  jsFlags: '--expose-gc --max-old-space-size=128',
   diskCacheSize: '8388608',
   mediaCacheSize: '4194304',
   enableFeatures: 'TrimOnMemoryPressure',
@@ -52,12 +48,8 @@ function applyBootMemorySwitches(app, overrides = {}) {
     } catch {}
   };
 
-  if (overrides && overrides.skipForceGpuMemAvailable !== true) {
-    append('force-gpu-mem-available-mb', cfg.forceGpuMemAvailableMb);
-  }
   append('gpu-program-cache-size-kb', cfg.gpuProgramCacheSizeKb);
   append('gpu-rasterization-msaa-sample-count', cfg.gpuRasterizationMsaaSampleCount);
-  append('num-raster-threads', cfg.numRasterThreads);
   append('default-tile-width', cfg.defaultTileWidth);
   append('default-tile-height', cfg.defaultTileHeight);
   if (cfg.disable2dCanvasImageChromium) {
@@ -66,7 +58,6 @@ function applyBootMemorySwitches(app, overrides = {}) {
       applied.push(['disable-2d-canvas-image-chromium', 'true']);
     } catch {}
   }
-  append('js-flags', cfg.jsFlags);
   append('disk-cache-size', cfg.diskCacheSize);
   append('media-cache-size', cfg.mediaCacheSize);
   append('enable-features', cfg.enableFeatures);
@@ -154,16 +145,10 @@ function createTtlCache({ ttlMs = CACHE_LIMITS.installedAppsTtlMs, nowFn = () =>
   };
 }
 
-/**
- * Coordinates non-destructive cache purges (Chromium HTTP/disk cache, renderer
- * webFrame cache, main-process TTL caches, and optional V8 GC) WITHOUT calling
- * EmptyWorkingSet or process.trimWorkingSet().
- */
+// Routine transitions trim bounded app caches without invalidating browser resources.
 function createMemoryHygieneController({
-  sessionProvider = null,
   getMainWindow = null,
   onTrimMainCaches = null,
-  gcFn = null,
   idleDelayMs = 30000,
   settingsCloseDelayMs = 800,
   setTimeoutFn = setTimeout,
@@ -190,28 +175,17 @@ function createMemoryHygieneController({
   const purgeNow = (reason = 'manual') => {
     if (disposed) return false;
     try {
-      const sess = typeof sessionProvider === 'function' ? sessionProvider() : null;
-      if (sess && typeof sess.clearCache === 'function') {
-        Promise.resolve(sess.clearCache()).catch(() => {});
-      }
-    } catch {}
-
-    try {
       if (typeof onTrimMainCaches === 'function') {
         onTrimMainCaches(reason);
       }
     } catch {}
 
+    if (reason !== 'power-pause' && reason !== 'manual') return true;
+
     try {
       const win = typeof getMainWindow === 'function' ? getMainWindow() : null;
       if (win && !win.isDestroyed?.() && win.webContents && typeof win.webContents.send === 'function') {
         win.webContents.send('memory:purge-cache', { reason });
-      }
-    } catch {}
-
-    try {
-      if (typeof gcFn === 'function') {
-        gcFn();
       }
     } catch {}
 

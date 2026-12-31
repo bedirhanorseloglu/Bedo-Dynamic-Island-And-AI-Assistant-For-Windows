@@ -1,0 +1,43 @@
+.idle-slot-badge.is-battery {
+  --power-color: #f3f5fa;
+  --power-ink: #101419;
+  flex: none;
+}
+.idle-slot-badge.is-battery.is-charging { --power-color: #52df89; }
+.idle-slot-badge.is-battery.is-low { --power-color: #ff746b; }
+[data-theme="light"] .idle-slot-badge.is-battery { --power-color: #1e293b; --power-ink: white; }
+[data-theme="light"] .idle-slot-badge.is-battery.is-charging { --power-color: #08763c; }
+[data-theme="light"] .idle-slot-badge.is-battery.is-low { --power-color: #b6231e; }
+
+.idle-slot-badge .power-cell {
+  box-sizing: border-box;
+  width: 37px;
+  height: 16px;
+  margin-right: 3px;
+  border: 1px solid color-mix(in srgb, var(--power-color) 64%, transparent);
+  border-radius: 5px;
+  color: var(--power-color);
+}
+.idle-slot-badge .power-cell::after {
+  left: calc(100% + 2px);
+  width: 2px;
+  height: 6px;
+  opacity: .7;
+}
+.idle-slot-badge .power-percent {
+  inset: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 9.5px/1 var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+.idle-slot-badge .power-cell-fill {
+  clip-path: inset(0 calc(100% - var(--power-level)) 0 0 round 3px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .idle-slot-badge .power-cell-fill {
+    transition: clip-path 280ms cubic-bezier(.22,1,.36,1), background-color 180ms ease;
+  }
+}

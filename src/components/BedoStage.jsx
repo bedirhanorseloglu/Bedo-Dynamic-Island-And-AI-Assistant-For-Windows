@@ -25,7 +25,18 @@ import {
   Scan,
 } from 'lucide-react';
 import RoboEyes from '../RoboEyes';
-import RoboMarkdown from '../RoboMarkdown';
+import BedoVoiceFace from './bedo/BedoVoiceFace';
+import BedoConversation from './bedo/BedoConversation';
+import {
+  isBedoInitialising,
+  resolveBedoInitStage,
+  resolveBedoStatusLabel,
+  shouldKeepOrbCentered,
+} from '../bedo/initStageState.mjs';
+import BedoProgress from './bedo/BedoProgress';
+import CameraPreview from './bedo/CameraPreview';
+import { BedoLiveAura, BedoReadyStatusLine, BedoTopStateWave } from './bedo/BedoReadyStage';
+import BedoVolumePopover from './bedo/BedoVolumePopover';
 // [Bedo Operator]
 import OperatorAgentToggle from './operator/OperatorAgentToggle';
 import {
@@ -73,8 +84,8 @@ const SETUP_PROVIDERS = {
     label: 'OpenAI',
     placeholderTr: 'OpenAI API anahtarı (sk-...)',
     placeholderEn: 'OpenAI API key (sk-...)',
-    descTr: 'GPT metin sohbeti. Ses için Gemini önerilir.',
-    descEn: 'GPT text chat. Gemini recommended for voice.',
+    descTr: 'GPT ile yazış veya OpenAI Realtime ile konuş.',
+    descEn: 'Chat with GPT or talk using OpenAI Realtime.',
     url: 'https://platform.openai.com/api-keys',
   },
   claude: {
@@ -82,8 +93,8 @@ const SETUP_PROVIDERS = {
     label: 'Claude',
     placeholderTr: 'Anthropic API anahtarı (sk-ant-...)',
     placeholderEn: 'Anthropic API key (sk-ant-...)',
-    descTr: 'Claude metin sohbeti. Ses için Gemini önerilir.',
-    descEn: 'Claude text chat. Gemini recommended for voice.',
+    descTr: 'Claude ile yazış veya Whisper ve Windows sesiyle konuş.',
+    descEn: 'Chat with Claude or talk using Whisper and Windows speech.',
     url: 'https://console.anthropic.com/settings/keys',
   },
 };
@@ -99,6 +110,7 @@ export default function BedoStage({
   roboReaction,
   outfit = 'None',
   seasonalOutfits = false,
+  countryCode = 'AUTO',
   blinkingEnabled = true,
   documentVisible,
   userTranscript,
@@ -156,8 +168,6 @@ export default function BedoStage({
       setResolvingApprovalId(null);
     }
   }, [activePendingApprovalId]);
-  const [inputFocused, setInputFocused] = useState(false);
-  const [wakeSeq, setWakeSeq] = useState(0);
   const [launchState, setLaunchState] = useState(null);
   const [sendSeq, setSendSeq] = useState(0);
   const [setupProvider, setSetupProvider] = useState('gemini');
@@ -165,7 +175,6 @@ export default function BedoStage({
   const [showKeyPlain, setShowKeyPlain] = useState(false);
   const [activatingKey, setActivatingKey] = useState(false);
   const [keyError, setKeyError] = useState('');
-  const prevPausedRef = useRef(paused);
   const replyScrollRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -221,7 +230,7 @@ export default function BedoStage({
   }, [Boolean(reply || loading || researchState), status?.jarvisState, status?.paused]);
 
   const needsApiKey = !hasApiKey && !running;
-  const isTextOnlyMode = !running && (activeProvider === 'openai' || activeProvider === 'claude');
+  const isTextOnlyMode = !running && status?.available === false;
 
   const handleActivateApiKey = async (e) => {
     e?.preventDefault?.();
@@ -251,16 +260,16 @@ export default function BedoStage({
     }
   };
 
-  useEffect(() => {
-    if (prevPausedRef.current && !paused) {
-      setWakeSeq((s) => s + 1);
-    }
-    prevPausedRef.current = paused;
-  }, [paused]);
-
+  const isInitialising = isBedoInitialising(status);
   const isThinking = Boolean(loading || (!paused && running && jarvisState === 'THINKING'));
-  const hasContent = Boolean(webcamActive || isThinking || operatorBusy || reply || userTranscript || question.trim() || pendingBuddyImage);
-  const isTop = !paused || inputFocused || hasContent;
+  const hasConversation = Boolean(loading || isThinking || operatorBusy || reply || userTranscript || researchState?.phase);
+  const showInitStage = Boolean(isInitialising && !hasConversation);
+  const initStageInfo = showInitStage ? resolveBedoInitStage(status, langCode) : null;
+
+  const hasContent = Boolean(webcamActive || hasConversation || pendingBuddyImage);
+  const isTop = !shouldKeepOrbCentered({ hasContent });
+  const isMicLive = Boolean(running && !paused && !effectiveMicMuted && !showInitStage);
+  const isCenteredReady = Boolean(!isTop && !paused && !showInitStage);
   const clampedSpeakerVol = Math.max(0, Math.min(1, Number.isFinite(Number(speakerVolume)) ? Number(speakerVolume) : 1));
   const effectiveSpeakerMuted = Boolean(speakerMuted || clampedSpeakerVol <= 0.001);
   const speakerVolPct = effectiveSpeakerMuted ? 0 : Math.round(clampedSpeakerVol * 100);
@@ -268,38 +277,35 @@ export default function BedoStage({
 
   const auraMode = paused
     ? 'sleeping'
-    : jarvisState === 'SPEAKING'
-      ? 'speaking'
-      : isThinking
-        ? 'thinking'
-        : jarvisState === 'ERROR' || (!running && status?.lastError)
-          ? 'error'
-          : 'listening';
+    : isThinking
+      ? 'thinking'
+      : showInitStage
+        ? 'initialising'
+        : jarvisState === 'SPEAKING'
+          ? 'speaking'
+          : jarvisState === 'ERROR' || (!running && status?.lastError)
+            ? 'error'
+            : 'listening';
 
   const isBootstrappingVoice =
     !running &&
-    activeProvider === 'gemini' &&
+    Boolean(activeProvider) &&
     (pythonBootstrapStatus?.state === 'downloading-python' ||
       pythonBootstrapStatus?.state === 'installing-deps');
 
-  const localizedStates = STATE_LABELS[langCode === 'tr' ? 'tr' : 'en'];
-  const statusText = !running
-    ? isBootstrappingVoice
-      ? (langCode === 'tr' ? 'Metin Hazır · Ses kuruluyor' : 'Text Ready · Setting up voice')
-      : status?.lastError
-        ? (langCode === 'tr' ? 'Ses Bağlantı Hatası' : 'Voice Connection Error')
-        : activeProvider === 'gemini'
-          ? 'Gemini'
-          : isTextOnlyMode
-            ? activeProvider === 'openai'
-              ? 'GPT'
-              : 'Claude'
-            : (langCode === 'tr' ? 'Çevrimdışı' : 'Offline')
-    : paused
-      ? (langCode === 'tr' ? 'Uyku Modu' : 'Sleep Mode')
-      : localizedStates[jarvisState] || jarvisState;
+  const statusText = resolveBedoStatusLabel({
+    running,
+    paused,
+    jarvisState: isThinking ? 'THINKING' : jarvisState,
+    effectiveMicMuted,
+    activeProvider,
+    isTextOnlyMode,
+    isBootstrappingVoice,
+    lastError: status?.lastError,
+    langCode,
+  });
+  const statusTone = auraMode === 'listening' && effectiveMicMuted ? 'calm' : auraMode;
 
-  const eyeMood = paused ? 'sleepy' : roboMood;
   const clampedMic = Math.min(1, Math.max(0, micLevel));
 
   const handleCopy = () => {
@@ -406,6 +412,7 @@ export default function BedoStage({
                 showMouth={false}
                 outfit={outfit}
                 seasonalOutfits={seasonalOutfits}
+                countryCode={countryCode}
                 blinkingEnabled={blinkingEnabled}
                 active={documentVisible}
               />
@@ -536,41 +543,6 @@ export default function BedoStage({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={SPRING}
       >
-        {/* Sol Kamera Alanı (Sadece kamera açıkken animasyonla solda açılır) */}
-        <AnimatePresence>
-          {webcamActive && (
-            <motion.div
-              key="v2-cam-left"
-              className="bedo-v2-cam-panel"
-              initial={{ opacity: 0, x: -18, scale: 0.95 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -18, scale: 0.95 }}
-              transition={LAYOUT_SPRING}
-            >
-              <div className="bedo-v2-cam-frame">
-                {webcamFrame ? (
-                  <img src={webcamFrame} alt="Kamera Önizleme" className="bedo-v2-cam-img" decoding="async" />
-                ) : (
-                  <div className="bedo-v2-cam-loading">Kamera başlatılıyor...</div>
-                )}
-                <span className="bedo-v2-cam-vignette" aria-hidden="true" />
-                <span className="bedo-v2-cam-badge">
-                  <i aria-hidden="true" />
-                  CANLI
-                </span>
-                <button
-                  type="button"
-                  className="bedo-v2-cam-close"
-                  onClick={onToggleWebcam}
-                  aria-label="Kamerayı Kapat"
-                >
-                  <X size={11} strokeWidth={2.5} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Ana Sahne (Merkezde küre + alt input; aktifken üstte Bedo şeridi + orta sohbet + alt input) */}
         <div className="bedo-v2-stage-main">
           {/* Üst Satır: Küre + Durum + Sağ Kontroller */}
@@ -582,43 +554,36 @@ export default function BedoStage({
               className={`bedo-v2-orb-bar ${isTop ? 'is-top' : 'is-centered'}`}
             >
               <motion.div layout transition={LAYOUT_SPRING} className={`bedo-v2-orb-stage ${isTop ? 'is-top' : ''}`}>
+                <BedoLiveAura
+                  active={isCenteredReady}
+                  auraMode={auraMode}
+                  micLive={isMicLive && auraMode === 'listening'}
+                  micLevel={clampedMic}
+                  documentVisible={documentVisible}
+                />
                 <motion.button
                   type="button"
                   layout
                   className={`bedo-v2-orb ${auraMode} ${isTop ? 'is-top' : ''}`}
                   onClick={onTogglePause}
-                  animate={
-                    !documentVisible
-                      ? { scale: 1 }
-                      : wakeSeq > 0 && !paused && auraMode === 'listening'
-                        ? { scale: [0.9, 1.08, 0.98, 1] }
-                        : auraMode === 'speaking'
-                          ? { scale: [1, 1.035, 1] }
-                          : auraMode === 'thinking'
-                            ? { scale: [1, 1.022, 1] }
-                            : { scale: 1 }
-                  }
-                  transition={
-                    documentVisible && (auraMode === 'speaking' || auraMode === 'thinking')
-                      ? { repeat: Infinity, duration: auraMode === 'speaking' ? 1.15 : 1.65, ease: 'easeInOut' }
-                      : documentVisible && wakeSeq > 0 && !paused
-                        ? { duration: 0.56, ease: [0.22, 1, 0.36, 1] }
-                        : LAYOUT_SPRING
-                  }
+                  transition={LAYOUT_SPRING}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.93 }}
                   aria-label={paused ? 'Bedo’yu Uyandır' : 'Uyku Moduna Al'}
                   style={{ '--bedo-mic': clampedMic }}
                 >
                   <div className="bedo-v2-orb-face">
-                    <RoboEyes
-                      mood={eyeMood}
+                    <BedoVoiceFace
+                      mode={auraMode}
+                      micLive={isMicLive && auraMode === 'listening'}
+                      mood={roboMood}
                       size={isTop ? 'small' : 'large'}
                       reaction={roboReaction}
                       micLevel={micLevel}
                       showMouth={false}
                       outfit={outfit}
                       seasonalOutfits={seasonalOutfits}
+                      countryCode={countryCode}
                       blinkingEnabled={blinkingEnabled}
                       active={documentVisible}
                     />
@@ -633,42 +598,50 @@ export default function BedoStage({
                   </div>
                 )}
                 <div className={`bedo-v2-status-row ${isTop ? 'is-top' : ''}`}>
-                  {auraMode !== 'sleeping' && (
-                    <div className={`bedo-v2-orb-meta is-${auraMode}`}>
-                      <AnimatePresence mode="wait">
-                        <motion.span
-                          key={statusText}
-                          className="bedo-v2-state-label"
-                          initial={{ opacity: 0, y: 4, filter: 'blur(3px)' }}
-                          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                          exit={{ opacity: 0, y: -4, filter: 'blur(3px)' }}
-                          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                        >
-                          {statusText}
-                        </motion.span>
-                      </AnimatePresence>
-                    </div>
-                  )}
-                  {isTop && !webcamActive && (
-                    <div
-                      className={`bedo-v2-eq is-${auraMode} ${!paused && !muted && running ? 'is-active' : 'is-idle'}`}
-                      aria-hidden="true"
-                    >
-                      {EQ_WEIGHTS.map((weight, idx) => {
-                        const active = !paused && !muted && running;
-                        const lit = active && clampedMic >= EQ_THRESHOLDS[idx];
-                        const barHeight = active
-                          ? Math.min(11, Math.max(3, Math.round(3 + clampedMic * 8 * weight)))
-                          : 3;
-                        return (
-                          <i
-                            key={idx}
-                            className={lit ? 'is-lit' : ''}
-                            style={{ height: `${barHeight}px` }}
-                          />
-                        );
-                      })}
-                    </div>
+                  {showInitStage ? (
+                    <BedoProgress stage={initStageInfo} active={documentVisible}>
+                      {initStageInfo?.label}
+                    </BedoProgress>
+                  ) : !isTop && auraMode !== 'sleeping' ? (
+                    <BedoReadyStatusLine
+                      statusText={statusText}
+                      statusTone={statusTone}
+                      langCode={langCode}
+                      running={running}
+                      effectiveMicMuted={effectiveMicMuted}
+                      isMicLive={isMicLive}
+                      micLevel={clampedMic}
+                      onUnmuteMic={() => {
+                        if (systemMicMuted || muted) onToggleMute?.();
+                      }}
+                    />
+                  ) : (
+                    <>
+                      {auraMode !== 'sleeping' && (
+                        <div className={`bedo-v2-orb-meta is-${statusTone}`}>
+                          <AnimatePresence mode="wait">
+                            <motion.span
+                              key={statusText}
+                              className="bedo-v2-state-label"
+                              initial={{ opacity: 0, y: 4, filter: 'blur(3px)' }}
+                              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                              exit={{ opacity: 0, y: -4, filter: 'blur(3px)' }}
+                              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            >
+                              {statusText}
+                            </motion.span>
+                          </AnimatePresence>
+                        </div>
+                      )}
+                      {isTop && !webcamActive && (
+                        <BedoTopStateWave
+                          auraMode={auraMode}
+                          isMicLive={isMicLive}
+                          micLevel={clampedMic}
+                          documentVisible={documentVisible}
+                        />
+                      )}
+                    </>
                   )}
                 </div>
               </motion.div>
@@ -677,7 +650,7 @@ export default function BedoStage({
             {/* Sağ Üst Kontroller (Üst modda flex hizalı, merkez modda sağ üstte) */}
             <div className={`bedo-v2-controls-anchor ${isTop ? 'is-top' : 'is-centered'}`}>
               <div className="bedo-v2-controls">
-                {reply && !webcamActive && (
+                {reply && (
                   <>
                     <button
                       type="button"
@@ -708,71 +681,21 @@ export default function BedoStage({
                 >
                   <Scan size={13} />
                 </button>
-                <button
+                {activeProvider === 'gemini' && <button
                   type="button"
                   className={`bedo-v2-ctrl-btn ${webcamActive ? 'is-active' : ''}`}
                   onClick={onToggleWebcam}
                   aria-label={webcamActive ? 'Kamerayı Kapat' : 'Kamerayı Aç'}
                 >
                   {webcamActive ? <Video size={13} /> : <VideoOff size={13} />}
-                </button>
-                <div
-                  className="bedo-v2-speaker-wrap"
-                  onWheel={(e) => {
-                    e.preventDefault();
-                    const step = e.deltaY < 0 ? 0.05 : -0.05;
-                    const base = effectiveSpeakerMuted ? 0 : clampedSpeakerVol;
-                    const next = Math.max(0, Math.min(1, Math.round((base + step) * 20) / 20));
-                    if (next > 0 && speakerMuted) onToggleSpeakerMute?.(false);
-                    onSpeakerVolumeChange?.(next);
-                  }}
-                >
-                  <button
-                    type="button"
-                    className={`bedo-v2-ctrl-btn ${effectiveSpeakerMuted ? 'is-danger' : ''}`}
-                    onClick={() => {
-                      if (effectiveSpeakerMuted && clampedSpeakerVol <= 0.001) {
-                        onSpeakerVolumeChange?.(0.7);
-                        onToggleSpeakerMute?.(false);
-                      } else {
-                        onToggleSpeakerMute?.(!speakerMuted);
-                      }
-                    }}
-                    aria-label={
-                      effectiveSpeakerMuted
-                        ? (langCode === 'tr' ? 'Bedo Sesini Aç' : 'Unmute Bedo Voice')
-                        : (langCode === 'tr' ? `Bedo Sesi: %${speakerVolPct}` : `Bedo Voice: ${speakerVolPct}%`)
-                    }
-                    data-no-tooltip="true"
-                  >
-                    {effectiveSpeakerMuted ? (
-                      <VolumeX size={13} />
-                    ) : clampedSpeakerVol < 0.5 ? (
-                      <Volume1 size={13} />
-                    ) : (
-                      <Volume2 size={13} />
-                    )}
-                  </button>
-                  <div className="bedo-v2-speaker-popover" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="1"
-                      value={speakerVolPct}
-                      onChange={(e) => {
-                        const pct = Number(e.target.value);
-                        const vol = Math.max(0, Math.min(1, pct / 100));
-                        if (vol > 0 && speakerMuted) onToggleSpeakerMute?.(false);
-                        if (vol === 0 && !speakerMuted) onToggleSpeakerMute?.(true);
-                        onSpeakerVolumeChange?.(vol);
-                      }}
-                      className="bedo-v2-speaker-slider"
-                      aria-label={langCode === 'tr' ? 'Bedo Ses Düzeyi' : 'Bedo Voice Volume'}
-                    />
-                    <span className="bedo-v2-speaker-pct">{speakerVolPct}%</span>
-                  </div>
-                </div>
+                </button>}
+                <BedoVolumePopover
+                  speakerVolume={speakerVolume}
+                  speakerMuted={speakerMuted}
+                  langCode={langCode}
+                  onSpeakerVolumeChange={onSpeakerVolumeChange}
+                  onToggleSpeakerMute={onToggleSpeakerMute}
+                />
                 <button
                   type="button"
                   className={`bedo-v2-ctrl-btn ${effectiveMicMuted ? 'is-danger' : !paused ? 'is-live' : ''}`}
@@ -810,75 +733,18 @@ export default function BedoStage({
             </div>
           </div>
 
-          {/* Orta Alan: Canlı Sohbet / Yanıt (Üst modda görünür) */}
+          {webcamActive && (
+            <CameraPreview frame={webcamFrame} langCode={langCode} onClose={onToggleWebcam} active={documentVisible} />
+          )}
           <AnimatePresence>
-            {isTop && (reply || userTranscript || isThinking) && (
-              <motion.div
-                key="v2-feed"
-                className="bedo-v2-feed"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
-              >
-                {userTranscript && (
-                  <motion.div
-                    key={`pill-${sendSeq}-${userTranscript}`}
-                    className="bedo-v2-user-pill"
-                    initial={{ opacity: 0, y: 10, scale: 0.985 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.72 }}
-                  >
-                    <span>{langCode === 'tr' ? 'Siz' : 'You'}</span>
-                    <p>{userTranscript}</p>
-                  </motion.div>
-                )}
-                {(reply || isThinking || researchState) && (
-                  <div
-                    ref={replyScrollRef}
-                    className="bedo-v2-reply-scroll"
-                    onScroll={(e) => {
-                      const el = e.currentTarget;
-                      const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-                      autoScrollPinnedRef.current = distFromBottom <= 24;
-                    }}
-                  >
-                    {reply ? (
-                      <div className={`bedo-v2-reply-stream-wrap ${isStreaming ? 'is-streaming' : ''}`}>
-                        <RoboMarkdown content={reply} />
-                      </div>
-                    ) : researchState && researchState.phase ? (
-                      <div className={`bedo-v2-research-strip is-${researchState.phase}`}>
-                        <span className="bedo-v2-orbital-ring" aria-hidden="true" />
-                        <span className="bedo-v2-shimmer-label">
-                          {researchState.phase === 'planning'
-                            ? (langCode === 'tr' ? 'Düşünüyor' : 'Thinking')
-                            : researchState.phase === 'searching'
-                              ? (langCode === 'tr' ? 'Web taranıyor' : 'Searching web')
-                              : researchState.phase === 'reading'
-                                ? (langCode === 'tr'
-                                    ? `Kaynaklar okunuyor${researchState.readableTotal ? ` · ${researchState.readCount || 0}/${researchState.readableTotal}` : ''}`
-                                    : `Reading sources${researchState.readableTotal ? ` · ${researchState.readCount || 0}/${researchState.readableTotal}` : ''}`)
-                                : (langCode === 'tr' ? 'Yanıt yazılıyor' : 'Writing response')}
-                        </span>
-                        {Array.isArray(researchState.domains) && researchState.domains.length > 0 && (
-                          <span className="bedo-v2-research-chips">
-                            {researchState.domains.slice(0, 3).map((d) => (
-                              <i key={d} className="bedo-v2-domain-pill">{d}</i>
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="bedo-v2-thinking-line" aria-label={langCode === 'tr' ? 'Düşünüyor' : 'Thinking'}>
-                        <span className="bedo-v2-thinking-dots" aria-hidden="true">
-                          <i /><i /><i />
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </motion.div>
+            {isTop && (reply || userTranscript || isThinking || researchState?.phase) && (
+              <BedoConversation
+                key="conversation"
+                {...{ langCode, userTranscript, sendSeq, reply, isThinking, researchState,
+                  isStreaming, replyScrollRef, autoScrollPinnedRef, documentVisible }}
+                micLevel={clampedMic}
+                listening={isMicLive && auraMode === 'listening' && !reply && !researchState?.phase}
+              />
             )}
           </AnimatePresence>
 
@@ -954,31 +820,26 @@ export default function BedoStage({
                 <motion.div
                   key="buddy-attachment"
                   className="bedo-v2-buddy-preview"
-                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  initial={{ opacity: 0, y: 5, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                  transition={{ duration: 0.16 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <img
                     src={pendingBuddyImage}
                     alt={langCode === 'tr' ? 'Seçilen ekran görüntüsü' : 'Captured screen region'}
                     className="bedo-v2-buddy-thumb"
                   />
-                  <div className="bedo-v2-buddy-meta">
-                    <span className="bedo-v2-buddy-title">
-                      {langCode === 'tr' ? 'Ekran görüntüsü hazır' : 'Screenshot ready'}
-                    </span>
-                    <span className="bedo-v2-buddy-hint">
-                      {langCode === 'tr' ? 'İstersen not yaz, Enter ile gönder' : 'Add a note or press Enter to send'}
-                    </span>
-                  </div>
+                  <span className="bedo-v2-buddy-title">
+                    {langCode === 'tr' ? 'Ekran görüntüsü' : 'Screenshot'}
+                  </span>
                   <button
                     type="button"
                     className="bedo-v2-buddy-remove"
                     onClick={onClearBuddyImage}
                     aria-label={langCode === 'tr' ? 'Görseli kaldır' : 'Remove image'}
                   >
-                    <X size={12} strokeWidth={2.4} />
+                    <X size={11} strokeWidth={2.4} />
                   </button>
                 </motion.div>
               )}
@@ -1015,6 +876,7 @@ export default function BedoStage({
                 <input
                   ref={inputRef}
                   type="text"
+                  aria-label={langCode === 'tr' ? 'Mesaj' : 'Message'}
                   placeholder={
                     operatorBusy
                       ? (langCode === 'tr' ? 'Çalışan ajanı yönlendir veya ek talimat yaz...' : 'Steer running agent or add instructions...')
@@ -1028,13 +890,11 @@ export default function BedoStage({
                               ? activeProvider === 'openai'
                                 ? (langCode === 'tr' ? "GPT'ye yaz veya görsel yapıştır..." : 'Ask GPT or paste image...')
                                 : (langCode === 'tr' ? "Claude'a yaz veya görsel yapıştır..." : 'Ask Claude or paste image...')
-                              : (langCode === 'tr' ? "Bedo'ya konuş, yaz veya görsel yapıştır..." : 'Talk, type, or paste image to Bedo...')
+                              : isTop
+                                ? (langCode === 'tr' ? "Bedo'ya yaz..." : 'Message Bedo...')
+                                : (langCode === 'tr' ? "Bedo'ya konuş, yaz veya görsel yapıştır..." : 'Talk, type, or paste image to Bedo...')
                   }
                   value={question}
-                  onFocus={() => {
-                    setInputFocused(true);
-                  }}
-                  onBlur={() => setInputFocused(false)}
                   onPaste={handlePasteScreenshot}
                   onChange={(e) => onQuestionChange(e.target.value)}
                   onKeyDown={(e) => {
@@ -1043,7 +903,6 @@ export default function BedoStage({
                       handleSend();
                     }
                   }}
-                  aria-label="Bedo komutu"
                 />
                 <AnimatePresence>
                   {launchState?.text && (

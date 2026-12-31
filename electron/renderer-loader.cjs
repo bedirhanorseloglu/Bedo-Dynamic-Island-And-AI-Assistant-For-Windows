@@ -127,6 +127,7 @@ function createDistAutoReloader({
   distHtmlPath,
   getWindows = () => [],
   debounceMs = 250,
+  pollMs = 3000,
   watchFn = fs.watch,
   statSyncFn = fs.statSync,
   onReload = null,
@@ -144,6 +145,7 @@ function createDistAutoReloader({
   const distDir = path.dirname(distHtmlPath);
   const targetFilename = path.basename(distHtmlPath).toLowerCase();
   let watcher = null;
+  let pollTimer = null;
   let debounceTimer = null;
   let lastMtimeMs = 0;
 
@@ -163,7 +165,7 @@ function createDistAutoReloader({
     if (!nextMtime || nextMtime === lastMtimeMs) return;
     lastMtimeMs = nextMtime;
 
-    const windows = Array.isArray(getWindows()) ? getWindows() : [];
+    const windows = getWindows() || [];
     let reloadedCount = 0;
     for (const win of windows) {
       if (!win || win.isDestroyed?.()) continue;
@@ -183,8 +185,15 @@ function createDistAutoReloader({
 
   return {
     start() {
-      if (watcher) return;
+      if (pollTimer) return;
       lastMtimeMs = readMtime();
+      // Directory events can be lost while Vite replaces a large dist tree.
+      pollTimer = setInterval(() => {
+        if (!debounceTimer && readMtime() !== lastMtimeMs) {
+          debounceTimer = setTimeout(triggerReload, debounceMs);
+        }
+      }, pollMs);
+      pollTimer.unref();
       try {
         if (!fs.existsSync(distDir)) return;
         watcher = watchFn(distDir, (_eventType, filename) => {
@@ -200,6 +209,8 @@ function createDistAutoReloader({
       }
     },
     stop() {
+      clearInterval(pollTimer);
+      pollTimer = null;
       if (debounceTimer) {
         clearTimeout(debounceTimer);
         debounceTimer = null;
@@ -212,7 +223,7 @@ function createDistAutoReloader({
       }
     },
     isWatching() {
-      return Boolean(watcher);
+      return Boolean(pollTimer);
     },
   };
 }

@@ -1,820 +1,180 @@
-/* ==========================================================================
-   Contextual Peek — Bedo Apple Liquid Glass Design System
-   Translucent frosted glass, kind-reactive ambient bloom, luminous edge rim,
-   sculpted glass orbs, and compact optical rhythm matching state-battery /
-   state-hud / state-notif-toast / state-music-bar.
-   ========================================================================== */
-
-/* 1. Island Shell — Seamless Liquid Glass Morph */
 .notch-morph-shell.state-peek {
   width: var(--dynamic-peek-w, 268px);
   height: var(--dynamic-peek-h, 56px);
   border-radius: 0 0 22px 22px;
   cursor: default;
-  transform-origin: top center;
-  --peek-accent-rgb: 110, 142, 185;
-  --shell-border-tint: var(--peek-accent-rgb);
-  background:
-    radial-gradient(
-      ellipse 86% 54% at 50% 112%,
-      rgba(var(--peek-accent-rgb), 0.22) 0%,
-      rgba(var(--peek-accent-rgb), 0.07) 48%,
-      transparent 76%
-    ),
-    rgba(12, 15, 22, 0.48);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
-  box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 6px rgba(var(--peek-accent-rgb), 0.18),
-    0 12px 28px rgba(0, 0, 0, 0.34);
-  transition:
-    width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.28s ease,
-    box-shadow 0.28s ease,
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.notch-morph-shell.style-floating.state-peek { border-radius: 24px; }
 
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-math) {
-  --peek-accent-rgb: 167, 139, 250;
-}
-
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-currency) {
-  --peek-accent-rgb: 52, 211, 153;
-}
-
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-gold) {
-  --peek-accent-rgb: 245, 196, 81;
-}
-
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-unit) {
-  --peek-accent-rgb: 56, 189, 248;
-}
-
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-time) {
-  --peek-accent-rgb: 96, 165, 250;
-}
-
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-duration) {
-  --peek-accent-rgb: 192, 132, 252;
-}
-
-.notch-morph-shell.state-peek:has(.peek-card.is-kind-url) {
-  --peek-accent-rgb: 45, 212, 191;
-}
-
-.notch-morph-shell.style-floating.state-peek {
-  border-radius: 22px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.10),
-    inset 0 -1px 6px rgba(var(--peek-accent-rgb), 0.18),
-    0 14px 34px rgba(0, 0, 0, 0.42);
-}
-
-.notch-morph-shell.state-peek::before {
-  border-color: rgba(var(--peek-accent-rgb), 0.24);
-  border-top: none;
-  box-shadow:
-    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
-    inset 0 0 14px rgba(255, 255, 255, 0.04);
-}
-
-.notch-morph-shell.style-floating.state-peek::before {
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-/* Signature Bedo 1px bottom specular refraction beam */
-.notch-morph-shell.state-peek::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  border-radius: 99px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.30) 30%,
-    rgba(255, 255, 255, 0.48) 50%,
-    rgba(255, 255, 255, 0.30) 70%,
-    transparent 100%
-  );
-  opacity: 0.72;
-  pointer-events: none;
-  z-index: 41;
-}
-
-/* Color Previewer — Chromatic Liquid Glass Rim */
-.notch-morph-shell.state-peek.is-color-peek {
-  background:
-    radial-gradient(
-      circle at 12% 50%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.24) 0%,
-      transparent 44%
-    ),
-    radial-gradient(
-      ellipse 86% 54% at 50% 112%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.22) 0%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.07) 48%,
-      transparent 76%
-    ),
-    rgba(12, 15, 22, 0.48);
-  box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 7px rgba(var(--peek-accent-rgb, 10, 132, 255), 0.22),
-    0 12px 30px rgba(0, 0, 0, 0.36);
-}
-
-.notch-morph-shell.state-peek.is-color-peek::before {
-  border-color: color-mix(in srgb, var(--peek-accent-hex, #0a84ff) 46%, rgba(255, 255, 255, 0.14));
-}
-
-/* 2. Morph Layer — Emerges from Within the Island */
-.morph-layer.layer-peek {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  filter: blur(3px);
-  transform: scale(0.96);
-  transform-origin: center center;
-  transition:
-    opacity 0.12s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.14s ease,
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.18s;
-}
-
-.morph-layer.layer-peek.is-visible {
-  z-index: 6;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  filter: blur(0px);
-  transform: scale(1);
-  transition:
-    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1) 0.07s,
-    filter 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0.06s,
-    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1) 0.04s,
-    visibility 0s linear 0s;
-}
-
-/* 3. Card Interior */
 .peek-card {
-  position: relative;
+  --peek-accent: #b9caff;
+  --peek-success: #76e4bb;
+  --peek-ink: 249, 250, 253;
+  --peek-ease: cubic-bezier(.22, 1, .36, 1);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
+  padding: 0 12px;
   gap: 10px;
-  padding: 0 13px;
-  overflow: hidden;
+  color: rgb(var(--peek-ink));
+  font-family: var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
   user-select: none;
-  isolation: isolate;
+  background: radial-gradient(ellipse 112px 82px at 16px 50%,
+    color-mix(in srgb, var(--peek-accent) calc(9% * var(--glass-density, 1)), transparent), transparent);
 }
 
-.peek-specular-top {
-  position: absolute;
-  top: 0;
-  left: 16%;
-  right: 16%;
-  height: 1px;
-  pointer-events: none;
-  z-index: 2;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.22) 50%,
-    transparent 100%
-  );
-  opacity: 0.6;
-}
+.peek-card.is-kind-currency { --peek-accent: var(--peek-success); }
+.peek-card.is-kind-gold { --peek-accent: #ffcf76; }
+.peek-card.is-kind-unit { --peek-accent: #86ccff; }
+.peek-card.is-kind-url { --peek-accent: #72dacf; }
+.peek-card.is-kind-color { --peek-accent: #bac5d5; }
 
-.peek-color-bloom {
+[data-theme="light"] .peek-card {
+  --peek-ink: 24, 34, 53;
+  --peek-success: #006b49;
+  --peek-accent: #384f95;
+}
+[data-theme="light"] .peek-card.is-kind-currency { --peek-accent: var(--peek-success); }
+[data-theme="light"] .peek-card.is-kind-gold { --peek-accent: #874e00; }
+[data-theme="light"] .peek-card.is-kind-unit { --peek-accent: #065f9f; }
+[data-theme="light"] .peek-card.is-kind-url { --peek-accent: #00685e; }
+[data-theme="light"] .peek-card.is-kind-color { --peek-accent: #485770; }
+
+.peek-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--peek-accent);
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+}
+.peek-countdown {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background: radial-gradient(
-    circle at 28px 50%,
-    rgba(var(--peek-card-rgb, 10, 132, 255), 0.26) 0%,
-    transparent 44%
-  );
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  opacity: .72;
 }
-
-/* Left Sculpted Glass Orb Anchor */
-.peek-card-anchor {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.peek-orb-anchor {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 620;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  border: 1px solid rgba(var(--peek-card-rgb, 255, 255, 255), 0.28);
-  background: rgba(var(--peek-card-rgb, 255, 255, 255), 0.16);
-  color: rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 3px 10px rgba(0, 0, 0, 0.22);
-}
-
-.peek-orb-anchor.is-currency {
-  background: rgba(52, 211, 153, 0.16);
-  border-color: rgba(52, 211, 153, 0.30);
-  color: #6ee7b7;
-  font-size: 15px;
-}
-
-.peek-orb-anchor.is-gold {
-  background: rgba(245, 196, 81, 0.17);
-  border-color: rgba(245, 196, 81, 0.32);
-  color: #fcd34d;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.peek-orb-anchor.is-math {
-  background: rgba(167, 139, 250, 0.18);
-  border-color: rgba(167, 139, 250, 0.32);
-  color: #d8b4fe;
-  font-size: 16.5px;
-}
-
-.peek-orb-anchor.is-unit {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.30);
-  color: #7dd3fc;
-}
-
-.peek-orb-anchor.is-time {
-  background: rgba(96, 165, 250, 0.16);
-  border-color: rgba(96, 165, 250, 0.30);
-  color: #93c5fd;
-}
-
-.peek-orb-anchor.is-duration {
-  background: rgba(192, 132, 252, 0.17);
-  border-color: rgba(192, 132, 252, 0.30);
-  color: #d8b4fe;
-}
-
-.peek-orb-anchor.is-url {
-  background: rgba(45, 212, 191, 0.16);
-  border-color: rgba(45, 212, 191, 0.30);
-  color: #5eead4;
-}
-
-.peek-color-orb {
+.peek-swatch {
   width: 28px;
   height: 28px;
-  border-radius: 999px;
-  box-shadow:
-    inset 0 1.5px 3px rgba(255, 255, 255, 0.36),
-    inset 0 -1.5px 3px rgba(0, 0, 0, 0.28),
-    0 2px 10px rgba(var(--peek-card-rgb, 10, 132, 255), 0.44);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(128,128,128,.32);
 }
 
-/* Center Typography — Crisp, Optical, Uncluttered */
-.peek-card-body {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 0;
+.peek-body {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 1.5px;
+  gap: 1px;
 }
-
-.peek-card-title {
-  display: block;
-  min-width: 0;
-  white-space: nowrap;
+.peek-body.primary-first { flex-direction: column-reverse; }
+.peek-body > div {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
 }
-
-.peek-title-segment {
-  white-space: nowrap;
-}
-
-.peek-title-prefix {
-  margin-right: 1px;
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.peek-title-sep {
-  display: inline-block;
-  margin: 0 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.30);
-}
-
-.peek-title-head {
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  color: rgba(255, 255, 255, 0.98);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
-}
-
-.peek-title-decimal {
-  font-size: 12px;
-  font-weight: 520;
-  letter-spacing: -0.015em;
-  color: rgba(255, 255, 255, 0.54);
-}
-
-.peek-title-unit {
-  margin-left: 4px;
-  font-size: 11px;
-  font-weight: 540;
-  letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.52);
-}
-
-.peek-card-title.is-multi .peek-title-head {
-  font-size: 15px;
-}
-
-.peek-card-title.is-multi .peek-title-prefix {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.peek-card-title.is-multi .peek-title-decimal {
+.peek-detail {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.54);
+  font-weight: 500;
+  line-height: 15px;
+  color: rgba(var(--peek-ink), .72);
 }
-
-.peek-card-title.is-multi .peek-title-unit {
-  font-size: 10.5px;
+.peek-result {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 21px;
+  letter-spacing: -.025em;
 }
-
-.peek-card-subtitle {
-  font-size: 11px;
-  font-weight: 480;
-  letter-spacing: -0.005em;
-  line-height: 1.2;
-  color: rgba(255, 255, 255, 0.56);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.peek-result.dual { font-size: 15px; }
+.peek-divider {
+  display: inline-block;
+  width: 1px;
+  height: .82em;
+  margin: 0 7px;
+  vertical-align: -.04em;
+  background: currentColor;
+  opacity: .26;
 }
-
-/* Right Actions — Tactile Liquid Glass Orb or Segmented Control */
-.peek-card-actions {
-  position: relative;
-  z-index: 2;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
-
-.peek-card-actions.is-segmented {
-  padding: 2px;
-  gap: 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 4px 12px rgba(0, 0, 0, 0.22);
-}
-
-.peek-copy-orb {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.09);
-  color: rgba(255, 255, 255, 0.86);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 4px 10px rgba(0, 0, 0, 0.20);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition:
-    background 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.peek-copy-orb:hover {
-  background: rgba(255, 255, 255, 0.17);
-  border-color: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
-  transform: scale(1.05);
-}
-
-.peek-copy-orb:active {
-  transform: scale(0.90);
-}
-
-.peek-copy-orb.is-copied {
-  background: rgba(52, 211, 153, 0.22);
-  border-color: rgba(52, 211, 153, 0.42);
-  color: #6ee7b7;
-}
-
-.peek-seg-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.84);
-  font-size: 10.5px;
+.peek-detail .peek-divider { margin: 0 5px; }
+.peek-unit {
+  color: var(--peek-accent);
+  font-size: .84em;
   font-weight: 600;
-  letter-spacing: 0.015em;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.is-kind-color .peek-result {
+  font: 600 15px/20px var(--font-family-code, monospace);
+  letter-spacing: 0;
 }
 
-.peek-card-actions.is-segmented .peek-seg-btn + .peek-seg-btn::before {
+.peek-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: 16px;
+  background: rgba(var(--peek-ink), .085);
+  box-shadow: inset 0 0 0 1px rgba(var(--peek-ink), .055);
+}
+.peek-actions button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 9px;
+  min-width: 40px;
+  height: 32px;
+  border-radius: inherit;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 11px/1 var(--font-family-ui, sans-serif);
+  cursor: pointer;
+}
+.peek-actions button:only-of-type { min-width: 32px; padding: 0 8px; }
+.peek-actions button + button::before {
   content: '';
   position: absolute;
-  left: -1.5px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: 0;
   width: 1px;
-  height: 11px;
-  background: rgba(255, 255, 255, 0.16);
-  pointer-events: none;
-  transition: opacity 0.14s ease;
+  height: 12px;
+  background: rgba(var(--peek-ink), .15);
 }
-
-.peek-card-actions.is-segmented .peek-seg-btn:hover::before,
-.peek-card-actions.is-segmented .peek-seg-btn:hover + .peek-seg-btn::before,
-.peek-card-actions.is-segmented .peek-seg-btn.is-copied::before,
-.peek-card-actions.is-segmented .peek-seg-btn.is-copied + .peek-seg-btn::before {
-  opacity: 0;
+.peek-action-content { display: flex; align-items: center; gap: 5px; }
+.peek-actions button:hover { background: rgba(var(--peek-ink), .1); }
+.peek-actions button:focus-visible { outline: 2px solid var(--peek-accent); }
+.peek-actions button[data-copied="true"] {
+  color: var(--peek-success);
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
+.peek-actions [data-copied="true"] .peek-action-content { visibility: hidden; }
+.peek-check { position: absolute; }
+.peek-status { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
 
-.peek-seg-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
-}
-
-.peek-seg-btn:active {
-  transform: scale(0.93);
-}
-
-.peek-seg-btn.is-primary {
-  height: 26px;
-  padding: 0 11px;
-  font-size: 11px;
-  background: rgba(255, 255, 255, 0.94);
-  color: #09090c;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
-}
-
-.peek-seg-btn.is-primary:hover {
-  background: #ffffff;
-  color: #000000;
-}
-
-.peek-seg-btn.is-copied {
-  background: rgba(52, 211, 153, 0.24);
-  color: #6ee7b7;
-}
-
-.peek-copy-orb:focus-visible,
-.peek-seg-btn:focus-visible {
-  outline: 1.5px solid rgba(255, 255, 255, 0.55);
-  outline-offset: 1px;
-}
-
-/* 4. Kind-Tinted Whisper Countdown Beam */
-.peek-whisper-track {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 56%;
-  height: 1.5px;
-  border-radius: 999px;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 42;
-}
-
-.peek-whisper-bar {
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  transform-origin: center center;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(var(--peek-card-rgb, 255, 255, 255), 0.75) 50%,
-    transparent 100%
-  );
-  animation: peekWhisperScale var(--peek-total-ms, 4500ms) linear forwards;
-}
-
-.peek-card.is-color-kind .peek-whisper-bar {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--peek-card-hex, #0a84ff) 50%,
-    transparent 100%
-  );
-  opacity: 0.9;
-}
-
-.peek-card.is-paused .peek-whisper-bar,
-.peek-card:hover .peek-whisper-bar {
-  animation-play-state: paused;
-}
-
-@keyframes peekWhisperScale {
-  from {
-    transform: scaleX(1);
-    opacity: 0.95;
+@media (prefers-reduced-motion: no-preference) {
+  .peek-symbol, .peek-check { animation: peek-pop 240ms var(--peek-ease) both; }
+  .peek-body { animation: peek-rise 220ms var(--peek-ease) 35ms both; }
+  .peek-countdown circle { animation: peek-expire var(--peek-total-ms) linear forwards; }
+  .peek-card.is-paused .peek-countdown circle { animation-play-state: paused; }
+  .peek-actions button {
+    transition: background-color 160ms, color 160ms, transform 160ms var(--peek-ease);
   }
-  to {
-    transform: scaleX(0);
-    opacity: 0.2;
-  }
+  .peek-actions button:active { transform: scale(.93); }
 }
-
-/* ==========================================================================
-   5. LIGHT LIQUID GLASS THEME (Matches src/theme/light-shell-and-hud.css)
-   ========================================================================== */
-:root[data-theme="light"] .notch-morph-shell.state-peek,
-[data-theme='light'] .notch-morph-shell.state-peek {
-  background:
-    radial-gradient(
-      ellipse 90% 58% at 50% 110%,
-      rgba(var(--peek-accent-rgb), 0.30) 0%,
-      rgba(var(--peek-accent-rgb), 0.11) 50%,
-      transparent 80%
-    ),
-    rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.84));
-  backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
-  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    inset 0 -2px 10px rgba(var(--peek-accent-rgb), 0.22),
-    0 14px 32px rgba(15, 23, 42, 0.15);
-}
-
-:root[data-theme="light"] .notch-morph-shell.state-peek::before,
-[data-theme='light'] .notch-morph-shell.state-peek::before {
-  border-color: rgba(var(--peek-accent-rgb), 0.22);
-  border-top: none;
-  box-shadow: inset 0 -1px 2px rgba(255, 255, 255, 0.72);
-}
-
-:root[data-theme="light"] .notch-morph-shell.style-floating.state-peek::before,
-[data-theme='light'] .notch-morph-shell.style-floating.state-peek::before {
-  border-top: 1px solid rgba(255, 255, 255, 0.90);
-}
-
-:root[data-theme="light"] .notch-morph-shell.state-peek::after,
-[data-theme='light'] .notch-morph-shell.state-peek::after {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.55) 28%,
-    rgba(var(--peek-accent-rgb), 0.72) 50%,
-    rgba(255, 255, 255, 0.55) 72%,
-    transparent 100%
-  );
-}
-
-:root[data-theme="light"] .notch-morph-shell.state-peek.is-color-peek,
-[data-theme='light'] .notch-morph-shell.state-peek.is-color-peek {
-  background:
-    radial-gradient(
-      circle at 12% 50%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.18) 0%,
-      transparent 44%
-    ),
-    radial-gradient(
-      ellipse 90% 58% at 50% 110%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.30) 0%,
-      rgba(var(--peek-accent-rgb, 10, 132, 255), 0.11) 50%,
-      transparent 80%
-    ),
-    rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.86));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -2px 10px rgba(var(--peek-accent-rgb, 10, 132, 255), 0.24),
-    0 14px 34px rgba(15, 23, 42, 0.16);
-}
-
-:root[data-theme="light"] .peek-specular-top,
-[data-theme='light'] .peek-specular-top {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.88) 50%,
-    transparent 100%
-  );
-}
-
-:root[data-theme="light"] .peek-orb-anchor,
-[data-theme='light'] .peek-orb-anchor {
-  background: rgba(15, 23, 42, 0.065);
-  border-color: rgba(15, 23, 42, 0.10);
-  color: rgba(15, 23, 42, 0.82);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 2px 6px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-currency,
-[data-theme='light'] .peek-orb-anchor.is-currency {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.28);
-  color: #059669;
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-gold,
-[data-theme='light'] .peek-orb-anchor.is-gold {
-  background: rgba(217, 119, 6, 0.14);
-  border-color: rgba(217, 119, 6, 0.28);
-  color: #b45309;
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-math,
-[data-theme='light'] .peek-orb-anchor.is-math {
-  background: rgba(124, 58, 237, 0.12);
-  border-color: rgba(124, 58, 237, 0.26);
-  color: #6d28d9;
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-unit,
-[data-theme='light'] .peek-orb-anchor.is-unit {
-  background: rgba(2, 132, 199, 0.12);
-  border-color: rgba(2, 132, 199, 0.26);
-  color: #0369a1;
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-time,
-[data-theme='light'] .peek-orb-anchor.is-time {
-  background: rgba(37, 99, 235, 0.12);
-  border-color: rgba(37, 99, 235, 0.26);
-  color: #1d4ed8;
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-duration,
-[data-theme='light'] .peek-orb-anchor.is-duration {
-  background: rgba(147, 51, 234, 0.12);
-  border-color: rgba(147, 51, 234, 0.26);
-  color: #7e22ce;
-}
-
-:root[data-theme="light"] .peek-orb-anchor.is-url,
-[data-theme='light'] .peek-orb-anchor.is-url {
-  background: rgba(13, 148, 136, 0.12);
-  border-color: rgba(13, 148, 136, 0.26);
-  color: #0f766e;
-}
-
-:root[data-theme="light"] .peek-title-prefix,
-[data-theme='light'] .peek-title-prefix {
-  color: rgba(15, 23, 42, 0.64);
-}
-
-:root[data-theme="light"] .peek-title-sep,
-[data-theme='light'] .peek-title-sep {
-  color: rgba(15, 23, 42, 0.28);
-}
-
-:root[data-theme="light"] .peek-title-head,
-[data-theme='light'] .peek-title-head {
-  color: #0f172a;
-  text-shadow: none;
-}
-
-:root[data-theme="light"] .peek-title-decimal,
-[data-theme='light'] .peek-title-decimal {
-  color: rgba(15, 23, 42, 0.48);
-}
-
-:root[data-theme="light"] .peek-title-unit,
-[data-theme='light'] .peek-title-unit {
-  color: rgba(15, 23, 42, 0.46);
-}
-
-:root[data-theme="light"] .peek-card-subtitle,
-[data-theme='light'] .peek-card-subtitle {
-  color: rgba(15, 23, 42, 0.54);
-}
-
-:root[data-theme="light"] .peek-card-actions.is-segmented,
-[data-theme='light'] .peek-card-actions.is-segmented {
-  background: rgba(255, 255, 255, 0.48);
-  border-color: rgba(15, 23, 42, 0.11);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 2px 8px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .peek-card-actions.is-segmented .peek-seg-btn + .peek-seg-btn::before,
-[data-theme='light'] .peek-card-actions.is-segmented .peek-seg-btn + .peek-seg-btn::before {
-  background: rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .peek-copy-orb,
-[data-theme='light'] .peek-copy-orb {
-  background: rgba(255, 255, 255, 0.52);
-  border-color: rgba(15, 23, 42, 0.11);
-  color: rgba(15, 23, 42, 0.78);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 2px 8px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .peek-copy-orb:hover,
-[data-theme='light'] .peek-copy-orb:hover {
-  background: rgba(255, 255, 255, 0.80);
-  border-color: rgba(15, 23, 42, 0.16);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .peek-copy-orb.is-copied,
-[data-theme='light'] .peek-copy-orb.is-copied {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(16, 185, 129, 0.34);
-  color: #059669;
-}
-
-:root[data-theme="light"] .peek-seg-btn,
-[data-theme='light'] .peek-seg-btn {
-  color: rgba(15, 23, 42, 0.80);
-}
-
-:root[data-theme="light"] .peek-seg-btn:hover,
-[data-theme='light'] .peek-seg-btn:hover {
-  background: rgba(15, 23, 42, 0.09);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .peek-seg-btn.is-primary,
-[data-theme='light'] .peek-seg-btn.is-primary {
-  background: #0f172a;
-  color: #ffffff;
-}
-
-:root[data-theme="light"] .peek-seg-btn.is-copied,
-[data-theme='light'] .peek-seg-btn.is-copied {
-  background: rgba(16, 185, 129, 0.18);
-  color: #047857;
-}
-
-:root[data-theme="light"] .peek-whisper-bar,
-[data-theme='light'] .peek-whisper-bar {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(var(--peek-card-rgb, 15, 23, 42), 0.72) 50%,
-    transparent 100%
-  );
-}
+.morph-layer:not(.is-visible) .peek-card * { animation: none !important; }
+@keyframes peek-expire { to { stroke-dashoffset: 1; } }
+@keyframes peek-rise { from { opacity: 0; transform: translateY(4px); } }
+@keyframes peek-pop { from { opacity: 0; transform: scale(.78); } }

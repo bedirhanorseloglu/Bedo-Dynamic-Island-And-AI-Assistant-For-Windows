@@ -30,6 +30,8 @@
 }
 
 :root[data-theme="light"] .topbar-icon-btn,
+.ris-stage.is-light-backdrop .topbar-dots-btn,
+.ris-stage.is-light-backdrop .topbar-notifications-btn,
 :root[data-theme="light"] .topbar-dots-btn,
 :root[data-theme="light"] .topbar-notifications-btn {
   color: rgba(24, 34, 53, 0.8);
@@ -91,11 +93,11 @@
 }
 
 :root[data-theme="light"] .topbar-charge-popover {
-  background: linear-gradient(160deg, rgba(246, 250, 255, 0.76) 0%, rgba(232, 240, 252, 0.66) 100%);
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
-  border-color: rgba(255, 255, 255, 0.75);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(15, 23, 42, 0.1);
+  background: linear-gradient(160deg, rgba(246, 250, 255, calc(0.76 * var(--glass-density, 1))) 0%, rgba(232, 240, 252, calc(0.66 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(24px * var(--glass-density, 1))) saturate(185%);
+  -webkit-backdrop-filter: blur(calc(24px * var(--glass-density, 1))) saturate(185%);
+  border-color: rgba(255, 255, 255, calc(0.75 * var(--glass-density, 1)));
+  box-shadow: 0 18px 40px rgba(15, 23, 42, calc(0.18 * var(--glass-density, 1))), inset 0 1px 0 rgba(255, 255, 255, calc(0.92 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.1 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .topbar-charge-popover-pct {
@@ -128,28 +130,6 @@
 
 :root[data-theme="light"] .topbar-charge-popover-foot {
   color: rgba(15, 23, 42, 0.64);
-}
-
-:root[data-theme="light"] .topbar-ghelper-group {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.26) 100%);
-  border-color: rgba(255, 255, 255, 0.8);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 2px 6px rgba(15, 23, 42, 0.06),
-    0 0 0 0.5px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .topbar-ghelper-btn {
-  color: color-mix(in srgb, var(--gh-color, #0284c7) 68%, #0f172a);
-  background: color-mix(in srgb, var(--gh-color, #0284c7) 14%, rgba(255, 255, 255, 0.42));
-  border-color: rgba(255, 255, 255, 0.55);
-}
-
-:root[data-theme="light"] .topbar-ghelper-btn:hover {
-  color: color-mix(in srgb, var(--gh-color, #0284c7) 76%, #0f172a);
-  background: color-mix(in srgb, var(--gh-color, #0284c7) 22%, rgba(255, 255, 255, 0.72));
-  border-color: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--gh-color, #0284c7) 20%, transparent);
 }
 
 :root[data-theme="light"] .topbar-mode-btn {
@@ -201,11 +181,11 @@
 
 /* --- Control Center Popover --- */
 :root[data-theme="light"] .twocode-control-center-popover {
-  background: linear-gradient(165deg, rgba(246, 250, 255, 0.76) 0%, rgba(230, 238, 250, 0.66) 100%);
-  backdrop-filter: blur(26px) saturate(190%);
-  -webkit-backdrop-filter: blur(26px) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.75);
-  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(15, 23, 42, 0.11);
+  background: linear-gradient(165deg, rgba(246, 250, 255, calc(0.76 * var(--glass-density, 1))) 0%, rgba(230, 238, 250, calc(0.66 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(190%);
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(190%);
+  border-color: rgba(255, 255, 255, calc(0.75 * var(--glass-density, 1)));
+  box-shadow: 0 22px 48px rgba(15, 23, 42, calc(0.2 * var(--glass-density, 1))), inset 0 1px 0 rgba(255, 255, 255, calc(0.92 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.11 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .cc-tile {
@@ -247,8 +227,8 @@
 }
 
 :root[data-theme="light"] .cc-nearby-panel {
-  border-color: rgba(15, 23, 42, 0.09);
-  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, calc(0.09 * var(--glass-density, 1)));
+  background: rgba(15, 23, 42, calc(0.035 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .cc-nearby-heading > strong {
@@ -367,6 +347,7 @@
     0 0 0 0.5px rgba(15, 23, 42, 0.08);
 }
 
+.ris-stage.is-light-backdrop .dock-tab-btn,
 :root[data-theme="light"] .dock-tab-btn {
   color: rgba(15, 23, 42, 0.56);
 }
@@ -382,23 +363,23 @@
 
 :root[data-theme="light"] .dock-add-tooltip,
 :root[data-theme="light"] .modern-tooltip-bubble {
-  background: linear-gradient(160deg, rgba(250, 252, 255, 0.76) 0%, rgba(236, 242, 252, 0.64) 100%);
-  backdrop-filter: blur(20px) saturate(185%);
-  -webkit-backdrop-filter: blur(20px) saturate(185%);
-  border-color: rgba(255, 255, 255, 0.86);
+  background: linear-gradient(160deg, rgba(250, 252, 255, calc(0.76 * var(--glass-density, 1))) 0%, rgba(236, 242, 252, calc(0.64 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(20px * var(--glass-density, 1))) saturate(185%);
+  -webkit-backdrop-filter: blur(calc(20px * var(--glass-density, 1))) saturate(185%);
+  border-color: rgba(255, 255, 255, calc(0.86 * var(--glass-density, 1)));
   color: #182235;
   text-shadow: none;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14), 0 0 0 0.5px rgba(15, 23, 42, 0.1), inset 0 1px 0 #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, calc(0.14 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.1 * var(--glass-density, 1))), inset 0 1px 0 #ffffff;
 }
 
 :root[data-theme="light"] .dock-add-tooltip::after,
 :root[data-theme="light"] .modern-tooltip-portal.is-top .modern-tooltip-bubble::after {
-  border-color: rgba(242, 247, 254, 0.78) transparent transparent transparent;
+  border-color: rgba(242, 247, 254, calc(0.78 * var(--glass-density, 1))) transparent transparent transparent;
   filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.12));
 }
 
 :root[data-theme="light"] .modern-tooltip-portal.is-bottom .modern-tooltip-bubble::after {
-  border-color: transparent transparent rgba(242, 247, 254, 0.78) transparent;
+  border-color: transparent transparent rgba(242, 247, 254, calc(0.78 * var(--glass-density, 1))) transparent;
   filter: drop-shadow(0 -1px 1px rgba(15, 23, 42, 0.12));
 }
 
@@ -427,52 +408,42 @@
   border-color: rgba(15, 23, 42, 0.1);
 }
 
-/* --- Home Tab, Hero Clock (Translucent iOS Liquid Glass), Customizer & Carousel --- */
+/* --- Home Tab, Hero Clock (Crisp Apple Liquid Glass Ink), Customizer & Carousel --- */
 :root[data-theme="light"] .hero-clock-digit {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 95%, #ffffff 5%) 0%,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 84%, transparent) 54%,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 56%, transparent) 100%
+    color-mix(in srgb, var(--clock-glass-color, #0f172a) 96%, #ffffff 4%) 0%,
+    color-mix(in srgb, var(--clock-glass-color, #0f172a) 92%, #0f172a 8%) 56%,
+    color-mix(in srgb, var(--clock-glass-color, #0f172a) 84%, #0f172a 16%) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 6px 16px rgba(15, 23, 42, 0.12));
-}
-
-:root[data-theme="light"] .hero-clock-colon i {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 92%, transparent) 0%,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 58%, transparent) 100%
-  );
-  border-color: color-mix(in srgb, var(--clock-glass-color, #1e293b) 18%, transparent);
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45)) drop-shadow(0 6px 14px rgba(15, 23, 42, 0.16));
 }
 
 :root[data-theme="light"] .hero-clock-suffix {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 94%, #ffffff 6%) 0%,
-    color-mix(in srgb, var(--clock-glass-color, #1e293b) 58%, transparent) 100%
+    color-mix(in srgb, var(--clock-glass-color, #0f172a) 96%, #ffffff 4%) 0%,
+    color-mix(in srgb, var(--clock-glass-color, #0f172a) 84%, #0f172a 16%) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.1));
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 8px rgba(15, 23, 42, 0.14));
 }
 
 :root[data-theme="light"] .home-card,
 :root[data-theme="light"] .notch-morph-shell.state-expanded.mode-home .home-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.18) 100%);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border-color: rgba(255, 255, 255, 0.68);
+  background: linear-gradient(155deg, rgba(255, 255, 255, calc(0.44 * var(--glass-density, 1))) 0%, rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(18px * var(--glass-density, 1))) saturate(175%);
+  -webkit-backdrop-filter: blur(calc(18px * var(--glass-density, 1))) saturate(175%);
+  border-color: rgba(255, 255, 255, calc(0.68 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 6px 18px rgba(15, 23, 42, 0.08),
-    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.88 * var(--glass-density, 1))),
+    0 6px 18px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .home-card:hover,
@@ -484,8 +455,8 @@
 :root[data-theme="light"] .home-card.media-mini-card.tinted-media-card {
   background: radial-gradient(
     ellipse 95% 95% at 22% 105%,
-    rgba(var(--island-light-ambient-rgb, 66, 126, 232), 0.34) 0%,
-    rgba(255, 255, 255, 0.26) 76%
+    rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.34 * var(--glass-density, 1))) 0%,
+    rgba(255, 255, 255, calc(0.26 * var(--glass-density, 1))) 76%
   );
 }
 
@@ -655,8 +626,8 @@
 :root[data-theme="light"] .cc-mini-card,
 :root[data-theme="light"] .mb-box,
 :root[data-theme="light"] .cc-dial-art {
-  background: rgba(15, 23, 42, 0.045);
-  border-color: rgba(15, 23, 42, 0.08);
+  background: rgba(15, 23, 42, calc(0.045 * var(--glass-density, 1)));
+  border-color: rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .cc-mini-card strong,
@@ -1132,8 +1103,8 @@
 
 :root[data-theme="light"] .robo-answer-card,
 :root[data-theme="light"] .notch-morph-shell.state-expanded.mode-robo .robo-answer-card {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, calc(0.85 * var(--glass-density, 1)));
+  border-color: rgba(15, 23, 42, calc(0.1 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .robo-answer-body,
@@ -1492,10 +1463,8 @@
   color: #0f766e;
 }
 
-:root[data-theme="light"] .drop-qr-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.28) 55%, rgba(20, 184, 166, 0.14) 100%);
-  border-color: rgba(255, 255, 255, 0.74);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 24px rgba(15, 23, 42, 0.09), 0 0 0 0.5px rgba(15, 23, 42, 0.09);
+:root[data-theme="light"] .drop-qr-svg {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.05);
 }
 
 :root[data-theme="light"] .drop-qr-stop-btn {
@@ -1736,9 +1705,9 @@
 }
 
 :root[data-theme="light"] .note-glass-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.2) 100%);
-  border-color: rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 8px 22px rgba(15, 23, 42, 0.07), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, calc(0.46 * var(--glass-density, 1))) 0%, rgba(255, 255, 255, calc(0.2 * var(--glass-density, 1))) 100%);
+  border-color: rgba(255, 255, 255, calc(0.68 * var(--glass-density, 1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.88 * var(--glass-density, 1))), 0 8px 22px rgba(15, 23, 42, calc(0.07 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .note-glass-textarea,
@@ -1788,29 +1757,11 @@
   color: rgba(15, 23, 42, 0.75);
 }
 
-:root[data-theme="light"] .clips-filter-pill {
-  color: rgba(15, 23, 42, 0.65);
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(15, 23, 42, 0.1);
-}
-
-:root[data-theme="light"] .clips-filter-pill:hover {
-  color: #0f172a;
-  background: #ffffff;
-}
-
-:root[data-theme="light"] .clips-filter-pill.is-active {
-  color: #0f172a;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.58) 100%);
-  border-color: rgba(255, 255, 255, 0.95);
-  box-shadow: inset 0 1px 0 #ffffff, 0 3px 10px rgba(15, 23, 42, 0.1), 0 0 0 0.5px rgba(15, 23, 42, 0.1);
-}
-
 :root[data-theme="light"] .clips-glass-card {
   color: #0f172a;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.2) 100%);
-  border-color: rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 5px 14px rgba(15, 23, 42, 0.06), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, calc(0.46 * var(--glass-density, 1))) 0%, rgba(255, 255, 255, calc(0.2 * var(--glass-density, 1))) 100%);
+  border-color: rgba(255, 255, 255, calc(0.68 * var(--glass-density, 1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.88 * var(--glass-density, 1))), 0 5px 14px rgba(15, 23, 42, calc(0.06 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .clips-glass-card:hover {
@@ -1990,9 +1941,9 @@
 
 :root[data-theme="light"] .agenda-event-card,
 :root[data-theme="light"] .agenda-tab-view .agenda-event-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.22) 100%);
-  border-color: rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 4px 14px rgba(15, 23, 42, 0.06), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, calc(0.5 * var(--glass-density, 1))) 0%, rgba(255, 255, 255, calc(0.22 * var(--glass-density, 1))) 100%);
+  border-color: rgba(255, 255, 255, calc(0.68 * var(--glass-density, 1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.88 * var(--glass-density, 1))), 0 4px 14px rgba(15, 23, 42, calc(0.06 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.08 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .agenda-event-check {
@@ -2280,80 +2231,14 @@
   color: #dc2626;
 }
 
-/* --- Performance Monitor Tab --- */
-:root[data-theme="light"] .perf-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.18) 100%);
-  border-color: rgba(255, 255, 255, 0.66);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 4px 14px rgba(15, 23, 42, 0.06), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .perf-card:hover {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.16);
-}
-
-:root[data-theme="light"] .perf-label {
-  color: rgba(15, 23, 42, 0.75);
-}
-
-:root[data-theme="light"] .perf-cpu .perf-label {
-  color: #0284c7;
-}
-
-:root[data-theme="light"] .perf-ram .perf-label {
-  color: #6d28d9;
-}
-
-:root[data-theme="light"] .perf-gpu .perf-label {
-  color: #be185d;
-}
-
-:root[data-theme="light"] .perf-dgpu .perf-label {
-  color: #c2410c;
-}
-
-:root[data-theme="light"] .perf-dgpu.is-eco .perf-label,
-:root[data-theme="light"] .perf-dgpu.is-eco .perf-value {
-  color: rgba(15, 23, 42, 0.45);
-}
-
-:root[data-theme="light"] .perf-sub {
-  color: rgba(24, 34, 53, 0.68);
-}
-
-:root[data-theme="light"] .perf-temp.is-temp-warm {
-  color: #d97706;
-}
-
-:root[data-theme="light"] .perf-temp.is-temp-hot {
-  color: #e11d48;
-}
-
-:root[data-theme="light"] .perf-spark-guide {
-  stroke: rgba(15, 23, 42, 0.09);
-}
-
-:root[data-theme="light"] .perf-value,
-:root[data-theme="light"] .perf-net-row {
-  color: #182235;
-}
-
-:root[data-theme="light"] .perf-net-icon {
-  color: #059669;
-}
-
-:root[data-theme="light"] .perf-net-sep {
-  color: rgba(15, 23, 42, 0.32);
-}
-
 /* --- Mirror Back Title, File Drop Overlay, Focus Guard, Update Pill, Welcome & Tour --- */
 :root[data-theme="light"] .topbar-apps-back-title {
   color: #0f172a;
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-expanded.is-file-drop-active {
-  background: rgba(244, 247, 252, 0.98) !important;
-  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.2) !important;
+  background: rgba(244, 247, 252, calc(0.98 * var(--glass-density, 1))) !important;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, calc(0.2 * var(--glass-density, 1))) !important;
 }
 
 :root[data-theme="light"] .file-drop-card {
@@ -2375,34 +2260,6 @@
 
 :root[data-theme="light"] .file-drop-sub {
   color: rgba(15, 23, 42, 0.56);
-}
-
-/* Focus Guard Overlay */
-:root[data-theme="light"] .focus-guard-breath-ring {
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, rgba(16, 185, 129, 0.12) 70%);
-  border-color: rgba(37, 99, 235, 0.45);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .focus-guard-copy strong {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .focus-guard-copy span {
-  color: rgba(15, 23, 42, 0.68);
-}
-
-:root[data-theme="light"] .focus-guard-btn.primary {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.56) 100%);
-  color: #0f172a;
-  border-color: rgba(255, 255, 255, 0.95);
-  box-shadow: inset 0 1px 0 #ffffff, 0 6px 16px rgba(15, 23, 42, 0.1), 0 0 0 0.5px rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme="light"] .focus-guard-btn.ghost {
-  background: rgba(255, 255, 255, 0.42);
-  border-color: rgba(255, 255, 255, 0.72);
-  color: #0f172a;
 }
 
 /* Update Pill */
@@ -2482,105 +2339,4 @@
   background: rgba(255, 255, 255, 0.42);
   border-color: rgba(255, 255, 255, 0.72);
   color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-card,
-:root[data-theme="light"] .bedo-tour-copy h3 {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-step-badge,
-:root[data-theme="light"] .bedo-tour-copy p,
-:root[data-theme="light"] .bedo-tour-detail-txt {
-  color: rgba(15, 23, 42, 0.64);
-}
-
-:root[data-theme="light"] .bedo-tour-pip {
-  background: rgba(15, 23, 42, 0.18);
-}
-
-:root[data-theme="light"] .bedo-tour-pip.is-done {
-  background: rgba(15, 23, 42, 0.45);
-}
-
-:root[data-theme="light"] .bedo-tour-pip.is-active {
-  background: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-skip {
-  background: rgba(15, 23, 42, 0.06);
-  color: rgba(15, 23, 42, 0.62);
-}
-
-:root[data-theme="light"] .bedo-tour-skip:hover {
-  background: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-island-sim {
-  background: rgba(252, 253, 255, 0.96);
-  border-color: rgba(15, 23, 42, 0.16);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .bedo-tour-sim-dots {
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-sim-text {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-sim-slimline {
-  background: rgba(15, 23, 42, 0.45);
-}
-
-:root[data-theme="light"] .bedo-tour-pointer {
-  color: #0f172a;
-  filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.85));
-}
-
-:root[data-theme="light"] .bedo-tour-gesture-pill {
-  color: #0284c7;
-  background: rgba(14, 165, 233, 0.12);
-  border-color: rgba(14, 165, 233, 0.28);
-}
-
-:root[data-theme="light"] .bedo-tour-active-status-pill,
-:root[data-theme="light"] .bedo-tour-feat-pill {
-  background: rgba(255, 255, 255, 0.86);
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-feat-pill.is-highlight {
-  background: rgba(245, 158, 11, 0.16);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #b45309;
-}
-
-:root[data-theme="light"] .bedo-tour-color-swatch.is-active {
-  border-color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-btn.ghost {
-  background: rgba(15, 23, 42, 0.06);
-  color: rgba(15, 23, 42, 0.8);
-}
-
-:root[data-theme="light"] .bedo-tour-btn.ghost:not(:disabled):hover {
-  background: rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme="light"] .bedo-tour-btn.primary {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.58) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: inset 0 1px 0 #ffffff, 0 4px 14px rgba(15, 23, 42, 0.1), 0 0 0 0.5px rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .bedo-tour-btn.primary:hover {
-  background: #ffffff;
 }

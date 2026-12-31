@@ -4,79 +4,34 @@
 
 .focus-tab-view {
   --focus-thumb-x: 41.67%;
-  --focus-aura-rgb: 255, 255, 255;
-  --focus-aura-alpha: 0.055;
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: space-evenly;
   width: 100%;
   height: 100%;
   padding: 2px 4px 4px;
   isolation: isolate;
 }
 
-/* Subtle ambient light anchored horizontally to the active ruler thumb */
-.focus-tab-view::before {
-  content: '';
-  position: absolute;
-  inset: -14px -12px -6px;
-  pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse 42% 68% at var(--focus-thumb-x) 88%,
-    rgba(var(--focus-aura-rgb), var(--focus-aura-alpha)) 0%,
-    rgba(var(--focus-aura-rgb), 0.018) 42%,
-    transparent 74%
-  );
-  transition: background 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-}
-
-.focus-tab-view.is-running::before {
-  --focus-aura-alpha: 0.07;
-}
-
-.focus-tab-view.is-final-minute::before {
-  --focus-aura-alpha: 0.095;
-  animation: focusAuraPulse 2.4s ease-in-out infinite;
-}
-
-.focus-tab-view.is-light {
-  --focus-aura-rgb: 15, 23, 42;
-  --focus-aura-alpha: 0.045;
-}
-
-/* Yield the local white ruler aura when the shell-wide media ambient glow is active */
-.layer-expanded:has(.music-ambient-dock) .focus-tab-view::before {
-  opacity: 0;
-}
-
-@keyframes focusAuraPulse {
-  0%, 100% {
-    opacity: 0.72;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 /* Top Row: Hero Clock + Optically Aligned Action Controls */
 .focus-top-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 5px 16px;
 }
 
-.focus-time-col {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
+.focus-done-at {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.52);
+  margin-left: 2px;
 }
 
 /* Precision typography overrides scoped cleanly to Focus view */
 .focus-tab-view .hero-clock.focus-size {
+  justify-self: start;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1;
   letter-spacing: -0.025em;
@@ -90,10 +45,6 @@
 
 .focus-tab-view .hero-clock.focus-size .hero-clock-digit.is-dim {
   opacity: 0.28;
-}
-
-.focus-tab-view .hero-clock.focus-size .hero-clock-digit.is-tick-in {
-  animation: focusDigitRoll 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .focus-tab-view .hero-clock.focus-size .hero-clock-colon {
@@ -110,19 +61,6 @@
   animation: none;
 }
 
-@keyframes focusDigitRoll {
-  0% {
-    opacity: 0.45;
-    transform: translateY(-4px);
-    filter: blur(1px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
 @keyframes focusColonPulse {
   0%, 100% {
     opacity: 0.58;
@@ -134,10 +72,10 @@
 
 /* Action Controls: Equal height (38px), capsule geometry, strict hierarchy */
 .focus-actions {
+  grid-area: 1 / 2;
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
 }
 
 .focus-btn-primary,
@@ -365,7 +303,7 @@
   background: rgba(15, 23, 42, 0.3);
 }
 
-/* Optical specular thumb indicator */
+/* Selected minute */
 .focus-ruler-thumb {
   position: absolute;
   bottom: 0;
@@ -376,63 +314,20 @@
   border-radius: 999px;
   background: #ffffff;
   pointer-events: none;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.22),
-    0 0 8px rgba(255, 255, 255, 0.42);
   transition:
     left 0.26s cubic-bezier(0.22, 1, 0.36, 1),
     height 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s ease;
+    width 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .focus-tab-view.is-dragging .focus-ruler-thumb {
   transition: height 0.12s ease, width 0.12s ease;
   width: 4px;
   height: 28px;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 0 12px rgba(255, 255, 255, 0.58);
-}
-
-.focus-tab-view.is-final-minute .focus-ruler-thumb {
-  animation: focusThumbPulse 1.6s ease-in-out infinite;
-}
-
-@keyframes focusThumbPulse {
-  0%, 100% {
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.2),
-      0 0 7px rgba(255, 255, 255, 0.36);
-  }
-  50% {
-    box-shadow:
-      0 0 0 2px rgba(255, 255, 255, 0.32),
-      0 0 14px rgba(255, 255, 255, 0.65);
-  }
 }
 
 .focus-tab-view.is-light .focus-ruler-thumb {
   background: #0f172a;
-  box-shadow: 0 0 6px rgba(15, 23, 42, 0.24);
-}
-
-/* Soft vertical light beam rising subtly from thumb */
-.focus-ruler-thumb::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 100%;
-  width: 1px;
-  height: 14px;
-  transform: translateX(-50%);
-  background: linear-gradient(to top, rgba(255, 255, 255, 0.34), transparent);
-  opacity: 0.65;
-  pointer-events: none;
-}
-
-.focus-tab-view.is-light .focus-ruler-thumb::after {
-  background: linear-gradient(to top, rgba(15, 23, 42, 0.24), transparent);
 }
 
 /* Ruler numeric labels */
@@ -448,6 +343,11 @@
 }
 
 .focus-ruler-labels span {
+  /* Match tick centers regardless of the number of digits. */
+  display: flex;
+  justify-content: center;
+  flex: 0 0 1px;
+  min-width: 0;
   transition: color 0.18s ease;
 }
 
@@ -459,23 +359,66 @@
   color: rgba(255, 255, 255, 0.9);
 }
 
-.focus-tab-view.is-light .focus-ruler-labels {
-  color: rgba(15, 23, 42, 0.36);
+.focus-tab-view.is-light .focus-ruler-labels,
+:root[data-theme="light"] .focus-tab-view .focus-ruler-labels {
+  color: rgba(15, 23, 42, 0.52);
 }
 
-.focus-tab-view.is-light .focus-ruler-labels span.is-active {
-  color: rgba(15, 23, 42, 0.66);
+.focus-tab-view.is-light .focus-ruler-labels span.is-active,
+:root[data-theme="light"] .focus-tab-view .focus-ruler-labels span.is-active {
+  color: rgba(15, 23, 42, 0.76);
 }
 
-.focus-tab-view.is-light .focus-ruler-labels span.is-nearest {
+.focus-tab-view.is-light .focus-ruler-labels span.is-nearest,
+:root[data-theme="light"] .focus-tab-view .focus-ruler-labels span.is-nearest {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-ruler-tick.is-active .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.44);
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-ruler-tick.mid .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.34);
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-ruler-tick.major .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.48);
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-ruler-tick.major.is-active .focus-ruler-tick-line {
+  background: rgba(15, 23, 42, 0.88);
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-ruler-thumb {
+  background: #0f172a;
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-btn-primary {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-btn-chip,
+:root[data-theme="light"] .focus-tab-view .focus-btn-icon {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: rgba(15, 23, 42, 0.84);
+}
+
+:root[data-theme="light"] .focus-tab-view .focus-btn-chip:hover,
+:root[data-theme="light"] .focus-tab-view .focus-btn-icon:hover {
+  background: rgba(255, 255, 255, 0.84);
   color: #0f172a;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .focus-tab-view::before,
-  .focus-tab-view .hero-clock.focus-size .hero-clock-digit.is-tick-in,
-  .focus-tab-view.is-final-minute .hero-clock.focus-size .hero-clock-colon,
-  .focus-tab-view.is-final-minute .focus-ruler-thumb {
+  .focus-tab-view.is-final-minute .hero-clock.focus-size .hero-clock-colon {
     animation: none !important;
   }
 }

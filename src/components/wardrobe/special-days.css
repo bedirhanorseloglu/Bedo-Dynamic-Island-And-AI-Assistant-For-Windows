@@ -1,0 +1,44 @@
+.season-collection h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.season-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  animation: closet-enter .24s ease-out;
+}
+.closet .season-grid button:not(.settings-switch) {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  border-radius: 16px;
+  padding: 10px 12px 10px 0;
+  min-height: 88px;
+  gap: 5px;
+  background: radial-gradient(ellipse 105px 85px at 34px 45%, var(--wash), transparent),
+    linear-gradient(165deg, var(--shine), transparent), var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.closet .season-grid button:not(.settings-switch):hover { background-color: var(--hover); transform: translateY(-2px); }
+.season-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.season-grid button:not(.settings-switch)[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.season-grid button > svg { color: var(--accent); margin-left: auto; flex: none; }
+.season-grid small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 520;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+@container closet (max-width: 775px) {
+  .season-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container closet (max-width: 510px) {
+  .season-collection .season-grid:has(> button) { grid-template-columns: 1fr; }
+}

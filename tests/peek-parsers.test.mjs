@@ -488,3 +488,22 @@ test('evaluatePeek returns null on plain prose, empty input, >3 lines, and >300 
   assert.equal(evaluatePeek('100\n200\n300\n400'), null);
   assert.equal(evaluatePeek('10 + 20 ' + 'a'.repeat(305)), null);
 });
+
+test('selection artifacts, spaced thousands and distinct gold coins', () => {
+  const options = { fxData: SAMPLE_FX };
+  assert.equal(evaluatePeek('\u200e1\u202f250 USD.', options).meta.amount, 1250);
+  assert.equal(evaluatePeek('1 cumhuriyet altını', options), null);
+  const fxData = { ...SAMPLE_FX, goldToTry: { ...SAMPLE_FX.goldToTry, CUMHURIYET_ALTINI: 21500 } };
+  assert.equal(evaluatePeek('1 cumhuriyet altını', { fxData }).meta.convertedValue, 21500);
+});
+
+test('Turkish lira selections use the same conversion as TL, including browser whitespace', () => {
+  const options = { fxData: SAMPLE_FX };
+  const reference = evaluatePeek('16000 TL', options);
+  for (const input of ['16000 Türk Lirası', '16.000 TÜRK LİRASI', '16 000 Türk\u00a0Lirası', '16000 lira', 'Turkish Lira 16000', '16000 Turk Lirasi']) {
+    assert.equal(evaluatePeek(input, { allowPendingFx: true })?.needsFx, true, input);
+    assert.equal(evaluatePeek(input, options)?.title, reference.title, input);
+  }
+  assert.equal(evaluatePeek('100 USD kaç Türk Lirası?', options).title, evaluatePeek('100 USD', options).title);
+  assert.equal(evaluatePeek('16000 Türk Lirası ödendi', options), null);
+});

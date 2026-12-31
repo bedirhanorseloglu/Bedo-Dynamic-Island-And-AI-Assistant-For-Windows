@@ -61,6 +61,13 @@ function stripPySources(dir) {
 }
 
 function main() {
+  // Both packaging entry points come through here. Keep the review HTML outside the installer.
+  const { version } = require('../package.json');
+  const reviewPath = path.join(ROOT, 'build', 'previews', `Bedo-${version}.html`);
+  const options = { cwd: ROOT, stdio: 'inherit' };
+  execFileSync(process.execPath, ['--test', 'tests/release-preview.test.mjs'], options);
+  execFileSync(process.execPath, ['scripts/preview-release.mjs', version, reviewPath], options);
+
   console.log('[prepare-release] Cleaning staging directory...');
   fs.rmSync(STAGE_ROOT, { recursive: true, force: true });
   fs.mkdirSync(STAGE_ELECTRON, { recursive: true });
@@ -73,7 +80,7 @@ function main() {
     if (/\.log$/i.test(name) || /^test-.*\.cjs$/i.test(name)) continue;
     const srcPath = path.join(ELECTRON_SRC, name);
     const dstPath = path.join(STAGE_ELECTRON, name);
-    if (/\.(cjs|js)$/i.test(name)) {
+    if (/\.(cjs|js|mjs)$/i.test(name)) {
       const code = fs.readFileSync(srcPath, 'utf8');
       const result = esbuild.transformSync(code, {
         loader: 'js',

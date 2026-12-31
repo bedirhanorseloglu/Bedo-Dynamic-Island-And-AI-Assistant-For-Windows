@@ -1,7 +1,7 @@
 /* Modular CSS entry point — preserves exact cascade order */
-@import './styles\settings/01-layout-and-hero.css';
-@import './styles\settings/02-controls-and-cards.css';
-@import './styles\settings/03-notifications-and-agents.css';
-@import './styles\settings/04-wardrobe-and-clock.css';
-@import './styles\settings/05-ai-and-integrations.css';
-@import './styles\settings/06-updates-and-misc.css';
+@import './styles/settings/01-layout-and-hero.css';
+@import './styles/settings/02-controls-and-cards.css';
+@import './styles/settings/03-notifications-and-agents.css';
+@import './styles/settings/04-wardrobe-and-clock.css';
+@import './styles/settings/05-ai-and-integrations.css';
+@import './styles/settings/06-updates-and-misc.css';

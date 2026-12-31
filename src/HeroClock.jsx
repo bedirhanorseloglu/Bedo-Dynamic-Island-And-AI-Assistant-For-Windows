@@ -12,6 +12,7 @@ import {
 } from './components/clock/heroClockLayout.mjs';
 import { useI18n } from './i18n';
 import './components/clock/hero-clock.css';
+import { useClockTick } from './components/clock/useClockTick';
 export { CLOCK_FONT_FAMILIES };
 
 export default function HeroClock({
@@ -26,6 +27,7 @@ export default function HeroClock({
   dimPrefixCount = 0,
   colonMuted = false,
   animateDigits = false,
+  animateClockChanges = false,
 }) {
   const { t } = useI18n();
   const chars = timeStr.split('');
@@ -51,9 +53,11 @@ export default function HeroClock({
     timeStr,
   });
   const tokens = buildClockRenderTokens(timeStr, { useProportionalGroups });
+  const clockRef = useClockTick(animateClockChanges ? timeStr : null, useProportionalGroups);
 
   return (
     <div
+      ref={clockRef}
       className={`hero-clock ${size === 'focus' ? 'focus-size' : ''} ${
         isDottedMono ? 'dotted-mono' : ''
       } ${useProportionalGroups ? 'is-proportional' : ''}`.trim()}
@@ -76,6 +80,10 @@ export default function HeroClock({
         '--clock-weight': font.weight || 600,
         '--clock-digit-gap': font.digitGap || '-0.035em',
         '--clock-colon-gap': font.colonGap || '0.055em',
+        '--colon-dot-w': font.colonDots.width,
+        '--colon-dot-h': font.colonDots.height,
+        '--colon-dot-gap': font.colonDots.gap,
+        '--colon-dot-radius': font.colonDots.radius,
         '--clock-colon-offset-y': font.colonOffsetY || '0em',
         '--clock-scale-adjust': scaleAdjust,
         '--clock-base-size': `${heroFontSizePx}px`,

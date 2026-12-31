@@ -1,0 +1,136 @@
+.bedo-v2-shell.is-top {
+  --ink: var(--twocode-text-primary, white);
+  --accent: #a6d9ff;
+  --message-fill: #ffffff12;
+  --message-edge: #ffffff17;
+}
+
+:root[data-theme="light"] .bedo-v2-shell.is-top {
+  --ink: #181923;
+  --accent: #0063a8;
+  --message-fill: #1429450b;
+  --message-edge: #14294512;
+}
+
+.bedo-v2-shell.is-top .bedo-v2-stage-main {
+  container-type: inline-size;
+}
+
+.bedo-v2-shell.is-top .bedo-v2-feed {
+  padding: 4px 3px;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.bedo-v2-shell.is-top .bedo-v2-user-pill {
+  align-self: flex-end;
+  flex: 0 1 auto;
+  max-width: 86%;
+  max-height: 45%;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 16px 16px 5px 16px;
+  background: var(--message-fill);
+  box-shadow: inset 0 0 0 1px var(--message-edge);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.42;
+  letter-spacing: -.01em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  align-items: flex-start;
+}
+.bedo-v2-shell.is-top .bedo-v2-user-pill:only-child { max-height: 100%; }
+.bedo-v2-shell.is-top .conversation-author {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.bedo-v2-shell.is-top .bedo-v2-user-pill p {
+  padding: 6px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  min-width: 0;
+}
+.bedo-v2-shell.is-top .bedo-v2-reply-scroll {
+  color: var(--ink);
+  padding: 0 7px;
+  mask-image: none;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.bedo-v2-shell.is-top .bedo-v2-reply-scroll .robo-markdown {
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: -.01em;
+}
+.bedo-v2-shell.is-top button:focus-visible { outline: 2px solid var(--accent); }
+.conversation-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 33px;
+}
+.conversation-wave i {
+  width: 3px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--accent);
+}
+.conversation-wave[data-active="true"] i {
+  transition: transform 115ms ease-out;
+}
+.bedo-v2-reply-scroll[data-moving="true"] > :is(.conversation-wave,.bedo-v2-reply-stream-wrap,.conversation-research) {
+  animation: bedo-response-enter 230ms cubic-bezier(.22,1,.36,1);
+}
+@keyframes bedo-response-enter {
+  from { opacity: .35; translate: 0 3px; }
+}
+.bedo-v2-reply-scroll[data-moving="false"] .is-streaming .robo-markdown :is(p,li)::after {
+  animation: none;
+}
+@container (max-width: 365px) {
+  .bedo-v2-shell.is-top .bedo-v2-controls { gap: 0; padding: 0; }
+  .bedo-v2-shell.is-top .bedo-v2-orb-bar { gap: 3px; }
+  .bedo-v2-shell.is-top .bedo-top-wave { display: none; }
+}
+
+.conversation-research {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bedo-v2-shell.has-cam .bedo-v2-stage-main {
+  display: grid;
+  grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.has-cam .bedo-v2-top-row { grid-area: 1 / 1 / 2 / -1; }
+.has-cam .bedo-v2-composer { grid-area: 3 / 1 / 4 / -1; min-width: 0; }
+.has-cam .bedo-v2-feed { grid-area: 2 / 2; min-width: 0; }
+.has-cam .bedo-v2-cam-frame {
+  grid-area: 2 / 1;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  background: var(--message-fill);
+  color: var(--ink);
+  font-size: 11px;
+  text-align: center;
+}
+.has-cam .bedo-v2-stage-main:not(:has(.bedo-v2-feed)) .bedo-v2-cam-frame {
+  grid-column: 1 / -1;
+  width: min(100%, 250px);
+  justify-self: center;
+}
+.has-cam .bedo-v2-cam-img { position: absolute; inset: 0; }
+.has-cam .bedo-v2-cam-close:focus-visible { opacity: 1; transform: none; }
+.has-cam .bedo-v2-cam-badge { letter-spacing: .01em; font-size: 10px; }
+.has-cam .bedo-v2-cam-frame .bedo-progress { flex-direction: column; font-size: 11px; }

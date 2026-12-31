@@ -1,0 +1,44 @@
+.mode-timer .layer-expanded .topbar-center .robo-prop-focus-visor::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mode-timer .layer-expanded.is-visible:has(.focus-tab-view.is-running)
+    .topbar-center:not(.is-emitting-notif, .is-receiving-notif, .is-viewing-notif)
+    .robo-eyes-wrap.focus-arc {
+    animation: focus-nod 420ms ease-in-out;
+  }
+
+  .mode-timer .layer-expanded.is-visible:has(.focus-tab-view.is-running)
+    .topbar-center .robo-prop-focus-visor::after {
+    animation: focus-visor-light 540ms 80ms ease-in-out both;
+  }
+
+  .focus-tab-view .focus-actions :is(.focus-btn-chip, .focus-btn-icon, .focus-btn-primary svg) {
+    animation: focus-action-in 220ms cubic-bezier(.22, .8, .25, 1);
+  }
+}
+
+@keyframes focus-nod {
+  40% { translate: 0 2px; scale: 1.02 .96; }
+  75% { translate: 0 -.5px; }
+}
+
+@keyframes focus-visor-light {
+  from { translate: 0 0; }
+  to { translate: 42px 0; }
+}
+
+@keyframes focus-action-in {
+  from { opacity: 0; scale: .92; translate: 0 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-timer .topbar-center .robo-eyes-wrap.focus-arc .robo-eye {
+    animation: none;
+  }
+
+  .focus-tab-view :is(.focus-ruler-thumb, .focus-actions button, .focus-ruler-tick-line) {
+    transition: none;
+  }
+}

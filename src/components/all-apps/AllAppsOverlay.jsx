@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   FileText,
   Music2,
@@ -16,6 +15,7 @@ import {
   ALL_APPS_PER_PAGE,
   BUILT_IN_APP_SPECS,
   filterAppItems,
+  filterForKey,
   formatCalendarBadge,
   paginateAppItems,
 } from '../../all-apps/allAppsState.mjs';
@@ -37,6 +37,7 @@ const FILTER_LABEL_KEY_MAP = {
 };
 
 export default function AllAppsOverlay({
+  interactive = true,
   shortcuts = [],
   activeTab,
   currentMedia,
@@ -121,7 +122,9 @@ export default function AllAppsOverlay({
   );
 
   useEffect(() => {
+    if (!interactive) return;
     const onKeyDown = (event) => {
+      if (event.defaultPrevented) return;
       const tag = event.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -144,7 +147,7 @@ export default function AllAppsOverlay({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goPage, onClose, safePage, totalPages]);
+  }, [interactive, goPage, onClose, safePage, totalPages]);
 
   const handleWheel = useCallback(
     (event) => {
@@ -176,14 +179,11 @@ export default function AllAppsOverlay({
       onClick={() => onDismissMenu?.()}
     >
       <div className="all-apps-stage-wrap" onWheel={handleWheel}>
-        <div className="all-apps-stage">
+        <div className="all-apps-stage" style={{ '--page-direction': dir }}>
           {isEmptyPinned ? (
-            <motion.div
+            <div
               key="all-apps-empty-pinned"
               className="all-apps-empty"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               <span className="all-apps-empty-icon" aria-hidden="true">
                 <Plus size={18} strokeWidth={2} />
@@ -203,17 +203,11 @@ export default function AllAppsOverlay({
                 <Plus size={12} strokeWidth={2.4} />
                 <span>{t('allApps.emptyPinnedAction')}</span>
               </button>
-            </motion.div>
+            </div>
           ) : (
-            <AnimatePresence mode="wait" custom={dir}>
-              <motion.div
+              <div
                 key={`${filter}-${safePage}`}
                 className="all-apps-grid"
-                custom={dir}
-                initial={{ opacity: 0, x: dir * 26 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -dir * 26 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
                 {pageItems.map((item) => {
                   const isCurrentTab = Boolean(item.tabId && item.tabId === activeTab);
@@ -291,8 +285,7 @@ export default function AllAppsOverlay({
                     </button>
                   );
                 })}
-              </motion.div>
-            </AnimatePresence>
+              </div>
           )}
         </div>
       </div>
@@ -303,8 +296,10 @@ export default function AllAppsOverlay({
         <div
           className="all-apps-segmented"
           role="tablist"
+          style={{ '--filter-index': ALL_APPS_FILTERS.indexOf(filter) }}
           aria-label={t('allApps.title')}
         >
+          <span className="all-apps-segmented-thumb" aria-hidden="true" />
           {ALL_APPS_FILTERS.map((key) => {
             const active = filter === key;
             return (
@@ -313,17 +308,18 @@ export default function AllAppsOverlay({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                onKeyDown={(event) => {
+                  const next = filterForKey(key, event.key);
+                  if (!next) return;
+                  event.preventDefault();
+                  const tabs = event.currentTarget.parentElement.querySelectorAll('[role="tab"]');
+                  tabs[ALL_APPS_FILTERS.indexOf(next)]?.focus();
+                  handleFilterChange(next);
+                }}
                 className={`all-apps-segmented-btn ${active ? 'is-active' : ''}`}
                 onClick={() => handleFilterChange(key)}
               >
-                {active && (
-                  <motion.span
-                    layoutId="all-apps-filter-thumb"
-                    className="all-apps-segmented-thumb"
-                    transition={{ type: 'spring', stiffness: 520, damping: 36 }}
-                    aria-hidden="true"
-                  />
-                )}
                 <span className="all-apps-segmented-text">
                   {t(FILTER_LABEL_KEY_MAP[key])}
                   {key === 'pinned' && pinnedCount > 0 && (

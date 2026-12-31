@@ -1,0 +1,57 @@
+/* Keep the opening light on the layer so cycling cards won't replay it. */
+@media (prefers-reduced-motion: no-preference) {
+  .notch-morph-shell:is([data-motion="toast-in"], [data-motion="toast-out"]) {
+    transition: width 260ms cubic-bezier(.25,.85,.25,1),
+      height 250ms cubic-bezier(.25,.75,.25,1),
+      border-radius 250ms ease-out, box-shadow 220ms ease-out,
+      background-color 220ms ease-out;
+  }
+
+  .notch-morph-shell[data-motion="toast-in"] > .layer-notif-toast.is-visible {
+    transition: opacity 150ms ease-out 70ms, visibility 0s;
+  }
+
+  .notch-morph-shell[data-motion="toast-out"] > .layer-notif-toast {
+    transition: opacity 75ms ease-in, visibility 0s 75ms;
+  }
+
+  .notch-morph-shell[data-motion="toast-out"] > .morph-layer.is-visible {
+    transition: opacity 140ms ease-out 90ms, visibility 0s;
+  }
+
+  .layer-notif-toast.is-visible .notif-toast-hero {
+    animation: toast-icon-settle 260ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+
+  .layer-notif-toast.is-visible .notif-toast-ambient {
+    transform-origin: center bottom;
+    animation: toast-light-settle 480ms ease-out backwards;
+  }
+
+  .layer-notif-toast.is-visible .notif-front-controls {
+    animation: toast-controls-in 140ms ease-out 110ms backwards;
+  }
+}
+
+@keyframes toast-icon-settle {
+  from { transform: scale(.95); }
+  to { transform: none; }
+}
+
+@keyframes toast-light-settle {
+  from { opacity: .35; transform: scaleY(.55); }
+  48% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes toast-controls-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch-morph-shell.state-notif-toast,
+  .notch-morph-shell.state-notif-toast:active {
+    transition: opacity .1s ease;
+    transform: scale(var(--island-scale, 1)) translateZ(0);
+  }
+}

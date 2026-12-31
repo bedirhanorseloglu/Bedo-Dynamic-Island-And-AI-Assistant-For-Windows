@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Camera,
   CameraOff,
@@ -32,6 +32,7 @@ import {
   getNextZoomIndex,
   sanitizeMirrorPrefs,
 } from '../../mirror/mirrorState.mjs';
+import { nextCameraId, waitForMirrorFrame } from '../../mirror/firstFrame.mjs';
 import './mirror.css';
 
 function loadSavedPrefs() {
@@ -67,6 +68,7 @@ function errorKeyForCode(code) {
 
 export default function MirrorStudio({ onClose, soundEnabled = true, roboAppearance }) {
   const { t } = useI18n();
+  const reduced = useReducedMotion();
   const resolvedBedo = useMemo(() => resolveRoboAppearance(roboAppearance), [roboAppearance]);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -79,12 +81,11 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
   const [isFrozen, setIsFrozen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [videoDevices, setVideoDevices] = useState([]);
-  const [deviceIndex, setDeviceIndex] = useState(0);
+  const [activeDeviceId, setActiveDeviceId] = useState(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [shutterFlash, setShutterFlash] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
-  const activeDeviceId = videoDevices[deviceIndex]?.deviceId || null;
 
   const updatePrefs = useCallback((updater) => {
     setPrefs((prev) => {
@@ -115,8 +116,6 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
   // Initialize camera stream & enumerate video devices
   useEffect(() => {
     let active = true;
-    let markedLive = false;
-    let readyFallbackTimer = null;
     let frameReadyCleanup = null;
 
     setCameraState('connecting');
@@ -128,20 +127,6 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
       setErrorCode('unavailable');
       return undefined;
     }
-
-    const markLive = () => {
-      if (!active || markedLive) return;
-      markedLive = true;
-      if (readyFallbackTimer) {
-        clearTimeout(readyFallbackTimer);
-        readyFallbackTimer = null;
-      }
-      if (frameReadyCleanup) {
-        frameReadyCleanup();
-        frameReadyCleanup = null;
-      }
-      setCameraState('live');
-    };
 
     const videoConstraints = activeDeviceId
       ? {
@@ -164,28 +149,17 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
         }
         streamRef.current = stream;
         const videoEl = videoRef.current;
-        if (videoEl) {
-          videoEl.srcObject = stream;
-          const playPromise = videoEl.play?.();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {});
-          }
-
-          if (videoEl.readyState >= 2) {
-            markLive();
-          } else {
-            const onReady = () => markLive();
-            videoEl.addEventListener('loadeddata', onReady, { once: true });
-            videoEl.addEventListener('playing', onReady, { once: true });
-            frameReadyCleanup = () => {
-              videoEl.removeEventListener('loadeddata', onReady);
-              videoEl.removeEventListener('playing', onReady);
-            };
-            readyFallbackTimer = setTimeout(markLive, 900);
-          }
-        } else {
-          markLive();
-        }
+        const unavailable = () => {
+          if (!active) return;
+          stopStream();
+          setErrorCode('unavailable');
+          setCameraState('error');
+        };
+        if (!videoEl) return unavailable();
+        videoEl.srcObject = stream;
+        frameReadyCleanup = waitForMirrorFrame(videoEl, () => {
+          if (active) setCameraState('live');
+        }, unavailable);
 
         // Enumerate devices after permission is granted so labels/IDs are populated
         navigator.mediaDevices
@@ -205,14 +179,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
 
     return () => {
       active = false;
-      if (readyFallbackTimer) {
-        clearTimeout(readyFallbackTimer);
-        readyFallbackTimer = null;
-      }
-      if (frameReadyCleanup) {
-        frameReadyCleanup();
-        frameReadyCleanup = null;
-      }
+      frameReadyCleanup?.();
       stopStream();
     };
   }, [activeDeviceId, retryNonce, stopStream]);
@@ -267,8 +234,9 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
   const handleSwitchCamera = useCallback(() => {
     if (videoDevices.length <= 1) return;
     playRoboSound('tap', soundEnabled);
-    setDeviceIndex((prev) => (prev + 1) % videoDevices.length);
-  }, [soundEnabled, videoDevices.length]);
+    const current = streamRef.current?.getVideoTracks()[0]?.getSettings().deviceId;
+    setActiveDeviceId(nextCameraId(videoDevices, current || activeDeviceId));
+  }, [activeDeviceId, soundEnabled, videoDevices]);
 
   const handleRetry = useCallback(() => {
     playRoboSound('tap', soundEnabled);
@@ -399,9 +367,9 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
         '--mirror-ring-color': activeLight.color,
         '--mirror-ring-alpha': activeLight.glowAlpha,
       }}
-      initial={{ opacity: 0, scale: 0.985 }}
+      initial={reduced ? false : { opacity: 0, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -432,7 +400,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: reduced ? 0 : 0.18 }}
             aria-hidden="true"
           >
             <span className="mirror-grid-line is-v1" />
@@ -446,13 +414,13 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
 
       {/* Optical Shutter Flash */}
       <AnimatePresence>
-        {shutterFlash && (
+        {shutterFlash && !reduced && (
           <motion.div
             className="mirror-studio-flash"
             initial={{ opacity: 0.9 }}
             animate={{ opacity: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
+            transition={{ duration: reduced ? 0 : 0.22, ease: 'easeOut' }}
             aria-hidden="true"
           />
         )}
@@ -465,41 +433,27 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
             className="mirror-studio-state is-connecting"
             style={{
               ...resolvedBedo.cssVars,
-              '--mirror-bedo-eye': resolvedBedo.eyeColorHex,
-              '--mirror-bedo-rgb': resolvedBedo.bodyRgb,
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 1.03 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: reduced ? 0 : -8, scale: reduced ? 1 : .94 }}
+            transition={{ duration: reduced ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
             role="status"
             aria-live="polite"
           >
-            <div className="mirror-glass-sheen" aria-hidden="true" />
-            <div className="mirror-connecting-stack">
-              <div className="mirror-bedo-orb-wrap" aria-hidden="true">
-                <span className="mirror-bedo-orb-bloom" />
-                <div className="mirror-bedo-glass-orb">
-                  <span className="mirror-bedo-orb-specular" />
-                  <span className="mirror-bedo-orb-rim" />
-                  <div className="mirror-bedo-orb-face">
-                    <RoboEyes
-                      mood="normal"
-                      active={true}
-                      trackCursor={false}
-                      blinkingEnabled={roboAppearance?.blinkingEnabled !== false}
-                      outfit={resolvedBedo.outfit}
-                      seasonalOutfits={resolvedBedo.seasonalOutfits}
-                      countryCode={roboAppearance?.countryCode || 'AUTO'}
-                      size="normal"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className="mirror-bedo-status-pill">
-                <span className="mirror-bedo-status-text">{t('mirror.status.connecting')}</span>
-              </div>
+            <div className="mirror-focus-frame" aria-hidden="true">
+              <RoboEyes
+                mood="normal"
+                active={!reduced}
+                trackCursor={false}
+                blinkingEnabled={false}
+                outfit={resolvedBedo.outfit}
+                seasonalOutfits={resolvedBedo.seasonalOutfits}
+                countryCode={roboAppearance?.countryCode || 'AUTO'}
+                size="normal"
+              />
             </div>
+            <span className="mirror-ready-label">{t('mirror.status.connecting')}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -512,7 +466,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduced ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="mirror-error-emblem" aria-hidden="true">
               <CameraOff size={18} strokeWidth={1.8} />
@@ -524,8 +478,8 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
             <motion.button
               type="button"
               className="mirror-retry-pill"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={reduced ? undefined : { scale: 1.03 }}
+              whileTap={reduced ? undefined : { scale: 0.97 }}
               onClick={handleRetry}
             >
               <RefreshCw size={12} strokeWidth={2.2} />
@@ -554,7 +508,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               initial={{ opacity: 0, y: -6, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.96 }}
-              transition={{ duration: 0.18 }}
+              transition={{ duration: reduced ? 0 : 0.18 }}
             >
               <Check size={12} strokeWidth={2.5} />
               <span>{toastMessage}</span>
@@ -568,7 +522,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16 }}
+                transition={{ duration: reduced ? 0 : 0.16 }}
               >
                 {activeLook.id !== 'natural' && <span>{t(activeLook.labelKey)}</span>}
                 {ringLightActive && <span>{t(activeLight.labelKey)}</span>}
@@ -588,7 +542,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               <motion.button
                 type="button"
                 className={`mirror-dock-chip ${prefs.zoomIndex > 0 ? 'is-active' : ''}`}
-                whileTap={{ scale: 0.93 }}
+                whileTap={reduced ? undefined : { scale: 0.93 }}
                 onClick={handleCycleZoom}
                 title={`${t('mirror.action.zoom')} (Z)`}
                 aria-label={t('mirror.action.zoom')}
@@ -600,7 +554,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               <motion.button
                 type="button"
                 className={`mirror-dock-chip mirror-look-chip ${activeLook.id !== 'natural' ? 'is-active' : ''}`}
-                whileTap={{ scale: 0.93 }}
+                whileTap={reduced ? undefined : { scale: 0.93 }}
                 onClick={handleCycleLook}
                 title={t('mirror.action.look')}
                 aria-label={t('mirror.action.look')}
@@ -620,7 +574,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
                 type="button"
                 className={`mirror-dock-icon ${ringLightActive ? 'is-active is-light-on' : ''}`}
                 style={ringLightActive ? { '--dock-accent': activeLight.color } : undefined}
-                whileTap={{ scale: 0.91 }}
+                whileTap={reduced ? undefined : { scale: 0.91 }}
                 onClick={handleCycleLight}
                 title={`${t('mirror.action.light')}: ${t(activeLight.labelKey)} (L)`}
                 aria-label={t('mirror.action.light')}
@@ -633,7 +587,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               <motion.button
                 type="button"
                 className={`mirror-dock-icon ${!prefs.mirrored ? 'is-active' : ''}`}
-                whileTap={{ scale: 0.91 }}
+                whileTap={reduced ? undefined : { scale: 0.91 }}
                 onClick={handleToggleFlip}
                 title={`${prefs.mirrored ? t('mirror.action.flipMirrored') : t('mirror.action.flipTrue')} (F)`}
                 aria-label={prefs.mirrored ? t('mirror.action.flipMirrored') : t('mirror.action.flipTrue')}
@@ -646,7 +600,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               <motion.button
                 type="button"
                 className={`mirror-dock-icon ${prefs.showGrid ? 'is-active' : ''}`}
-                whileTap={{ scale: 0.91 }}
+                whileTap={reduced ? undefined : { scale: 0.91 }}
                 onClick={handleToggleGrid}
                 title={`${t('mirror.action.grid')} (G)`}
                 aria-label={t('mirror.action.grid')}
@@ -659,7 +613,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               <motion.button
                 type="button"
                 className={`mirror-dock-icon ${isFrozen ? 'is-active is-frozen' : ''}`}
-                whileTap={{ scale: 0.91 }}
+                whileTap={reduced ? undefined : { scale: 0.91 }}
                 onClick={handleToggleFreeze}
                 title={`${isFrozen ? t('mirror.action.resume') : t('mirror.action.freeze')} (Space)`}
                 aria-label={isFrozen ? t('mirror.action.resume') : t('mirror.action.freeze')}
@@ -672,7 +626,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
               <motion.button
                 type="button"
                 className="mirror-dock-icon is-shutter"
-                whileTap={{ scale: 0.88 }}
+                whileTap={reduced ? undefined : { scale: 0.88 }}
                 onClick={handleCaptureSnapshot}
                 title={t('mirror.action.capture')}
                 aria-label={t('mirror.action.capture')}
@@ -685,7 +639,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
                 <motion.button
                   type="button"
                   className="mirror-dock-icon"
-                  whileTap={{ scale: 0.91 }}
+                  whileTap={reduced ? undefined : { scale: 0.91 }}
                   onClick={handleSwitchCamera}
                   title={t('mirror.action.switchCamera')}
                   aria-label={t('mirror.action.switchCamera')}
@@ -702,7 +656,7 @@ export default function MirrorStudio({ onClose, soundEnabled = true, roboAppeara
           <motion.button
             type="button"
             className="mirror-dock-close"
-            whileTap={{ scale: 0.91 }}
+            whileTap={reduced ? undefined : { scale: 0.91 }}
             onClick={() => {
               playRoboSound('tap', soundEnabled);
               onClose?.();

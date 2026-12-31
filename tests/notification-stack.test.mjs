@@ -100,8 +100,9 @@ test('computeNotifStackLayout calculates single, collapsed peek, expanded fan-ou
     isExpandedStack: false,
     islandStyle: 'Attached',
   });
-  assert.equal(collapsed2.stackHeight, 12);
-  assert.equal(collapsed2.totalHitHeight, 78);
+  assert.equal(collapsed2.visibleTrailingCount, 0);
+  assert.equal(collapsed2.stackHeight, 0);
+  assert.equal(collapsed2.totalHitHeight, 64);
   assert.equal(collapsed2.overflowCount, 0);
 
   const collapsed3Floating = computeNotifStackLayout({
@@ -111,8 +112,8 @@ test('computeNotifStackLayout calculates single, collapsed peek, expanded fan-ou
     isExpandedStack: false,
     islandStyle: 'Floating',
   });
-  assert.equal(collapsed3Floating.stackHeight, 21);
-  assert.equal(collapsed3Floating.totalHitHeight, 60 + 21 + 8 + 6);
+  assert.equal(collapsed3Floating.stackHeight, 0);
+  assert.equal(collapsed3Floating.totalHitHeight, 60 + 8 + 4);
 
   const expanded2 = computeNotifStackLayout({
     count: 2,

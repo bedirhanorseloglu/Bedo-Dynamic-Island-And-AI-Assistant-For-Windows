@@ -1,0 +1,48 @@
+.dock-tabs .dock-liquid-bubble {
+  transition: opacity 110ms ease-out;
+  box-sizing: border-box;
+  overflow: hidden;
+  will-change: auto;
+}
+
+.dock-tabs .dock-liquid-bubble::before {
+  content: '';
+  position: absolute;
+  inset: 0 12% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #fff9, transparent);
+}
+
+.dock-tabs .dock-tab-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.dock-tabs .dock-tab-btn > svg {
+  flex: none;
+  pointer-events: none;
+}
+
+.dock-tabs .dock-tab-label {
+  letter-spacing: .035em;
+  margin: 0;
+  white-space: nowrap;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock-tabs .dock-tab-label {
+    animation: dock-label-in 165ms ease-out 55ms backwards;
+  }
+  .dock-tab-btn > svg { transition: scale 140ms ease-out; }
+  .dock-tab-btn:active > svg { scale: .9; }
+}
+
+@keyframes dock-label-in {
+  from { opacity: 0; translate: 0 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-tabs .dock-liquid-bubble,
+  .dock-tabs .dock-tab-btn { transition: none; }
+}

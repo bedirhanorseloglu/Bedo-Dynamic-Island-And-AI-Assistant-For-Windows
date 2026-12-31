@@ -24,19 +24,19 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--notif-panel-hex, #38bdf8) 14%, rgba(255, 255, 255, 0.14));
+  border: 1px solid color-mix(in srgb, var(--notif-panel-hex, #38bdf8) 14%, rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))));
   border-radius: 22px;
   color: #f7f7fb;
   background:
-    linear-gradient(to top, rgba(var(--notif-panel-rgb, 110, 142, 185), 0.06) 0%, transparent 50%),
-    linear-gradient(180deg, rgba(20, 23, 31, 0.9) 0%, rgba(11, 13, 18, 0.94) 100%);
+    linear-gradient(to top, rgba(var(--notif-panel-rgb, 110, 142, 185), calc(0.06 * var(--glass-density, 1))) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(20, 23, 31, calc(0.9 * var(--glass-density, 1))) 0%, rgba(11, 13, 18, calc(0.94 * var(--glass-density, 1))) 100%);
   box-shadow: 
-    0 22px 60px rgba(0, 0, 0, 0.72),
-    0 4px 16px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 0 28px rgba(var(--notif-panel-rgb, 56, 189, 248), 0.07);
-  backdrop-filter: blur(12px) saturate(135%);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
+    0 22px 60px rgba(0, 0, 0, calc(0.72 * var(--glass-density, 1))),
+    0 4px 16px rgba(0, 0, 0, calc(0.38 * var(--glass-density, 1))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1))),
+    0 0 28px rgba(var(--notif-panel-rgb, 56, 189, 248), calc(0.07 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(12px * var(--glass-density, 1))) saturate(calc(100% + 35% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(12px * var(--glass-density, 1))) saturate(calc(100% + 35% * var(--glass-density, 1)));
   animation: notifPanelIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   isolation: isolate;
   user-select: none;
@@ -198,11 +198,11 @@
   width: 100%;
   padding: 9px 10px 9px 9px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, calc(0.09 * var(--glass-density, 1)));
   background: 
-    linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.018) 100%),
-    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), 0.045) 0%, transparent 72%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    linear-gradient(135deg, rgba(255, 255, 255, calc(0.05 * var(--glass-density, 1))) 0%, rgba(255, 255, 255, calc(0.018 * var(--glass-density, 1))) 100%),
+    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), calc(0.045 * var(--glass-density, 1))) 0%, transparent 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.08 * var(--glass-density, 1)));
   color: inherit;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               background 0.2s ease,
@@ -437,17 +437,17 @@
   max-height: inherit;
   padding: 11px 13px;
   border-radius: 15px;
-  border: 1px solid color-mix(in srgb, var(--notif-accent-hex, #38bdf8) 38%, rgba(255, 255, 255, 0.16));
+  border: 1px solid color-mix(in srgb, var(--notif-accent-hex, #38bdf8) 38%, rgba(255, 255, 255, calc(0.16 * var(--glass-density, 1))));
   background:
-    linear-gradient(135deg, rgba(28, 32, 44, 0.92) 0%, rgba(12, 14, 20, 0.96) 100%),
-    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), 0.12) 0%, transparent 75%);
+    linear-gradient(135deg, rgba(28, 32, 44, calc(0.92 * var(--glass-density, 1))) 0%, rgba(12, 14, 20, calc(0.96 * var(--glass-density, 1))) 100%),
+    linear-gradient(90deg, rgba(var(--notif-accent-rgb, 56, 189, 248), calc(0.12 * var(--glass-density, 1))) 0%, transparent 75%);
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.72),
-    0 4px 14px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 0 24px rgba(var(--notif-accent-rgb, 56, 189, 248), 0.16);
-  backdrop-filter: blur(12px) saturate(135%);
-  -webkit-backdrop-filter: blur(12px) saturate(135%);
+    0 18px 44px rgba(0, 0, 0, calc(0.72 * var(--glass-density, 1))),
+    0 4px 14px rgba(0, 0, 0, calc(0.4 * var(--glass-density, 1))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1))),
+    0 0 24px rgba(var(--notif-accent-rgb, 56, 189, 248), calc(0.16 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(12px * var(--glass-density, 1))) saturate(calc(100% + 35% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(12px * var(--glass-density, 1))) saturate(calc(100% + 35% * var(--glass-density, 1)));
   color: #f7f7fb;
   overflow: hidden;
   font-family: var(--font-family-body, var(--font-family-ui, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif));
@@ -790,12 +790,11 @@
   inset: 0;
   background:
     radial-gradient(ellipse 92% 90% at 50% 115%,
-      rgba(var(--notif-accent-rgb, 110, 142, 185), 0.22) 0%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.22 * var(--glass-density, 1))) 0%,
       transparent 72%);
   pointer-events: none;
-  animation: notifAmbientBreathe 4.5s ease-in-out infinite alternate;
   z-index: 0;
-  opacity: 0.9;
+  opacity: 1;
 }
 
 @keyframes notifAmbientBreathe {
@@ -814,18 +813,6 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  animation: notifHeroIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-
-@keyframes notifHeroIn {
-  from {
-    opacity: 0;
-    transform: scale(0.8) translateX(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateX(0);
-  }
 }
 
 .notif-toast-main {
@@ -1226,10 +1213,10 @@
   gap: 7px;
   padding: 10px 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .09);
+  border: 1px solid rgba(255, 255, 255, calc(.09 * var(--glass-density, 1)));
   border-radius: 15px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .018));
-  box-shadow: inset 0 1px rgba(255, 255, 255, .025);
+  background: linear-gradient(145deg, rgba(255, 255, 255, calc(.045 * var(--glass-density, 1))), rgba(255, 255, 255, calc(.018 * var(--glass-density, 1))));
+  box-shadow: inset 0 1px rgba(255, 255, 255, calc(.025 * var(--glass-density, 1)));
 }
 
 .robo-answer-card.is-loading {

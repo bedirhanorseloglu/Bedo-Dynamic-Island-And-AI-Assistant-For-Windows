@@ -6,6 +6,7 @@ import {
   CLOCK_DEFAULT_PREFERENCES,
   formatActiveTabSummary,
   getNextClockFontIndex,
+  getPickerIndex,
   isClockCustomized,
   normalizeCustomizerTab,
   resolveClockColorSelection,
@@ -183,4 +184,13 @@ test('formatActiveTabSummary formats localized summaries in Turkish and English'
     }),
     '12-hour'
   );
+});
+
+test('picker navigation handles boundaries and leaves unrelated keys alone', () => {
+  assert.equal(getPickerIndex('Home', 2, 4), 0);
+  assert.equal(getPickerIndex('End', 0, 4), 3);
+  assert.equal(getPickerIndex('ArrowLeft', 0, 6), 5);
+  assert.equal(getPickerIndex('ArrowRight', 1, 2), 0);
+  assert.equal(getPickerIndex('Tab', 0, 4), null);
+  assert.equal(getPickerIndex('End', 0, 0), null);
 });

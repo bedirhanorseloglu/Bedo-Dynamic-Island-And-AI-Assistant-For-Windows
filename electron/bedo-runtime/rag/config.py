@@ -180,6 +180,13 @@ class RagConfig:
             serper=_pick_str(("BEDO_SERPER_API_KEY", "SERPER_API_KEY"), "serper_api_key"),
         )
 
+        # Voice tool calls should use the selected account for grading and synthesis.
+        voice_provider = env.get("BEDO_VOICE_PROVIDER")
+        if voice_provider in ("openai", "claude"):
+            keys = ProviderKeys(openai=keys.openai if voice_provider == "openai" else "",
+                                anthropic=keys.anthropic if voice_provider == "claude" else "",
+                                tavily=keys.tavily, serper=keys.serper)
+
         resolved_index_dir = index_dir or Path(
             _pick_str(("BEDO_RAG_INDEX_DIR",), "rag_index_dir", str(app_data / "rag_index"))
         )

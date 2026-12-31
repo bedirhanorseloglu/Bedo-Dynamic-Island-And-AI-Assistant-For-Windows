@@ -148,6 +148,7 @@ async function ensurePythonRuntimeBackground(userDataDir, onStatus) {
 
       const corePkgs = [
         'google-genai',
+        'websockets>=14',
         'pyaudio',
         'psutil',
         'Pillow',

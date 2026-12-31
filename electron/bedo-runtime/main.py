@@ -8,7 +8,8 @@ macOS surumunden tam ozellik paritesiyle portlanmistir.
 from __future__ import annotations
 
 import asyncio
-from collections import deque
+from voice_turn import VoiceTurn
+from voice_sessions import VoiceSession, connect_voice
 import datetime
 import math
 import struct
@@ -21,7 +22,6 @@ from pathlib import Path
 from typing import Any
 
 import pyaudio  # type: ignore[reportMissingModuleSource]
-from google import genai  # type: ignore[reportMissingImports]
 from google.genai import types  # type: ignore[reportMissingImports]
 
 from app_config import get_app_config_value
@@ -33,7 +33,6 @@ from memory.memory_manager import (
     search_memory,
     remember_conversation_turn,
 )
-from audio_clean import PitchPreservingTimeScaler, RealTimeSpeechDenoiser
 
 # ── Paths ───────────────────────────────────────────────────────────────────
 BASE_DIR        = Path(__file__).resolve().parent
@@ -177,10 +176,20 @@ FORMAT           = pyaudio.paInt16
 CHANNELS         = 1
 SEND_SAMPLE_RATE = 16000
 RECV_SAMPLE_RATE = 24000
-PLAYBACK_SPEED   = 1.16
+PLAYBACK_SPEED   = 1.0
 PLAYBACK_RATE    = RECV_SAMPLE_RATE
 CHUNK_SIZE       = 960  # 60ms @ 16kHz (RNNoise 160-örnek ve WebRTC VAD 480-örnek ile tam hizalı)
-pya              = pyaudio.PyAudio()
+_pya_lock        = threading.Lock()
+_pya_instance: pyaudio.PyAudio | None = None
+
+
+def _get_pyaudio() -> pyaudio.PyAudio:
+    global _pya_instance
+    if _pya_instance is None:
+        with _pya_lock:
+            if _pya_instance is None:
+                _pya_instance = pyaudio.PyAudio()
+    return _pya_instance
 
 # ── Tool tanımları — paylaşılan modülden ────────────────────────────────────
 from tool_defs import TOOL_DECLARATIONS
@@ -199,7 +208,7 @@ def load_system_prompt() -> str:
     except Exception:
         return (
             "Sen Bedo'sun — Windows'ta çalışan kişisel AI asistanı. "
-            "Türkçe konuş. Kısa ve net yanıtlar ver. "
+            "Doğal Türkçeyle konuş. Kullanıcı araya girerse dur, dinle ve son söylediğine yanıt ver. "
             "Araçları kullanarak görevleri tamamla, asla taklit etme."
         )
 
@@ -208,7 +217,7 @@ class JarvisLive:
     def __init__(self, ui: Any):
         self.ui             = ui
         self.session        = None
-        self.audio_in_queue = None
+        self.voice          = VoiceTurn()
         self.out_queue      = None
         self._loop          = None
         self._is_speaking   = False
@@ -250,6 +259,8 @@ class JarvisLive:
             self._stop_music()
 
     def _on_webcam_toggle_ui(self, activate: bool):
+        if activate and os.getenv("BEDO_VOICE_PROVIDER", "gemini") != "gemini":
+            return
         if activate:
             status = self._webcam_streamer.start()
             self.ui.set_webcam_active(status == "ok" or status == "already_active")
@@ -298,19 +309,11 @@ class JarvisLive:
 
         fut.add_done_callback(_on_text_done)
 
-    async def _interrupt_audio(self):
-        try:
-            if self.audio_in_queue:
-                while not self.audio_in_queue.empty():
-                    try:
-                        self.audio_in_queue.get_nowait()
-                    except Exception:
-                        break
-            if self.session:
-                await self.session.send_realtime_input(audio_stream_end=True)
-            self.set_speaking(False)
-        except Exception:
-            pass
+    def _interrupt_audio(self, *, server=False):
+        self.voice.interrupt(server=server)
+        if not server and isinstance(self.session, VoiceSession):
+            self.session.cancel()
+        self.set_speaking(False)
 
     def _stop_music(self):
         proc = self._music_proc
@@ -434,9 +437,11 @@ class JarvisLive:
             system_instruction="\n".join(parts),
             tools=[{"google_search": {}}, {"function_declarations": TOOL_DECLARATIONS}],
             realtime_input_config=types.RealtimeInputConfig(
+                activity_handling=types.ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
                 automatic_activity_detection=types.AutomaticActivityDetection(
+                    prefix_padding_ms=180,
                     end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
-                    silence_duration_ms=450,
+                    silence_duration_ms=600,
                 )
             ),
             speech_config=types.SpeechConfig(
@@ -777,6 +782,7 @@ class JarvisLive:
                         args.get("query", ""),
                         str(args.get("scope", "all") or "all"),
                         detail=str(args.get("detail", "concise") or "concise"),
+                        allow_web_fallback=False,
                     ),
                 )
                 result = r or "Yerel belgelerde sonuç bulunamadı."
@@ -887,7 +893,10 @@ class JarvisLive:
         except Exception:
             vad = None
 
+        from audio_clean import RealTimeSpeechDenoiser
+
         denoiser = RealTimeSpeechDenoiser(sample_rate=SEND_SAMPLE_RATE)
+        pya = await asyncio.to_thread(_get_pyaudio)
 
         stream = await asyncio.to_thread(
             pya.open,
@@ -896,10 +905,8 @@ class JarvisLive:
             frames_per_buffer=CHUNK_SIZE,
         )
         self._mic_released.clear()
-        speech_hangover_until = 0.0
-        frame_bytes = 960  # 30ms @ 16kHz 16-bit mono
-        pre_roll: deque[bytes] = deque(maxlen=2)  # ~120ms ön tampon (ilk hece/ünsüz kaybını önler)
-        was_sending_speech = False
+        frame_bytes = 960
+        mic_open = False
         try:
             while not self._paused:
                 raw_data = await asyncio.to_thread(
@@ -913,7 +920,8 @@ class JarvisLive:
                     if hasattr(self.ui, "is_effectively_muted")
                     else self.ui.muted
                 )
-                if not jarvis_speaking and not effectively_muted and not self._paused:
+                if not effectively_muted and not self._paused:
+                    mic_open = True
                     data, rnnoise_prob = denoiser.process(raw_data)
                     if hasattr(self.ui, "update_mic_level"):
                         count = len(data) // 2
@@ -931,27 +939,15 @@ class JarvisLive:
                     elif not denoiser.enabled and vad is None:
                         has_speech = True
 
-                    now_m = time.monotonic()
-                    if has_speech:
-                        speech_hangover_until = now_m + 0.34
-                    elif now_m <= speech_hangover_until:
-                        has_speech = True
-
-                    if has_speech:
-                        if not was_sending_speech and pre_roll:
-                            for pr in pre_roll:
-                                await self.out_queue.put({"data": pr, "mime_type": "audio/pcm"})
-                            pre_roll.clear()
-                        was_sending_speech = True
-                        await self.out_queue.put({"data": data, "mime_type": "audio/pcm"})
-                    else:
-                        was_sending_speech = False
-                        pre_roll.append(data)
-                        # Gemini Live sunucu VAD'sinin konuşma bitişini algılaması için saf dijital sessizlik gönder
-                        await self.out_queue.put({"data": b"\x00" * len(data), "mime_type": "audio/pcm"})
-                elif was_sending_speech:
-                    was_sending_speech = False
-                    pre_roll.clear()
+                    cut, frames = self.voice.capture(
+                        raw_data, data, has_speech, jarvis_speaking, time.monotonic())
+                    if cut:
+                        self._interrupt_audio()
+                    for frame in frames:
+                        await self.out_queue.put({"data": frame, "mime_type": "audio/pcm"})
+                elif mic_open:
+                    mic_open = False
+                    self.voice.reset_input()
                     await self.out_queue.put({"audio_stream_end": True})
         except Exception as e:
             print(f"[JARVIS] ❌ Mikrofon: {e}")
@@ -970,33 +966,29 @@ class JarvisLive:
     async def _receive_audio(self):
         print("[JARVIS] 👂 Alım başladı")
         out_buf, in_buf = [], []
+        generation = self.voice.generation
         output_noise = False
         output_noise_samples = []
         try:
             while True:
                 async for response in self.session.receive():
-                    if response.data:
-                        self.audio_in_queue.put_nowait(response.data)
+                    sc = response.server_content
+                    interrupted = getattr(sc, "interrupted", False)
+                    local_cut = generation != self.voice.generation
+                    if local_cut or (interrupted and not self.voice.discard):
+                        out_buf = []
+                        in_buf = []
+                        output_noise = False
+                        output_noise_samples = []
+                    if interrupted:
+                        self._interrupt_audio(server=True)
+                    elif response.data:
+                        self.voice.enqueue(response.data)
+                    generation = self.voice.generation
 
-                    if response.server_content:
-                        sc = response.server_content
-
-                        if getattr(sc, "interrupted", False):
-                            if self.audio_in_queue:
-                                while not self.audio_in_queue.empty():
-                                    try:
-                                        self.audio_in_queue.get_nowait()
-                                    except Exception:
-                                        break
-                                self.audio_in_queue.put_nowait(None)
-                            out_buf = []
-                            in_buf = []
-                            output_noise = False
-                            output_noise_samples = []
-                            self.set_speaking(False)
-
-                        if sc.output_transcription and sc.output_transcription.text:
-                            self.set_speaking(True)
+                    if sc:
+                        accept_output = not interrupted and not self.voice.discard
+                        if accept_output and sc.output_transcription and sc.output_transcription.text:
                             raw_txt = sc.output_transcription.text
                             if raw_txt:
                                 txt, had_noise = self._clean_transcript_text(raw_txt, preserve_edges=True)
@@ -1012,7 +1004,7 @@ class JarvisLive:
                                             self.ui.update_assistant_transcript(live_out, final=False)
 
                         # Fallback: capture non-thought text parts if model_turn emits written text
-                        if getattr(sc, "model_turn", None) and getattr(sc.model_turn, "parts", None):
+                        if accept_output and getattr(sc, "model_turn", None) and getattr(sc.model_turn, "parts", None):
                             for part in sc.model_turn.parts:
                                 if getattr(part, "thought", False):
                                     continue
@@ -1044,9 +1036,7 @@ class JarvisLive:
                                                 self.ui.update_user_transcript(live_in, final=False)
 
                         if sc.turn_complete:
-                            # Sentinel: ses kuyrugundaki tum chunk'lar calindiktan
-                            # sonra SPEAKING -> LISTENING gecisi yapilsin (yanki onlenir).
-                            self.audio_in_queue.put_nowait(None)
+                            self.voice.complete()
 
                             full_in = re.sub(r"\s+", " ", "".join(in_buf)).strip()
                             if full_in:
@@ -1116,37 +1106,35 @@ class JarvisLive:
 
     async def _play_audio(self):
         print("[JARVIS] 🔊 Ses çalma başladı")
+        from audio_clean import PitchPreservingTimeScaler
+
         scaler = PitchPreservingTimeScaler(
             speed=PLAYBACK_SPEED,
             sample_rate=RECV_SAMPLE_RATE,
         )
+        pya = await asyncio.to_thread(_get_pyaudio)
         stream = await asyncio.to_thread(
             pya.open,
             format=FORMAT, channels=CHANNELS,
-            rate=PLAYBACK_RATE, output=True,
+            rate=PLAYBACK_RATE, output=True, frames_per_buffer=480,
         )
+        generation = self.voice.generation
         try:
             while True:
-                chunk = await self.audio_in_queue.get()
-                if chunk is None:
-                    # turn_complete sentinel — kalan tamponu çal, dinlemeye geç
-                    tail = scaler.flush()
-                    if tail:
-                        vol = float(getattr(self.ui, "speaker_volume", 1.0))
-                        spk_muted = bool(getattr(self.ui, "speaker_muted", False))
-                        out = self._apply_speaker_gain(tail, vol, spk_muted)
-                        if out:
-                            await asyncio.to_thread(stream.write, out)
-                    self.set_speaking(False)
-                    continue
-                self.set_speaking(True)
-                scaled = scaler.process(chunk)
+                chunk = await self.voice.queue.get()
+                if generation != self.voice.generation:
+                    scaler.reset()
+                    generation = self.voice.generation
+                if chunk is not None:
+                    self.set_speaking(True)
+                scaled = scaler.flush() if chunk is None else scaler.process(chunk)
                 if scaled:
                     vol = float(getattr(self.ui, "speaker_volume", 1.0))
                     spk_muted = bool(getattr(self.ui, "speaker_muted", False))
                     out = self._apply_speaker_gain(scaled, vol, spk_muted)
-                    if out:
-                        await asyncio.to_thread(stream.write, out)
+                    await self.voice.write(stream, out, time.monotonic)
+                if chunk is None:
+                    self.set_speaking(False)
         except Exception as e:
             print(f"[JARVIS] ❌ Ses: {e}")
             raise
@@ -1182,18 +1170,18 @@ class JarvisLive:
                 # Client'ı her bağlanışta yeniden oluştur ve anahtarı tazeden oku.
                 # Böylece yeni girilen API anahtarı anında geçerli olur; ilk
                 # deneme başarısız olsa bile otomatik tekrar (3sn) kendini onarır.
-                client = genai.Client(
-                    api_key=get_api_key(),
-                    http_options={"api_version": "v1alpha"}
-                )
                 print("[JARVIS] 🔌 Bağlanıyor...")
                 self.ui.set_state("INITIALISING")
+                if hasattr(self.ui, "set_init_stage"):
+                    self.ui.set_init_stage("loading_memory")
                 config = self._build_config()
 
-                async with client.aio.live.connect(model=LIVE_MODEL, config=config) as session:
+                if hasattr(self.ui, "set_init_stage"):
+                    self.ui.set_init_stage("connecting")
+                async with connect_voice(self, config, get_api_key(), LIVE_MODEL) as session:
                     self.session        = session
                     self._loop          = asyncio.get_running_loop()
-                    self.audio_in_queue = asyncio.Queue()
+                    self.voice          = VoiceTurn()
                     self.out_queue      = asyncio.Queue(maxsize=10)
 
                     print("[JARVIS] ✅ Bağlandı.")
@@ -1214,12 +1202,13 @@ class JarvisLive:
                     tasks = [
                         asyncio.create_task(self._send_realtime()),
                         asyncio.create_task(self._listen_audio()),
-                        asyncio.create_task(self._receive_audio()),
+                        asyncio.create_task(session.run() if isinstance(session, VoiceSession) else self._receive_audio()),
                         asyncio.create_task(self._play_audio()),
-                        asyncio.create_task(self._stream_webcam_frames()),
-                        asyncio.create_task(self._update_ui_webcam_preview()),
                         asyncio.create_task(self._pause_event.wait()),
                     ]
+                    if not isinstance(session, VoiceSession):
+                        tasks.extend([asyncio.create_task(self._stream_webcam_frames()),
+                                      asyncio.create_task(self._update_ui_webcam_preview())])
                     try:
                         done, pending_tasks = await asyncio.wait(
                             tasks, return_when=asyncio.FIRST_COMPLETED
@@ -1252,6 +1241,8 @@ class JarvisLive:
                 # "hatalı anahtar" göstermeyip kısa aralıkla otomatik tekrar dene.
                 if connect_attempts <= 3:
                     self.ui.set_state("INITIALISING")
+                    if hasattr(self.ui, "set_init_stage"):
+                        self.ui.set_init_stage("retrying", attempt=connect_attempts, max_attempts=3)
                     print(f"[JARVIS] 🔄 Bağlanmayı tekrar deniyor ({connect_attempts}/3)...")
                     await asyncio.sleep(2)
                 else:

@@ -1,0 +1,106 @@
+.layer-battery {
+  --power-color: #ff7067;
+  --power-ink: #101419;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: #fafafa;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.layer-battery.is-charging { --power-color: #50df88; }
+[data-theme="light"] .layer-battery { --power-color: #b6231e; --power-ink: #fff; color: #14161d; }
+[data-theme="light"] .layer-battery.is-charging { --power-color: #08763c; }
+
+.power-cell {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 24px;
+  margin-right: 4px;
+  border: 1.5px solid var(--power-color);
+  border-radius: 7px;
+}
+
+.power-cell::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 3px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.5px;
+  height: 8px;
+  border-radius: 0 3px 3px 0;
+  background: var(--power-color);
+}
+
+.power-percent {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  font: 700 11.5px/1 var(--font-family-number);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clip both the fill and its contrasting text without scaling the digits. */
+.power-cell-fill {
+  color: var(--power-ink);
+  background: var(--power-color);
+  clip-path: inset(0 calc(100% - var(--power-level)) 0 0 round 4px);
+}
+
+.power-copy {
+  display: grid;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.power-headline {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+.power-detail {
+  color: color-mix(in srgb, currentColor 74%, transparent);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 450;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .layer-battery.is-visible {
+    animation: power-reveal 230ms cubic-bezier(.22, 1, .36, 1) 40ms backwards;
+  }
+
+  .layer-battery.is-charging .power-cell-fill {
+    animation: power-fill 540ms cubic-bezier(.22, 1, .36, 1) 90ms backwards;
+  }
+
+  .layer-battery.is-low .power-cell {
+    animation: power-emphasis 480ms ease-out 100ms backwards;
+  }
+}
+
+@keyframes power-reveal {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+@keyframes power-fill {
+  from { clip-path: inset(0 100% 0 0 round 4px); }
+}
+
+@keyframes power-emphasis {
+  45% { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch-morph-shell.state-battery { transition: none; }
+}

@@ -1,6 +1,8 @@
 import React from 'react';
 import { MicOff, X } from 'lucide-react';
-import RoboEyes from '../RoboEyes';
+import BedoVoiceFace from './bedo/BedoVoiceFace';
+import { BedoTopStateWave } from './bedo/BedoReadyStage';
+import { isBedoInitialising, resolveBedoInitStage } from '../bedo/initStageState.mjs';
 
 const STATE_META = {
   INITIALISING: { label: 'Hazırlanıyor', tone: 'listening' },
@@ -17,6 +19,7 @@ export default function BedoIslandOverlay({
   roboReaction,
   outfit = 'None',
   seasonalOutfits = false,
+  countryCode = 'AUTO',
   blinkingEnabled = true,
   userTranscript,
   reply,
@@ -28,9 +31,16 @@ export default function BedoIslandOverlay({
   const paused = Boolean(status?.paused);
   const muted = Boolean(status?.muted);
   const jarvisState = status?.jarvisState || 'LISTENING';
+  const isInitialising = isBedoInitialising(status);
+  const initStageInfo = isInitialising ? resolveBedoInitStage(status, 'tr') : null;
   const meta = paused
     ? { label: 'Uyku', tone: 'sleeping' }
-    : STATE_META[jarvisState] || STATE_META.LISTENING;
+    : isInitialising && initStageInfo
+      ? { label: initStageInfo.label, tone: 'listening' }
+      : STATE_META[jarvisState] || STATE_META.LISTENING;
+
+  const voiceMode = !paused && isInitialising ? 'initialising' : meta.tone;
+  const micLive = !muted && voiceMode === 'listening';
 
   const tooltip =
     jarvisState === 'SPEAKING' && reply
@@ -53,15 +63,18 @@ export default function BedoIslandOverlay({
     >
       <div className="bedo-inline-left">
         <span className="bedo-inline-lens">
-          <RoboEyes
-            mood={paused ? 'sleepy' : roboMood}
+          <BedoVoiceFace
+            mode={voiceMode}
+            micLive={micLive}
+            mood={roboMood}
             reaction={roboReaction}
             micLevel={micLevel}
-            showMouth={true}
+            showMouth={false}
             size="mini"
             trackCursor={false}
             outfit={outfit}
             seasonalOutfits={seasonalOutfits}
+            countryCode={countryCode}
             blinkingEnabled={blinkingEnabled}
             active={active}
           />
@@ -74,18 +87,10 @@ export default function BedoIslandOverlay({
       </div>
 
       <div className="bedo-inline-right">
-        {!paused && !muted ? (
-          <span className="bedo-island-eq is-apple-bars" aria-hidden="true">
-            {[0.08, 0.2, 0.36, 0.55, 0.72].map((t, i) => (
-              <i
-                key={i}
-                className={micLevel >= t ? 'is-lit' : ''}
-                style={{
-                  height: `${Math.min(13, Math.max(3, Math.round(3 + micLevel * (8 + (i % 2) * 3))))}px`,
-                }}
-              />
-            ))}
-          </span>
+        {voiceMode === 'initialising' ? (
+          <span className="bedo-wake-mini-spinner" aria-hidden="true" />
+        ) : micLive || voiceMode === 'speaking' || voiceMode === 'thinking' ? (
+          <BedoTopStateWave auraMode={voiceMode} isMicLive={micLive} micLevel={micLevel} documentVisible={active} />
         ) : (
           <MicOff size={11} style={{ opacity: 0.6 }} />
         )}

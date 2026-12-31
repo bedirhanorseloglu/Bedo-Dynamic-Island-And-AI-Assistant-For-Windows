@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
+import { toastExitMotion } from '../../notifications/toastMotion.mjs';
 import { X } from 'lucide-react';
 import {
   STACK_CARD_GAP,
@@ -18,9 +19,8 @@ const STACK_SPRING = {
 function DepthCard({
   item,
   trailingIndex,
-  isExpandedStack,
   primaryHeight,
-  isFloating,
+  reduced,
   langCode,
   t,
   resolveBrand,
@@ -37,60 +37,29 @@ function DepthCard({
   const rawSub = String(presentation.subtitle || item.body || '').trim();
   const hasSub = Boolean(rawSub && rawSub !== title && rawSub !== presentation.app);
 
-  const collapsedOffsets = [
-    { y: primaryHeight - 44, scale: 0.945, opacity: 0.94, filter: 'brightness(0.76)', zIndex: 2 },
-    { y: primaryHeight - 35, scale: 0.89, opacity: 0.74, filter: 'brightness(0.56)', zIndex: 1 },
-  ];
-
-  const targetPose = isExpandedStack
-    ? {
-        y: primaryHeight + 8 + trailingIndex * (STACK_CARD_HEIGHT + STACK_CARD_GAP),
-        scale: 1,
-        opacity: 1,
-        filter: 'brightness(1)',
-        zIndex: 3 - trailingIndex,
-      }
-    : collapsedOffsets[trailingIndex] || collapsedOffsets[1];
-
-  const cardRadius = isExpandedStack
-    ? 18
-    : isFloating
-      ? 20
-      : '0 0 22px 22px';
+  const present = useIsPresent();
+  const y = primaryHeight + 8 + trailingIndex * (STACK_CARD_HEIGHT + STACK_CARD_GAP);
 
   return (
     <motion.div
       layout={false}
-      className={`notif-depth-card ${isExpandedStack ? 'is-expanded' : 'is-collapsed'} is-depth-${trailingIndex + 1}`}
+      className="notif-depth-card is-expanded"
       style={{
         '--card-accent-rgb': accent?.rgb || '110, 142, 185',
         '--card-accent-hex': accent?.hex || '#94a3b8',
-        borderRadius: cardRadius,
-        zIndex: targetPose.zIndex,
+        pointerEvents: present ? undefined : "none",
+        zIndex: 3 - trailingIndex,
       }}
       role="button"
-      tabIndex={isExpandedStack ? 0 : -1}
+      inert={!present}
+      tabIndex={present ? 0 : -1}
       aria-label={t('notif.openAppNotifAria', { app: item.app || t('notif.appFallback') })}
-      initial={{
-        opacity: 0.35,
-        y: Math.max(0, primaryHeight - 56),
-        scale: 0.985,
-        filter: 'brightness(0.92)',
-      }}
-      animate={{
-        opacity: targetPose.opacity,
-        y: targetPose.y,
-        scale: targetPose.scale,
-        filter: targetPose.filter,
-      }}
-      exit={{
-        opacity: 0,
-        scale: 0.88,
-        y: targetPose.y - 10,
-        transition: { duration: 0.18, ease: [0.32, 0, 0.2, 1] },
-      }}
-      transition={STACK_SPRING}
-      drag={isExpandedStack ? 'x' : false}
+      initial={{ opacity: 0, y: reduced ? y : y - 6 }}
+      animate={{ opacity: 1, x: 0, y, scale: 1 }}
+      variants={{ leave: removedId => toastExitMotion(removedId === item.id, reduced) }}
+      exit="leave"
+      transition={reduced ? { duration: 0.08 } : STACK_SPRING}
+      drag="x"
       dragElastic={0.28}
       dragSnapToOrigin
       onDragStart={() => {
@@ -112,6 +81,7 @@ function DepthCard({
         onOpenNotification?.(item);
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();
@@ -129,20 +99,24 @@ function DepthCard({
         </div>
       </div>
 
-      {isExpandedStack && (
-        <button
-          type="button"
-          className="notif-dismiss-orb"
-          aria-label={t('notif.dismissAria')}
-          title={t('notif.dismissAria')}
-          onClick={(event) => {
-            event.stopPropagation();
-            onDismissNotification?.(item.id);
-          }}
-        >
-          <X size={12} strokeWidth={2.4} />
-        </button>
-      )}
+      <button
+        type="button"
+        className="notif-dismiss-orb"
+        aria-label={t('notif.dismissAria')}
+        title={t('notif.dismissAria')}
+        onPointerDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onDismissNotification?.(item.id);
+        }}
+      >
+        <X size={12} strokeWidth={2.4} />
+      </button>
     </motion.div>
   );
 }
@@ -150,6 +124,7 @@ function DepthCard({
 export default function NotifDepthStack({
   visible = false,
   items = [],
+  dismissedId = null,
   primaryWidth = 396,
   primaryHeight = 60,
   islandScale = 1,
@@ -166,19 +141,20 @@ export default function NotifDepthStack({
   onDismissNotification,
   onOpenHistory,
 }) {
-  if (!visible || items.length <= 1) return null;
+  const reduced = useReducedMotion();
+  if (!visible) return null;
 
-  const trailingItems = items.slice(1, 3);
+  const trailingItems = isExpandedStack && items.length > 1 ? items.slice(1, 3) : [];
   const overflowCount = Math.max(0, items.length - 3);
   const isFloating = islandStyle === 'Floating';
+  const hasTrailing = trailingItems.length > 0;
 
   const expandedSpanHeight =
     primaryHeight +
     8 +
     trailingItems.length * (STACK_CARD_HEIGHT + STACK_CARD_GAP) +
     (overflowCount > 0 ? STACK_FOOTER_HEIGHT + 8 : 0);
-  const collapsedSpanHeight = primaryHeight + (trailingItems.length >= 2 ? 21 : 12);
-  const bridgeHeight = (isExpandedStack ? expandedSpanHeight : collapsedSpanHeight) + 12;
+  const bridgeHeight = expandedSpanHeight + 4;
 
   return (
     <div
@@ -187,25 +163,30 @@ export default function NotifDepthStack({
         width: `${primaryWidth}px`,
         '--island-scale': islandScale,
       }}
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
+      onMouseEnter={() => {
+        if (hasTrailing) onHoverChange?.(true);
+      }}
+      onMouseLeave={() => {
+        if (hasTrailing) onHoverChange?.(false);
+      }}
     >
       <div className="notif-depth-stack-wrap">
-        <div
-          className="notif-depth-hover-bridge"
-          style={{ height: `${bridgeHeight}px` }}
-          aria-hidden="true"
-        />
+        {hasTrailing && (
+          <div
+            className="notif-depth-hover-bridge"
+            style={{ height: `${bridgeHeight}px` }}
+            aria-hidden="true"
+          />
+        )}
 
-        <AnimatePresence initial={false}>
+        <AnimatePresence custom={dismissedId}>
           {trailingItems.map((item, idx) => (
             <DepthCard
               key={item.id || `depth-${idx}`}
               item={item}
               trailingIndex={idx}
-              isExpandedStack={isExpandedStack}
+              reduced={reduced}
               primaryHeight={primaryHeight}
-              isFloating={isFloating}
               langCode={langCode}
               t={t}
               resolveBrand={resolveBrand}
@@ -224,7 +205,7 @@ export default function NotifDepthStack({
               initial={{ opacity: 0, y: primaryHeight + 2 * (STACK_CARD_HEIGHT + STACK_CARD_GAP) - 4 }}
               animate={{ opacity: 1, y: primaryHeight + 8 + 2 * (STACK_CARD_HEIGHT + STACK_CARD_GAP) }}
               exit={{ opacity: 0, y: primaryHeight + 2 * (STACK_CARD_HEIGHT + STACK_CARD_GAP) - 4 }}
-              transition={STACK_SPRING}
+              transition={reduced ? { duration: 0 } : STACK_SPRING}
               style={{ zIndex: 4 }}
             >
               <button

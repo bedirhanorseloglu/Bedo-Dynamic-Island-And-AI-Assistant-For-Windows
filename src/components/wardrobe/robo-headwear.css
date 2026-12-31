@@ -50,14 +50,18 @@
 }
 
 /* Precision idle notch height per outfit category (no shrink, no clipping) */
-.notch-morph-shell.state-idle:has(.idle-outfit-tall) {
-  height: 28px;
-  border-radius: 0 0 14px 14px;
+.notch-morph-shell.state-idle:has(.layer-idle .idle-outfit-tall) {
+  --idle-face-height: 28px;
+  height: var(--idle-face-height);
 }
 
-.notch-morph-shell.state-idle:has(.idle-outfit-collar) {
-  height: 25px;
-  border-radius: 0 0 12.5px 12.5px;
+.notch-morph-shell.state-idle:has(.layer-idle .idle-outfit-collar) {
+  --idle-face-height: 25px;
+  height: var(--idle-face-height);
+}
+
+.notch-morph-shell.style-attached.state-idle:has(.layer-idle :is(.idle-outfit-tall, .idle-outfit-collar)) {
+  border-radius: 0 0 calc(var(--idle-face-height) / 2) calc(var(--idle-face-height) / 2);
 }
 
 .layer-idle .idle-eyes-center {

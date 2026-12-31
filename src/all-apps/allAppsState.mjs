@@ -73,6 +73,16 @@ export function normalizeAppsFilter(filter) {
   return ALL_APPS_FILTERS.includes(filter) ? filter : 'all';
 }
 
+export function filterForKey(filter, key) {
+  const index = ALL_APPS_FILTERS.indexOf(normalizeAppsFilter(filter));
+  const count = ALL_APPS_FILTERS.length;
+  if (key === 'Home') return ALL_APPS_FILTERS[0];
+  if (key === 'End') return ALL_APPS_FILTERS[count - 1];
+  if (key === 'ArrowLeft') return ALL_APPS_FILTERS[(index + count - 1) % count];
+  if (key === 'ArrowRight') return ALL_APPS_FILTERS[(index + 1) % count];
+  return null;
+}
+
 export function filterAppItems({ builtInItems = [], shortcutItems = [], filter = 'all' } = {}) {
   const normalized = normalizeAppsFilter(filter);
   const safeBuiltIn = Array.isArray(builtInItems) ? builtInItems : [];

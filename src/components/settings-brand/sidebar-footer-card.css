@@ -1,0 +1,222 @@
+/* ==========================================================================
+   BEDO SETTINGS — APPLE-STYLE SIDEBAR FOOTER CARD
+   Cohesive companion to SidebarBrandHeader with personalized Bedo squircle,
+   single-line status metadata, and animated spring theme toggle.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  .sfc-theme-icon { animation: settings-theme-turn 220ms ease-out; }
+  .sfc-card.is-active .sfc-avatar-tile { animation: settings-bedo-nod 340ms ease-in-out; }
+}
+@keyframes settings-theme-turn {
+  from { rotate: -32deg; scale: .82; }
+}
+@keyframes settings-bedo-nod {
+  38% { translate: 0 2px; rotate: -4deg; }
+  75% { translate: 0 -1px; }
+}
+
+.sfc-wrap {
+  padding: 10px 2px 2px;
+}
+
+.sfc-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 16px;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.022) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 8px 22px rgba(0, 0, 0, 0.22);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.sfc-card:hover {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(255, 255, 255, 0.035) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.sfc-card.is-active {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.105) 0%,
+    rgba(255, 255, 255, 0.045) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.sfc-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sfc-avatar-tile {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(24, 27, 36, 0.96) 0%, rgba(10, 11, 15, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 4px 12px rgba(0, 0, 0, 0.36);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sfc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sfc-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sfc-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sfc-online-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.65);
+  flex-shrink: 0;
+}
+
+.sfc-sub {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.sfc-theme-btn {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.sfc-theme-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.sfc-theme-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Liquid Glass Light Theme Overrides ───────────────────────────────────── */
+:root[data-theme="light"] .sfc-card {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(241, 245, 252, 0.56) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 6px 18px rgba(15, 23, 42, 0.06),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .sfc-card:hover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="light"] .sfc-card.is-active {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+:root[data-theme="light"] .sfc-avatar-tile {
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 12px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .sfc-name {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .sfc-online-dot {
+  background: #059669;
+  box-shadow: 0 0 6px rgba(5, 150, 105, 0.4);
+}
+
+:root[data-theme="light"] .sfc-sub {
+  color: rgba(15, 23, 42, 0.52);
+}
+
+:root[data-theme="light"] .sfc-theme-btn {
+  background: rgba(15, 23, 42, 0.055);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: rgba(15, 23, 42, 0.72);
+}
+
+:root[data-theme="light"] .sfc-theme-btn:hover {
+  background: rgba(15, 23, 42, 0.11);
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #0f172a;
+}

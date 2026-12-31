@@ -1,0 +1,65 @@
+.wn-player { min-width: 0; }
+.wn-player .ris-scale-anchor { flex: none; }
+.wn-player .wn-stage {
+  height: clamp(235px, 42vh, 345px);
+  border-radius: 20px;
+  overflow: hidden;
+  background: #141925;
+}
+.wn-player .ris-stage:not(.is-light-backdrop) {
+  background: radial-gradient(ellipse at 50% 120%, #35435a, transparent 70%),
+    linear-gradient(130deg, #30394b, #141925);
+}
+.wn-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.wn-controls button, .wnp-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  color: inherit;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.wn-controls .wn-replay { margin-left: auto; }
+.wn-controls button:hover, .wnp-nav button:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.wn-controls button:active, .wnp-nav button:active { transform: scale(.97); }
+.wn-player button[aria-pressed=true], .wnp-nav button[aria-current=true] {
+  color: #17191e;
+  background: #f5f6f8;
+}
+[data-theme=light] .wnp-page :is(.wnp-nav,.wn-controls) button:is([aria-current=true],[aria-pressed=true]) {
+  color: #fff;
+  background: #1a1c21;
+}
+.rsc-viewport .wn-player, .rsc-viewport .wn-player .wn-stage { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .wn-player *, .wnp-nav button { animation: none !important; transition: none !important; }
+}
+
+.wn-player .ris-scale-anchor > .ch-thread {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #14161c;
+  color: #f6f6f7;
+}
+:root[data-theme=light] .wn-player .ris-scale-anchor > .ch-thread {
+  background: #f5f6f9;
+  color: #182235;
+}
+:root[data-theme=light] .wn-player .ris-stage {
+  background: linear-gradient(130deg, #cdd9ec, #e7edf8);
+}
+:is(:root[data-theme=light], .ris-stage.is-light-backdrop) .ris-topbar-battery { color: #182235; }

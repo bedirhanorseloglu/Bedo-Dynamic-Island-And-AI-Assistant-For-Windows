@@ -36,6 +36,7 @@ from rag.chunker import IntelligentChunker, compute_doc_id
 from rag.config import RagConfig
 from rag.ingestion import discover_local_files, read_document_pages
 from rag.models import DocumentChunk, ScoredCandidate
+from rag.evidence import contains_phrase
 from rag.text_utils import extract_key_phrases, lower_tr, tokenize_for_bm25
 
 
@@ -687,7 +688,7 @@ class HybridIndexStore:
 
                     chunk_low = lower_tr(chunks_by_id[cid].contextual_text)
                     for phr in key_phrases:
-                        if phr in chunk_low:
+                        if contains_phrase(chunk_low, phr):
                             score *= 1.35
                     if len(raw_q_low) >= 8 and raw_q_low in chunk_low:
                         score *= 1.30

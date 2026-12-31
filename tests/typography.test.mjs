@@ -28,6 +28,17 @@ test('curated clock and text font lists exclude removed fonts', () => {
   assert.equal(TEXT_FONT_OPTIONS[DEFAULT_TEXT_FONT_INDEX].id, 'inter');
 });
 
+test('clock separators scale with the numeral height and keep clear space', () => {
+  for (const { id, colonDots, capRatio } of CLOCK_FONT_OPTIONS) {
+    const { width, height, gap, radius } = colonDots;
+    for (const size of [width, height, gap]) assert.match(size, /^0\.\d+em$/, id);
+    const span = (2 * parseFloat(height) + parseFloat(gap)) / capRatio;
+    assert.ok(span >= 0.49 && span <= 0.53, id);
+    assert.ok(parseFloat(width) <= parseFloat(height), id);
+    assert.ok(parseFloat(radius) >= 30 && parseFloat(radius) <= 50, id);
+  }
+});
+
 test('every clock font defines complete optical alignment metrics', () => {
   for (const font of CLOCK_FONT_OPTIONS) {
     assert.equal(typeof font.weight, 'number');

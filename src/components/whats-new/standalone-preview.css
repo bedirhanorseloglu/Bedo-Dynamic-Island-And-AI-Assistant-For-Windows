@@ -1,0 +1,10 @@
+html, body, #root { height: auto; overflow: auto; background: #0e0f11 !important; color: #f6f7fa; }
+html[data-theme=light], [data-theme=light] :is(body,#root) { background: #f5f5f7 !important; color: #17181b; }
+.wn-standalone { max-width: 960px; margin: auto; padding: clamp(16px,4vw,42px); }
+.wn-standalone > header { margin-bottom: 26px; font-size: 17px; }
+.wn-standalone > header button:first-of-type { margin-left: auto; }
+.wn-standalone .wn-player .wn-stage { height: clamp(235px,min(42vw,44vh),410px); }
+@media (max-height: 740px) {
+  .wn-standalone { padding-block: 16px; }
+  .wn-standalone > header { margin-bottom: 8px; }
+}

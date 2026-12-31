@@ -1,0 +1,37 @@
+.planner .plan-date {
+  position:absolute; inset:2px auto 2px 4px; z-index:12;
+  width:min(254px,96%); padding:5px 7px; display:flex; flex-direction:column;
+  border:1px solid #ffffff24; border-radius:17px;
+  background:linear-gradient(145deg,#ffffff0b,transparent 68%),rgb(21 23 30 / 99%);
+  color:#f5f6f9; backdrop-filter:blur(calc(22px * var(--glass-density, 1))) saturate(145%);
+  box-shadow:0 6px 18px #0003,inset 0 1px #ffffff10;
+}
+:root[data-theme=light] .planner .plan-date {
+  color:#192233; background:rgb(250 251 255 / 99%); border-color:#ffffffcd;
+  box-shadow:0 5px 16px #15203222,inset 0 0 0 1px #13203609;
+}
+.plan-date button {
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  background:none;border:0;border-radius:9px;cursor:pointer;color:inherit;
+  font-size:11px;font-weight:500;line-height:1;min-height:0;padding:0;
+}
+.plan-date-head,.plan-date-actions {display:flex;flex:none;align-items:center}
+.plan-date-head button,.plan-date-actions button {height:21px;padding:0 6px;font-weight:600}
+.plan-date-head button:first-child {margin-right:auto;font-size:12px}
+.plan-date-actions {justify-content:space-between;color:var(--calendar-ink);border-top:1px solid #8883;margin-top:3px}
+.plan-weekdays,.plan-days {display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.plan-weekdays {font-size:10px;line-height:15px;opacity:.64}
+.plan-days {flex:1;min-height:0;grid-auto-rows:1fr;gap:1px}
+.plan-days.months {grid-template-columns:repeat(3,1fr)}
+.plan-days [data-outside] {opacity:.45}
+.plan-date button:hover {background:#8882}
+.plan-date button:focus-visible {outline:1px solid var(--calendar-ink);outline-offset:-1px}
+.plan-days [aria-current=date] {color:var(--calendar-ink);font-weight:700}
+.planner .plan-date .plan-days button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--calendar-ambient) 26%,transparent);
+  color:var(--calendar-ink);font-weight:700;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .plan-date {animation:plan-menu-in 160ms ease-out;transform-origin:left center}
+  .plan-days {animation:plan-menu-in 180ms ease-out}
+}

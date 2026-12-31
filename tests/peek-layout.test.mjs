@@ -4,6 +4,7 @@ import { evaluatePeek } from '../src/peek/index.mjs';
 import {
   PEEK_MAX_WIDTH,
   PEEK_MIN_WIDTH,
+  buildMinimalSubtitle,
   computePeekDimensions,
   estimateTitleWidth,
   isIconOnlyAction,
@@ -99,6 +100,16 @@ test('parseTitleSegments parses dual currency, single currency, math, units, and
   ]);
 });
 
+test('conversion cards keep a stable minimum width and recognize the lira prefix', () => {
+  for (const input of ['10 km', '100 USD', '2 gram altın']) {
+    const data = evaluatePeek(input, { fxData: { ...SAMPLE_FX, goldToTry: { GRAM_ALTIN: 5650 } } });
+    assert.deepEqual(computePeekDimensions(data), { width: 232, height: 56 });
+  }
+  assert.deepEqual(parseTitleSegments('₺4.280,50', 'currency'), [
+    { prefix: '₺', head: '4.280', decimal: ',50', tail: '' },
+  ]);
+});
+
 test('computePeekDimensions keeps simple math compact with an icon-only copy button', () => {
   for (const expr of ['15*15', '16*15']) {
     const mathPeek = evaluatePeek(expr, { lang: 'tr' });
@@ -121,11 +132,17 @@ test('computePeekDimensions fits single and dual currency cards cleanly without 
     const segments = parseTitleSegments(peek.title, peek.kind, true);
     const neededTitleWidth = estimateTitleWidth(segments);
     const actionsWidth = computeActionsWidth(peek, true);
-    const interiorTextBudget = dims.width - 76 - actionsWidth;
+    const interiorTextBudget = dims.width - 80 - actionsWidth;
 
     assert.ok(
       interiorTextBudget >= neededTitleWidth - 1,
       `clipped "${peek.title}" for "${input}": budget=${interiorTextBudget}, needed=${neededTitleWidth}, width=${dims.width}, actions=${actionsWidth}`
     );
   }
+});
+
+test('currency and gold subtitles omit provider dates', () => {
+  const fxData = { ...SAMPLE_FX, fxDate: '2026-12-30', goldDate: '2026-12-31', goldToTry: { GRAM_ALTIN: 5600 } };
+  assert.equal(buildMinimalSubtitle(evaluatePeek('100 USD', { fxData })), '100 USD');
+  assert.equal(buildMinimalSubtitle(evaluatePeek('1 gram altın', { fxData })), '1 Gram Altın');
 });

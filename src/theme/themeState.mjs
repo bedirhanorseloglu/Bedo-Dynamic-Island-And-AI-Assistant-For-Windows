@@ -60,18 +60,27 @@ export function isDefaultWhiteEyeColor(hex) {
   return cleaned === '#fff' || cleaned === '#ffffff' || cleaned === 'white';
 }
 
-/**
- * Computes the Liquid Glass shell opacity (`--island-bg-opacity`) from `islandSeeThrough` (0..80).
- * - Dark Theme: preserves exact original curve (0.98 at 0%, 0.96 at 4%, down to 0.24 at 80%).
- * - Light Theme: starts genuinely translucent like frosted Liquid Glass (0.72 at 0%, 0.69 at 4%,
- *   down to 0.18 at 80%) so it never looks like flat opaque white paper.
- */
+export function normalizeSeeThrough(value = 4) {
+  const pct = Number(value ?? 4);
+  return Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 4;
+}
+
+// Backgrounds, reflections and shadows share this multiplier. Keep foreground
+// content fully opaque and preserve the original material at the default 4%.
+export function resolveGlassStyle(theme, seeThrough) {
+  const pct = normalizeSeeThrough(seeThrough);
+  return {
+    '--island-bg-opacity': resolveShellBgOpacity(theme, pct).toFixed(3),
+    '--glass-density': ((100 - pct) / 96).toFixed(4),
+  };
+}
+
 export function resolveShellBgOpacity(theme = DEFAULT_THEME, seeThrough = 4) {
-  const pct = Math.min(80, Math.max(0, Number.isFinite(Number(seeThrough)) ? Number(seeThrough) : 4));
-  if (isLightTheme(theme)) {
-    return Math.max(0.18, 0.72 - (pct / 100) * 0.675);
-  }
-  return Math.max(0.24, 1 - (pct / 100) * 0.95);
+  const pct = normalizeSeeThrough(seeThrough);
+  const light = isLightTheme(theme);
+  // Keep existing preferences unchanged and fade the remaining fill from 80% to 100%.
+  if (pct >= 80) return (light ? 0.18 : 0.24) * ((100 - pct) / 20);
+  return light ? 0.72 - (pct / 100) * 0.675 : 1 - (pct / 100) * 0.95;
 }
 
 /**
@@ -169,21 +178,22 @@ export function adaptHexForLightSurface(hex, fallbackHex = LIGHT_DEFAULT_CLOCK_H
   const chroma = Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b);
   const lum = relativeLuminance(rgb);
 
-  if (chroma < 18 && lum > 0.65) {
+  // Near-neutral or muddy low-saturation tones snap cleanly to crisp slate ink
+  if ((chroma < 22 && lum > 0.48) || (hsl.s < 0.24 && lum > 0.22)) {
     return fallbackHex;
   }
 
-  // Already rich and dark enough for crisp contrast on light glass
-  if (lum <= 0.42) {
+  // Already rich and deep enough for razor-sharp contrast on translucent light glass
+  if (lum <= 0.26) {
     return rgbToHex(rgb);
   }
 
   const nextH = hsl.h;
-  const nextS = Math.min(0.9, Math.max(hsl.s * 1.25, 0.58));
-  let nextL = Math.min(hsl.l, 0.42);
+  const nextS = Math.min(0.92, Math.max(hsl.s * 1.32, 0.62));
+  let nextL = Math.min(hsl.l, 0.36);
   let candidate = hslToRgb({ h: nextH, s: nextS, l: nextL });
-  while (relativeLuminance(candidate) > 0.42 && nextL > 0.24) {
-    nextL -= 0.03;
+  while (relativeLuminance(candidate) > 0.26 && nextL > 0.2) {
+    nextL -= 0.025;
     candidate = hslToRgb({ h: nextH, s: nextS, l: nextL });
   }
 
@@ -211,7 +221,18 @@ export function resolveEffectiveClockColor({
   }
 
   if (isLiveCover && islandMusicColour !== false && musicAccentHex) {
-    if (!light) return musicAccentHex;
+    if (!light) {
+      const rgb = parseHexRgb(musicAccentHex);
+      if (!rgb) return DARK_DEFAULT_CLOCK_HEX;
+      if (relativeLuminance(rgb) >= 0.32) return musicAccentHex;
+      const hsl = rgbToHsl(rgb);
+      let candidate = rgb;
+      while (relativeLuminance(candidate) < 0.32 && hsl.l < 1) {
+        hsl.l = Math.min(1, hsl.l + 0.02);
+        candidate = hslToRgb(hsl);
+      }
+      return rgbToHex(candidate);
+    }
     // Vivid jewel-toned media ambient color directly from the live cover art
     return adaptHexForLightSurface(musicAccentHex, LIGHT_DEFAULT_CLOCK_HEX);
   }
@@ -221,7 +242,7 @@ export function resolveEffectiveClockColor({
 
 export function resolveIslandPreviewFill(theme = DEFAULT_THEME, opacity = 0.69) {
   const alpha = Number.isFinite(Number(opacity))
-    ? Math.max(0.18, Math.min(1, Number(opacity)))
+    ? Math.max(0, Math.min(1, Number(opacity)))
     : isLightTheme(theme)
       ? 0.69
       : 0.96;

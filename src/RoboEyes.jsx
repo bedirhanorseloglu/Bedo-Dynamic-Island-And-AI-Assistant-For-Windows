@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Terminal } from 'lucide-react';
+import './components/island/agent-activity.css';
 import { playRoboSound } from './sounds';
 import { resolveEffectiveOutfit } from './wardrobe/holidayCatalog.mjs';
 import {
@@ -40,7 +42,7 @@ function subscribeBlink(cb) {
   };
 }
 
-export default function RoboEyes({ mood = 'normal', reaction = null, active = true, trackCursor = true, blinkingEnabled = true, outfit = 'None', seasonalOutfits = false, countryCode = 'AUTO', onPoke, size = 'normal', micLevel = 0, showMouth = false, batteryPercent, batteryCharging = false, unreadNotificationCount = 0, pendingAgendaCount = 0, forcedLook = null, demoEyeState = null }) {
+export default function RoboEyes({ mood = 'normal', reaction = null, active = true, agentBusy = false, trackCursor = true, blinkingEnabled = true, outfit = 'None', seasonalOutfits = false, countryCode = 'AUTO', onPoke, size = 'normal', micLevel = 0, showMouth = false, batteryPercent, batteryCharging = false, unreadNotificationCount = 0, pendingAgendaCount = 0, forcedLook = null, demoEyeState = null }) {
   const [blink, setBlink] = useState(false);
   const [wakePhase, setWakePhase] = useState('closed'); // 'closed' | 'flutter' | 'look-left' | 'look-right' | 'happy' | 'done'
   const [lookOffset, setLookOffset] = useState({ x: 0, y: 0 });
@@ -195,7 +197,7 @@ export default function RoboEyes({ mood = 'normal', reaction = null, active = tr
   if (effectiveCharging) statusHints.push('Şarj oluyor');
   if (hasUnread) statusHints.push(`${unreadNotificationCount} açılmamış bildirim`);
   if (hasPendingAgenda) statusHints.push(`${pendingAgendaCount} bekleyen ajanda`);
-  const roboTitle = statusHints.length ? `Robo · ${statusHints.join(' · ')}` : 'Robo';
+  const roboTitle = statusHints.length ? `Bedo · ${statusHints.join(' · ')}` : 'Bedo';
 
   return (
     <div
@@ -216,6 +218,9 @@ export default function RoboEyes({ mood = 'normal', reaction = null, active = tr
       )}
       {isDndSleep && (
         <span className="robo-prop-sleep" aria-hidden="true">zZ</span>
+      )}
+      {active && agentBusy && !isThinking && !isDndSleep && (
+        <Terminal className="agent-activity" size={10} strokeWidth={3} aria-hidden="true" />
       )}
       {isThinking && (
         <span className="robo-prop-thinking" aria-hidden="true">

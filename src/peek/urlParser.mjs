@@ -52,19 +52,9 @@ function isTrackingParam(paramName, hostname) {
   return false;
 }
 
-function formatTrackerBadge(count, lang) {
-  if (lang === 'en') {
-    return count === 1 ? '1 tracker removed' : `${count} trackers removed`;
-  }
-  return `${count} takipçi silindi`;
-}
-
-function shortenDisplayUrl(urlObj) {
-  const host = urlObj.hostname.replace(/^www\./i, '');
-  const pathAndQuery = `${urlObj.pathname === '/' ? '' : urlObj.pathname}${urlObj.search}${urlObj.hash}`;
-  const full = `${host}${pathAndQuery}`;
-  if (full.length <= 54) return full;
-  return `${full.slice(0, 51)}...`;
+export function trackerSummary(count, isTr) {
+  if (isTr) return count + ' izleme etiketi kaldırıldı';
+  return count === 1 ? '1 tracker removed' : count + ' trackers removed';
 }
 
 export function parseUrlPeek(text, options = {}) {
@@ -110,22 +100,17 @@ export function parseUrlPeek(text, options = {}) {
 
   const cleanUrl = cleanObj.toString();
   const lang = options.lang === 'en' ? 'en' : 'tr';
-  const uniqueRemoved = [...new Set(removedParams)];
-  const removedList = uniqueRemoved.slice(0, 3).join(', ') +
-    (uniqueRemoved.length > 3 ? ` +${uniqueRemoved.length - 3}` : '');
-
   return {
     id: `peek_url_${cleanUrl}`,
     kind: 'url',
     sourceText: trimmed,
-    title: shortenDisplayUrl(cleanObj),
-    subtitle: lang === 'en' ? `Cleaned: ${removedList}` : `Temizlendi: ${removedList}`,
-    badge: formatTrackerBadge(removedParams.length, lang),
+    title: parsed.hostname.replace(/^www\./i, ''),
+    subtitle: trackerSummary(removedParams.length, lang === 'tr'),
     actions: [
       {
         id: 'copy-url',
-        labelTr: 'Temiz URL Kopyala',
-        labelEn: 'Copy Clean URL',
+        labelTr: 'Temiz bağlantıyı kopyala',
+        labelEn: 'Copy clean link',
         value: cleanUrl,
       },
     ],

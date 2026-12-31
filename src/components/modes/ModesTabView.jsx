@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { restrictionActionKey } from '../../modes/modePresentation.mjs';
 import {
   BellOff,
   ChevronRight,
@@ -71,218 +71,96 @@ export default function ModesTabView({
     focusGuardCustom,
     3
   );
-  const hasSettingsRestriction = Boolean(
-    (settingsDnd || settingsNotificationsOff || settingsFocusGuardEnabled) &&
-      onClearRestrictions
+  const restriction = restrictionActionKey(
+    settingsDnd, settingsNotificationsOff, settingsFocusGuardEnabled
   );
-  const restrictionLabelKey = settingsDnd
-    ? 'modes.clearDnd'
-    : settingsNotificationsOff
-      ? 'modes.clearMutedNotifs'
-      : 'modes.clearFocusGuard';
+  const selected = MODE_DEFINITIONS.indexOf(currentMode);
 
-  const handleTileKeyDown = (event, index) => {
+  const navigate = (event, index) => {
     const count = MODE_DEFINITIONS.length;
-    let nextIndex = null;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % count;
-    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + count) % count;
-    else if (event.key === 'ArrowDown') nextIndex = (index + 2) % count;
-    else if (event.key === 'ArrowUp') nextIndex = (index - 2 + count) % count;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = count - 1;
-
-    if (nextIndex === null) return;
+    const next = {
+      ArrowDown: (index + 1) % count,
+      ArrowUp: (index + count - 1) % count,
+      ArrowRight: (index + 1) % count,
+      ArrowLeft: (index + count - 1) % count,
+      Home: 0,
+      End: count - 1,
+    }[event.key];
+    if (!Number.isInteger(next)) return;
     event.preventDefault();
-    tabRefs.current[nextIndex]?.focus();
-    onSelectMode?.(MODE_DEFINITIONS[nextIndex].id);
+    tabRefs.current[next]?.focus();
+    onSelectMode?.(MODE_DEFINITIONS[next].id);
   };
 
   return (
-    <div
-      className="modes-view"
-      style={{ '--active-mode-color': currentMode.color }}
-    >
-      <div
-        className="modes-bento-grid"
-        role="tablist"
-        aria-label={t('dock.modesAria')}
-      >
+    <div className="modes-view" style={{ '--accent': currentMode.color }}>
+      <div className="modes-track" role="tablist" aria-label={t('dock.modesAria')}
+        style={{ '--selected': selected, '--count': MODE_DEFINITIONS.length }}>
         {MODE_DEFINITIONS.map((mode, index) => {
           const Icon = getModeIconComponent(mode.icon);
-          const isActive = currentMode.id === mode.id;
-
           return (
             <button
               key={mode.id}
-              ref={(el) => {
-                tabRefs.current[index] = el;
-              }}
+              ref={(el) => { tabRefs.current[index] = el; }}
               type="button"
               role="tab"
-              aria-selected={isActive}
-              tabIndex={isActive ? 0 : -1}
+              aria-selected={selected === index}
+              tabIndex={selected === index ? 0 : -1}
               data-mode={mode.id}
-              className={`modes-bento-tile ${isActive ? 'is-active' : ''}`}
-              style={{ '--mode-color': mode.color }}
               onClick={() => onSelectMode?.(mode.id)}
-              onKeyDown={(event) => handleTileKeyDown(event, index)}
+              onKeyDown={(event) => navigate(event, index)}
             >
-              {isActive && (
-                <motion.span
-                  layoutId="modes-active-tile-surface"
-                  className="modes-tile-active-bg"
-                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                />
-              )}
-              <span className="modes-tile-inner">
-                <span className="modes-tile-top">
-                  <span className="modes-tile-badge" aria-hidden="true">
-                    <Icon size={14} strokeWidth={isActive ? 2.1 : 1.85} />
-                  </span>
-                  {isActive && (
-                    <span className="modes-tile-meta">
-                      <span className="modes-tile-dot" aria-hidden="true" />
-                    </span>
-                  )}
-                </span>
-                <span className="modes-tile-copy">
-                  <strong>{t(mode.labelKey)}</strong>
-                </span>
-              </span>
+              <Icon size={17} />
+              {t(mode.labelKey)}
             </button>
           );
         })}
       </div>
+      <div key={currentMode.id} className="modes-panel" role="tabpanel"
+        aria-label={t(currentMode.labelKey)}>
+        {currentMode.id === 'normal' ? (
+          <div className="modes-daylight">
+            <div className="modes-landscape" aria-hidden="true">
+              <svg viewBox="0 0 600 150" preserveAspectRatio="none">
+              <path fill="var(--far)" d="M0 116 Q98 88 206 101 T384 87 Q422 73 451 77 C511 86 535 48 600 56 V150 H0Z" />
+              <path fill="var(--mid)" d="M0 91 C154 88 197 142 338 96 S456 126 600 74 V150 H0Z" />
+              <path fill="var(--near)" d="M0 100 C93 98 155 146 316 119 S440 137 600 88 V150 H0Z" />
+              </svg>
+            </div>
+            <strong>{t('modes.normalTitle')}</strong>
+            {restriction && onClearRestrictions ? (
+              <button type="button" onClick={onClearRestrictions}>
+                {t(restriction)} <ChevronRight size={13} />
+              </button>
+            ) : <span>{t('modes.normalSub')}</span>}
+          </div>
+        ) : currentMode.rules.map((ruleKey) => {
+          const meta = MODE_RULE_META[ruleKey];
+          const Icon = RULE_ICON_MAP[meta.icon] || Shield;
+          const checked = Boolean(currentRules[ruleKey]);
+          const subtitle = ruleKey === 'focusGuard' && targetsPreview
+            ? targetsPreview : t(meta.subKey, { minutes: focusMinutes || 25 });
 
-      <div className="modes-stage">
-        <AnimatePresence mode="wait" initial={false}>
-          {currentMode.id === 'normal' ? (
-            <motion.div
-              key="normal"
-              className="modes-calm-stage"
-              role="tabpanel"
-              aria-label={t('mode.normal')}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="modes-calm-hero">
-                <div className="modes-equilibrium-emblem" aria-hidden="true">
-                  <span className="modes-ring modes-ring-outer" />
-                  <span className="modes-ring modes-ring-inner" />
-                  <NormalModeIcon size={17} strokeWidth={1.9} />
-                </div>
-                <div className="modes-calm-copy">
-                  <strong className="modes-calm-title">
-                    {t('modes.normalTitle')}
-                  </strong>
-                  <span className="modes-calm-sub">{t('modes.normalSub')}</span>
-                </div>
-              </div>
-
-              {hasSettingsRestriction && (
-                <div className="modes-baseline-row">
-                  <button
-                    type="button"
-                    className="modes-calm-alert-btn"
-                    onClick={onClearRestrictions}
-                  >
-                    <span className="modes-alert-dot" aria-hidden="true" />
-                    <span className="modes-alert-label">
-                      {t(restrictionLabelKey)}
-                    </span>
-                    <ChevronRight
-                      size={13}
-                      strokeWidth={2.2}
-                      className="modes-alert-chevron"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </div>
+          return (
+            <div key={ruleKey} className="modes-rule">
+              <button type="button" role="switch" aria-checked={checked}
+                aria-label={t(meta.labelKey)}
+                onClick={() => onToggleRule?.(currentMode.id, ruleKey)}>
+                <span className="modes-symbol"><Icon size={15} /></span>
+                <span className="modes-copy">
+                  <strong>{t(meta.labelKey)}</strong>
+                  <span title={subtitle}>{subtitle}</span>
+                </span>
+                <span className="modes-toggle" aria-hidden="true" />
+              </button>
+              {meta.settingsTab === 'focusguard' && onOpenFocusGuardSettings && (
+                <button type="button" className="modes-edit" onClick={onOpenFocusGuardSettings}>
+                  {t('modes.editTargets')}
+                </button>
               )}
-            </motion.div>
-          ) : (
-            <motion.div
-              key={currentMode.id}
-              className="modes-inspector"
-              role="tabpanel"
-              aria-label={t(currentMode.labelKey)}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="modes-rules-stack">
-                {currentMode.rules.map((ruleKey) => {
-                  const meta = MODE_RULE_META[ruleKey];
-                  if (!meta) return null;
-                  const RuleIcon = RULE_ICON_MAP[meta.icon] || Shield;
-                  const checked = Boolean(currentRules[ruleKey]);
-                  const subText =
-                    ruleKey === 'focusGuard'
-                      ? targetsPreview || t(meta.subKey)
-                      : t(meta.subKey, { minutes: focusMinutes || 25 });
-
-                  return (
-                    <div
-                      key={`${currentMode.id}-${ruleKey}`}
-                      className={`modes-rule-row ${checked ? 'is-on' : ''}`}
-                      onClick={() => onToggleRule?.(currentMode.id, ruleKey)}
-                    >
-                      <div className="modes-rule-left">
-                        <span className="modes-rule-icon" aria-hidden="true">
-                          <RuleIcon size={13} strokeWidth={2} />
-                        </span>
-                        <div className="modes-rule-copy">
-                          <strong>{t(meta.labelKey)}</strong>
-                          <div className="modes-rule-subline">
-                            <span className="modes-rule-sub">{subText}</span>
-                            {meta.settingsTab === 'focusguard' &&
-                              onOpenFocusGuardSettings && (
-                                <button
-                                  type="button"
-                                  className="modes-inline-edit-btn"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    onOpenFocusGuardSettings();
-                                  }}
-                                >
-                                  {t('modes.editTargets')}
-                                </button>
-                              )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={checked}
-                        aria-label={t(meta.labelKey)}
-                        className={`modes-switch ${checked ? 'on' : 'off'}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onToggleRule?.(currentMode.id, ruleKey);
-                        }}
-                      >
-                        <motion.span
-                          className="modes-switch-thumb"
-                          layout
-                          transition={{
-                            type: 'spring',
-                            stiffness: 560,
-                            damping: 34,
-                          }}
-                        />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

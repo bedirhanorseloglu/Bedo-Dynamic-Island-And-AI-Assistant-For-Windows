@@ -472,6 +472,17 @@ def remember_fact_async(
         return False
 
 
+def _read_options(method, user_id, limit):
+    """Keep reads scoped to one user across Mem0 SDK versions."""
+    from inspect import signature
+
+    params = signature(method).parameters
+    scope = {"user_id": user_id or DEFAULT_USER_ID}
+    options = {"filters": scope} if "filters" in params else scope
+    options["top_k" if "top_k" in params else "limit"] = max(1, int(limit))
+    return options
+
+
 def search_semantic_memories(
     query: str,
     limit: int = 5,
@@ -486,7 +497,7 @@ def search_semantic_memories(
         return []
     try:
         with _CLIENT_LOCK:
-            raw = client.search(query=q, user_id=user_id or DEFAULT_USER_ID, limit=max(1, int(limit)))
+            raw = client.search(query=q, **_read_options(client.search, user_id, limit))
         return _normalize_mem0_results(raw)
     except Exception as exc:
         print(f"[Mem0] Arama hatası: {exc}")
@@ -503,7 +514,7 @@ def get_all_semantic_memories(
         return []
     try:
         with _CLIENT_LOCK:
-            raw = client.get_all(user_id=user_id or DEFAULT_USER_ID, limit=max(1, int(limit)))
+            raw = client.get_all(**_read_options(client.get_all, user_id, limit))
         return _normalize_mem0_results(raw)[: max(1, int(limit))]
     except Exception as exc:
         print(f"[Mem0] Listeleme hatası: {exc}")

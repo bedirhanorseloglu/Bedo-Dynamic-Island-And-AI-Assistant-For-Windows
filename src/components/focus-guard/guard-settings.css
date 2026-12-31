@@ -1,0 +1,105 @@
+.guard-settings {
+  --guard-text: #f4f6fb;
+  --guard-muted: #b6bfcd;
+  --guard-line: #ffffff18;
+  --guard-tint: #ffffff09;
+  --guard-select: #ffffff20;
+  --guard-accent: #9ae2cf;
+  color: var(--guard-text);
+  container: guard / inline-size;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="light"] .guard-settings {
+  --guard-text: #162136;
+  --guard-muted: #49576c;
+  --guard-line: #15254220;
+  --guard-tint: #14213708;
+  --guard-select: #ffffffdc;
+  --guard-accent: #086858;
+}
+.guard-overview { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(350px, 1fr); gap: 16px; }
+.guard-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 20px;
+  background: var(--guard-tint);
+  border: 1px solid var(--guard-line);
+  overflow: hidden;
+  padding-bottom: 14px;
+  gap: 12px;
+}
+.guard-stage { width: 100%; flex: 1; min-height: 212px; }
+.guard-stage .ris-stage { min-height: 0; }
+.guard-stage .ris-scale-anchor { flex-shrink: 0; }
+.guard-stage .ris-topbar-battery { color: var(--guard-text); }
+.guard-settings p, .guard-targets label, .guard-heading span, .guard-selection > span, .guard-stats span {
+  color: var(--guard-muted); font-size: 12px; line-height: 1.5; margin: 0;
+}
+.guard-controls p { padding: 10px 0; }
+.guard-settings > p { text-align: center; text-wrap: balance; }
+.guard-settings .settings-row { gap: 10px; padding: 12px 0; }
+.guard-settings .guard-targets, .guard-settings .guard-stats { padding: 16px 18px; }
+.guard-targets { display: grid; gap: 13px; grid-template-columns: minmax(0,1fr); }
+.guard-heading, .guard-tools, .guard-selection, .guard-settings .guard-stats {
+  display: flex; align-items: center; flex-direction: row; gap: 8px; flex-wrap: wrap;
+}
+.guard-heading, .guard-stats { justify-content: space-between; font-size: 14px; }
+.guard-stats b { padding-left: 5px; color: var(--guard-text); }
+.guard-tools .settings-input { flex: 1; min-width: 120px; width: auto; }
+.guard-selection { max-height: 110px; overflow-y: auto; }
+.guard-pill, .guard-grid button, .guard-segment button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 7px 12px; border-radius: 20px; border: 1px solid var(--guard-line);
+  font: 550 12px var(--font-family-ui); color: var(--guard-text);
+  background: var(--guard-tint); cursor: pointer; max-width: 100%;
+}
+.guard-pill:disabled { opacity: .5; cursor: default; }
+.guard-selection .guard-pill { color: var(--guard-accent); overflow-wrap: anywhere; }
+.guard-selection svg, .guard-grid svg { flex: none; }
+.guard-grid span, .guard-selection button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guard-grid {
+  display: grid; gap: 7px; grid-template-columns: repeat(3,minmax(0,1fr));
+  max-height: 230px; overflow-y: auto; padding: 2px;
+}
+.guard-grid button { border-radius: 12px; min-height: 38px; justify-content: start; }
+.guard-grid button[aria-pressed=true] {
+  color: var(--guard-accent);
+  background: color-mix(in srgb, var(--guard-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--guard-accent) 25%, transparent);
+}
+.guard-grid button > svg { margin-left: auto; }
+.guard-logo { display: inline-flex; flex: none; width: 20px; height: 20px; }
+.guard-logo:empty { display: none; }
+.guard-selection .guard-logo { width: 16px; height: 16px; }
+.guard-logo :is(svg, img) { width: 100%; height: 100%; object-fit: contain; }
+.guard-segment {
+  display: flex; border-radius: 13px; padding: 3px; gap: 2px;
+  border: 1px solid var(--guard-line); background: var(--guard-tint);
+}
+.guard-segment button {
+  flex: 1 0 auto; background: transparent; color: var(--guard-muted);
+  border-radius: 10px; border-color: transparent; padding: 6px 9px;
+}
+.guard-segment button[aria-pressed=true] {
+  background: var(--guard-select); color: var(--guard-text);
+  border-color: var(--guard-line); box-shadow: 0 2px 4px #0001;
+}
+.guard-pill:enabled:hover, .guard-grid button:hover, .guard-segment button:hover { border-color: var(--guard-muted); }
+.guard-settings button:focus-visible { outline: 2px solid var(--guard-accent); outline-offset: -2px; }
+@container guard (max-width: 740px) {
+  .guard-overview { grid-template-columns: minmax(0,1fr); }
+  .guard-stage { flex: none; height: clamp(195px, 48cqi, 326px); }
+  .guard-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container guard (max-width: 410px) {
+  .guard-controls .settings-row:has(.guard-segment) { flex-direction: column; align-items: start; }
+  .guard-segment button { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guard-pill, .guard-segment button, .guard-grid button { transition: background 180ms ease, border-color 180ms ease, transform 160ms ease; }
+  .guard-pill:enabled:active, .guard-grid button:active { transform: scale(.98); }
+  .guard-grid { animation: guard-in 180ms ease-out; }
+}

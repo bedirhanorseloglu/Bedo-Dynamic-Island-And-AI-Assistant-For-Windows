@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 export default function RealAppIcon({ sc, size = 18 }) {
   const [nativeIcon, setNativeIcon] = useState(sc?.iconUrl || null);
+  const [failedIcon, setFailedIcon] = useState(null);
   const type = (sc?.type || '').toLowerCase();
   const name = (sc?.name || '').toLowerCase();
   const url = (sc?.url || '').toLowerCase();
@@ -12,28 +13,20 @@ export default function RealAppIcon({ sc, size = 18 }) {
     if (targetPath && window.twocode?.getFileIcon && !nativeIcon) {
       window.twocode.getFileIcon(targetPath).then((dataUri) => {
         if (!cancelled && dataUri) setNativeIcon(dataUri);
-      });
+      }).catch(() => {});
     }
     return () => {
       cancelled = true;
     };
   }, [targetPath, nativeIcon]);
 
-  if (nativeIcon) {
+  const icon = nativeIcon || sc?.iconUrl;
+  if (icon && failedIcon !== icon) {
     return (
       <img
-        src={nativeIcon}
+        src={icon}
         alt=""
-        style={{ width: size, height: size, objectFit: 'contain' }}
-      />
-    );
-  }
-
-  if (sc?.iconUrl) {
-    return (
-      <img
-        src={sc.iconUrl}
-        alt=""
+        onError={() => setFailedIcon(icon)}
         style={{ width: size, height: size, objectFit: 'contain' }}
       />
     );
@@ -46,6 +39,26 @@ export default function RealAppIcon({ sc, size = 18 }) {
         <rect x="3" y="3" width="18" height="18" rx="5" fill="#3b82f6" />
         <path d="M8 8l8 8M16 8l-8 8" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
+    );
+  }
+
+  // Gemini
+  if (type === 'gemini' || name.includes('gemini') || url.includes('gemini.google.com')) {
+    return (
+      <img
+        src={`${import.meta.env.BASE_URL}gemini-logo.png`}
+        alt="Gemini"
+        width={size}
+        height={size}
+        draggable={false}
+        style={{
+          width: size,
+          height: size,
+          objectFit: 'contain',
+          display: 'block',
+          flexShrink: 0,
+        }}
+      />
     );
   }
 
@@ -68,26 +81,6 @@ export default function RealAppIcon({ sc, size = 18 }) {
         <path fill="#FF0000" d="M23.498 2.61a3.016 3.016 0 0 0-2.122-2.136C19.505 0 12 0 12 0S4.495 0 2.622.474A3.016 3.016 0 0 0 .5 2.61 31.528 31.528 0 0 0 0 9.006a31.528 31.528 0 0 0 .5 6.396 3.016 3.016 0 0 0 2.122 2.136C4.495 18 12 18 12 18s7.505 0 9.378-.464a3.016 3.016 0 0 0 2.122-2.136 31.528 31.528 0 0 0 .5-6.396 31.528 31.528 0 0 0-.5-6.396z"/>
         <polygon fill="#FFFFFF" points="9.6 12.6 15.6 9 9.6 5.4"/>
       </svg>
-    );
-  }
-
-  // Gemini
-  if (type === 'gemini' || name.includes('gemini') || url.includes('gemini.google.com')) {
-    return (
-      <img
-        src={`${import.meta.env.BASE_URL}gemini-logo.png`}
-        alt="Gemini"
-        width={size}
-        height={size}
-        draggable={false}
-        style={{
-          width: size,
-          height: size,
-          objectFit: 'contain',
-          display: 'block',
-          flexShrink: 0,
-        }}
-      />
     );
   }
 
@@ -133,7 +126,7 @@ export default function RealAppIcon({ sc, size = 18 }) {
   }
 
   // Fallback to domain favicon if web link
-  if (sc?.url && /^https?:\/\//i.test(sc.url)) {
+  if (!failedIcon && sc?.url && /^https?:\/\//i.test(sc.url)) {
     try {
       const hostname = new URL(sc.url).hostname;
       return (
@@ -142,7 +135,7 @@ export default function RealAppIcon({ sc, size = 18 }) {
           alt=""
           style={{ width: size, height: size, borderRadius: 3, objectFit: 'contain' }}
           onError={(e) => {
-            e.currentTarget.style.display = 'none';
+            setFailedIcon(e.currentTarget.src);
           }}
         />
       );
@@ -150,7 +143,7 @@ export default function RealAppIcon({ sc, size = 18 }) {
   }
 
   return (
-    <span style={{ fontSize: Math.max(10, Math.round(size * 0.7)), fontWeight: 700, color: 'currentColor' }}>
+    <span style={{ display: 'grid', placeItems: 'center', width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.7)), fontWeight: 700, color: 'currentColor' }}>
       {sc?.name?.[0]?.toUpperCase() || 'A'}
     </span>
   );

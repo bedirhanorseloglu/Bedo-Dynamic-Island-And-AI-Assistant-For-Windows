@@ -69,6 +69,9 @@ class BedoService extends EventEmitter {
       running: false,
       ready: false,
       jarvisState: 'INITIALISING',
+      initStage: null,
+      initAttempt: 0,
+      initMaxAttempts: 0,
       muted: false,
       speakerVolume: 1,
       speakerMuted: false,
@@ -110,6 +113,7 @@ class BedoService extends EventEmitter {
 
     const env = {
       ...process.env,
+      BEDO_VOICE_PROVIDER: opts.voiceProvider || 'gemini',
       PYTHONIOENCODING: 'utf-8',
       PYTHONUNBUFFERED: '1',
       OMP_NUM_THREADS: process.env.OMP_NUM_THREADS || '1',
@@ -171,7 +175,12 @@ class BedoService extends EventEmitter {
     this._state = {
       ...this._state,
       running: true,
+      voiceProvider: env.BEDO_VOICE_PROVIDER,
       ready: false,
+      initStage: null,
+      initAttempt: 0,
+      initMaxAttempts: 0,
+      muted: Boolean(opts.startMuted || this._state.muted),
       paused: Boolean(opts.startPaused),
       wakeEnabled: opts.enableWake !== false,
       lastError: null,
@@ -258,6 +267,9 @@ class BedoService extends EventEmitter {
         if (this._systemMicMuted) {
           this._writeImmediate({ cmd: 'set_system_mic_muted', muted: true });
         }
+        if (this._state.muted) {
+          this._writeImmediate({ cmd: 'set_muted', muted: true });
+        }
         if (this._pendingCommands.length > 0) {
           const queued = this._pendingCommands.splice(0, this._pendingCommands.length);
           for (const item of queued) {
@@ -268,6 +280,19 @@ class BedoService extends EventEmitter {
         break;
       case 'state':
         this._state.jarvisState = msg.state || 'INITIALISING';
+        if (this._state.jarvisState !== 'INITIALISING') {
+          this._state.initStage = null;
+          this._state.initAttempt = 0;
+          this._state.initMaxAttempts = 0;
+        }
+        this.emit('status', this.getStatus());
+        break;
+      case 'init_stage':
+        this._state.initStage = typeof msg.stage === 'string' && msg.stage.trim()
+          ? msg.stage.trim().toLowerCase()
+          : null;
+        this._state.initAttempt = Number.isFinite(Number(msg.attempt)) ? Number(msg.attempt) : 0;
+        this._state.initMaxAttempts = Number.isFinite(Number(msg.max_attempts)) ? Number(msg.max_attempts) : 0;
         this.emit('status', this.getStatus());
         break;
       case 'mute_state':
@@ -283,6 +308,11 @@ class BedoService extends EventEmitter {
         break;
       case 'pause_state':
         this._state.paused = Boolean(msg.paused);
+        if (this._state.paused) {
+          this._state.initStage = null;
+          this._state.initAttempt = 0;
+          this._state.initMaxAttempts = 0;
+        }
         this.emit('status', this.getStatus());
         break;
       case 'webcam_state':
@@ -325,7 +355,10 @@ class BedoService extends EventEmitter {
   }
 
   setMuted(muted) {
-    return this.sendCommand({ cmd: 'set_muted', muted: Boolean(muted) });
+    const flag = Boolean(muted);
+    this._state.muted = flag;
+    this.emit('status', this.getStatus());
+    return this.sendCommand({ cmd: 'set_muted', muted: flag });
   }
 
   setSpeakerVolume(volume) {
@@ -347,7 +380,15 @@ class BedoService extends EventEmitter {
   }
 
   setPaused(paused) {
-    return this.sendCommand({ cmd: 'set_paused', paused: Boolean(paused) });
+    const flag = Boolean(paused);
+    this._state.paused = flag;
+    if (flag) {
+      this._state.initStage = null;
+      this._state.initAttempt = 0;
+      this._state.initMaxAttempts = 0;
+    }
+    this.emit('status', this.getStatus());
+    return this.sendCommand({ cmd: 'set_paused', paused: flag });
   }
 
   setWebcam(active) {

@@ -1,0 +1,10 @@
+.agenda-peek {display:flex;align-items:center;gap:7px;min-width:0;max-width:196px;cursor:pointer;
+  background:none;color:inherit;border:none;font-size:11px;padding:0;height:100%}
+.agenda-peek strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.agenda-peek span,.agenda-peek svg {flex:none;opacity:.8}
+@media(prefers-reduced-motion:no-preference){
+  .layer-idle.is-visible .agenda-peek {animation:agenda-arrive .32s ease-out}
+  .layer-idle.is-visible .idle-resting-row:has(.agenda-peek) .robo-eyes-wrap {animation:agenda-look .85s ease-in-out}
+}
+@keyframes agenda-look {40%,65% {translate:2px 0;rotate:5deg}}
+@keyframes agenda-arrive {from{opacity:0;translate:-4px 0}}

@@ -1,0 +1,89 @@
+.settings-clock {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 20px 0 11px;
+  border-radius: 999px;
+  color: #f8faff;
+  background: linear-gradient(168deg, #ffffff12, transparent 55%), rgba(7,10,16,.88);
+  border: 1px solid #ffffff1f;
+  box-shadow: inset 0 1px #ffffff0d, 0 6px 16px #0003;
+  -webkit-app-region: drag;
+}
+
+:root[data-theme="light"] .settings-clock {
+  color: #192437;
+  background: linear-gradient(165deg, #ffffffbc, #eef4ff88);
+  border-color: #ffffffc9;
+  box-shadow: inset 0 1px #fff9, 0 4px 14px #25395714, 0 0 0 1px #2539570d;
+}
+
+.settings-clock-art {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+
+.settings-clock-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.settings-clock time {
+  display: flex;
+  overflow: hidden;
+  font: 650 28px/1.24 var(--font-family-number, sans-serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+
+.settings-clock-detail {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-left: 13px;
+  width: 88px;
+  font: 500 11px/1.25 var(--font-family-ui, sans-serif);
+}
+
+.settings-clock-detail::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 0;
+  width: 1px;
+  background: currentColor;
+  opacity: .16;
+}
+
+.settings-clock[data-playing="true"] .settings-clock-detail { width: 140px; }
+.settings-clock-detail > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.settings-clock-detail strong { font-weight: 650; font-size: 12px; }
+.settings-clock-detail span { opacity: .7; }
+
+.compact-banner .settings-clock { top: 6px; height: 46px; }
+.settings-hero-banner.compact-banner:has(.hero-title-col p) { height: 132px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-clock time span,
+  .settings-clock-art,
+  .settings-clock-detail {
+    animation: settings-clock-enter 240ms cubic-bezier(.22,1,.36,1);
+  }
+
+  @keyframes settings-clock-enter {
+    from { opacity: 0; transform: translateY(25%); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

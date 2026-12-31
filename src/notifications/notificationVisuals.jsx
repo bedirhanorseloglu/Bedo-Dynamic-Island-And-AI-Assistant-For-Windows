@@ -1,3 +1,4 @@
+import SiteLogo from '../components/SiteLogo';
 import React, { useState, useEffect } from 'react';
 import { Mail } from 'lucide-react';
 import { hslToRgb } from '../hooks/useDominantColor';
@@ -10,6 +11,7 @@ import {
 import FocusCompleteBadge from '../components/focus/FocusCompleteBadge';
 import BedoLogoMark from '../components/BedoLogoMark';
 import RealAppIcon from '../RealAppIcon';
+import { fitLogo } from '../components/notifications/fitLogo';
 
 function NotifAiProviderGlyph({ provider, size = 26 }) {
   const normalized = String(provider || '').toLowerCase();
@@ -226,6 +228,8 @@ export function NotificationAvatar({ banner, brand, presentation, roboAppearance
             <NotifBrandIcon key={`${brand}-${banner?.logo || 'brand'}`} brand={brand} logo={banner?.logo} appName={presentation.app || banner?.app} banner={banner} roboAppearance={roboAppearance} />
           </span>
         </>
+      ) : brand === 'openai' && presentation.kind !== 'audio' && presentation.kind !== 'video' ? (
+        <NotifAiProviderGlyph provider="ChatGPT" size={26} />
       ) : (
         <NotifBrandIcon key={`${brand}-${banner?.logo || 'brand'}`} brand={brand} logo={banner?.logo} appName={presentation.app || banner?.app} banner={banner} roboAppearance={roboAppearance} />
       )}
@@ -348,7 +352,7 @@ export function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance })
 
   const effectiveLogo = (!logoFailed && logo && isSafeNotificationImage(logo) ? logo : '') || resolvedLogo;
   if (effectiveLogo && isSafeNotificationImage(effectiveLogo)) {
-    return <img src={effectiveLogo} alt="" className="notif-toast-app-logo" onError={() => { if (!logoFailed && logo) setLogoFailed(true); else setResolvedLogo(''); }} />;
+    return <img src={effectiveLogo} alt="" className="notif-toast-app-logo" onLoad={fitLogo} onError={() => { if (!logoFailed && logo) setLogoFailed(true); else setResolvedLogo(''); }} />;
   }
   const name = String(appName || banner?.app || banner?.title || '').toLowerCase();
 
@@ -391,15 +395,7 @@ export function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance })
     );
   }
   if (b === 'discord' || /discord/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#5865F2" />
-        <path
-          d="M17.4 6.8c-.9-.4-1.9-.7-2.9-.9-.1.3-.3.6-.4.9-1.1-.2-2.2-.2-3.3 0-.1-.3-.3-.6-.4-.9-1 .2-2 .5-2.9.9-1.8 2.7-2.3 5.4-2.1 8.1 1.2.9 2.4 1.5 3.6 1.8.3-.4.6-.8.8-1.3-.4-.2-.8-.4-1.2-.6.1-.1.2-.2.3-.2 2.3 1.1 4.8 1.1 7.1 0 .1.1.2.2.3.2-.4.2-.8.4-1.2.6.2.4.5.9.8 1.3 1.2-.4 2.4-.9 3.6-1.8.3-3.1-.5-5.7-2.2-8.1zm-7.2 6.4c-.7 0-1.3-.6-1.3-1.4 0-.8.6-1.4 1.3-1.4.7 0 1.3.6 1.3 1.4 0 .8-.6 1.4-1.3 1.4zm3.6 0c-.7 0-1.3-.6-1.3-1.4 0-.8.6-1.4 1.3-1.4.7 0 1.3.6 1.3 1.4 0 .8-.6 1.4-1.3 1.4z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
+    return <SiteLogo brand="discord"/>;
   }
   if (b === 'telegram' || /telegram/.test(name)) {
     return (
@@ -430,40 +426,13 @@ export function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance })
     );
   }
   if (b === 'youtube' || /youtube|ytmusic/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#FF0000" />
-        <polygon points="9.5,7.5 16.5,12 9.5,16.5" fill="#FFFFFF" />
-      </svg>
-    );
+    return <SiteLogo brand="youtube"/>;
   }
   if (b === 'instagram' || /instagram/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="url(#gh-ig-grad)" />
-        <defs>
-          <linearGradient id="gh-ig-grad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#FCB045" />
-            <stop offset="0.5" stopColor="#FD1D1D" />
-            <stop offset="1" stopColor="#833AB4" />
-          </linearGradient>
-        </defs>
-        <rect x="5.5" y="5.5" width="13" height="13" rx="3.5" stroke="#FFFFFF" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="3" stroke="#FFFFFF" strokeWidth="1.8" />
-        <circle cx="15.5" cy="8.5" r="0.9" fill="#FFFFFF" />
-      </svg>
-    );
+    return <SiteLogo brand="instagram"/>;
   }
   if (b === 'x' || /twitter|\bx\b/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#000000" />
-        <path
-          d="M16.5 5.5h2.1l-4.6 5.3 5.4 7.2h-4.3l-3.3-4.4-3.8 4.4H5.9l4.9-5.6L5.5 5.5h4.4l3 4 3.6-4zm-.7 11.2h1.2L8.3 6.7H7L15.8 16.7z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
+    return <SiteLogo brand="x"/>;
   }
   if (b === 'steam' || /steam/.test(name)) {
     return (
@@ -581,21 +550,10 @@ export function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance })
     );
   }
   if (b === 'facebook' || /facebook|meta|messenger/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#0866FF" />
-        <path d="M13 18v-5.5h2l.3-2.3H13V8.8c0-.7.2-1.1 1.2-1.1h1.1V5.7c-.2 0-.9-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.5H8.5v2.3H10.5V18H13z" fill="#FFFFFF" />
-      </svg>
-    );
+    return <SiteLogo brand="facebook"/>;
   }
   if (b === 'tiktok' || /tiktok/.test(name)) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <rect width="24" height="24" rx="6" fill="#000000" />
-        <path d="M16.5 8.5c-1-.2-1.9-.9-2.2-1.8h-2.1v9c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2 1-2.2 2.2-2.2c.3 0 .5 0 .8.1v-2.2c-.3 0-.5-.1-.8-.1-2.4 0-4.3 1.9-4.3 4.4s1.9 4.4 4.3 4.4 4.3-1.9 4.3-4.4v-4.8c1.1.8 2.4 1.2 3.8 1.2V10.2c-1.3 0-2.4-.7-2.9-1.7h1.6V8.5z" fill="#25F4EE" />
-        <path d="M15.5 7.5c-1-.2-1.9-.9-2.2-1.8h-2.1v9c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2 1-2.2 2.2-2.2c.3 0 .5 0 .8.1v-2.2c-.3 0-.5-.1-.8-.1-2.4 0-4.3 1.9-4.3 4.4s1.9 4.4 4.3 4.4 4.3-1.9 4.3-4.4v-4.8c1.1.8 2.4 1.2 3.8 1.2V9.2c-1.3 0-2.4-.7-2.9-1.7h1.6V7.5z" fill="#FE2C55" opacity="0.8" />
-      </svg>
-    );
+    return <SiteLogo brand="tiktok"/>;
   }
   if (b === 'windows' || b === 'security' || /windows|system|ayarlar|settings|defender|explorer/.test(name)) {
     return (

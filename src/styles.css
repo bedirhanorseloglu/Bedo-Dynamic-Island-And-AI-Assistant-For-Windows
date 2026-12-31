@@ -1,10 +1,3 @@
 /* Modular CSS entry point — preserves exact cascade order */
-@import './styles\island/01-base-shell.css';
-@import './styles\island/02-compact-and-hud.css';
-@import './styles\island/03-notifications-and-toast.css';
-@import './styles\island/04-robo-and-avatar.css';
-@import './styles\island/05-music-and-lyrics.css';
-@import './styles\island/06-home-clock-and-modes.css';
-@import './styles\island/07-focus-notes-and-calendar.css';
-@import './styles\island/08-drop-perf-and-peek.css';
-@import './styles\island/09-operator-and-overlays.css';
+@import './styles/island/00-window-reset.css';
+@import './styles/island-components.css';

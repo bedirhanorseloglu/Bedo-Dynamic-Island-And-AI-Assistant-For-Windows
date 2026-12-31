@@ -10,9 +10,46 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 11px;
   flex: 1;
   min-width: 0;
+}
+
+.layer-notif-toast.is-hover-expanded {
+  align-items: flex-start;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-kinetic-slot {
+  align-items: flex-start;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-front-controls {
+  margin-top: 2px;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-kinetic-title {
+  white-space: pre-wrap;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-kinetic-sub {
+  white-space: pre-wrap;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-height: 144px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-kinetic-sub::-webkit-scrollbar {
+  display: none;
 }
 
 .notif-front-controls {
@@ -207,21 +244,21 @@
   cursor: pointer;
   pointer-events: auto;
   transform-origin: top center;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, calc(0.16 * var(--glass-density, 1)));
   background:
     radial-gradient(
       ellipse 88% 72% at 50% 112%,
-      rgba(var(--card-accent-rgb, 110, 142, 185), 0.26) 0%,
-      rgba(var(--card-accent-rgb, 110, 142, 185), 0.06) 52%,
+      rgba(var(--card-accent-rgb, 110, 142, 185), calc(0.26 * var(--glass-density, 1))) 0%,
+      rgba(var(--card-accent-rgb, 110, 142, 185), calc(0.06 * var(--glass-density, 1))) 52%,
       transparent 82%
     ),
-    linear-gradient(180deg, rgba(16, 20, 30, 0.94) 0%, rgba(9, 12, 19, 0.97) 100%);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    linear-gradient(180deg, rgba(16, 20, 30, calc(0.94 * var(--glass-density, 1))) 0%, rgba(9, 12, 19, calc(0.97 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    inset 0 -1px 6px rgba(var(--card-accent-rgb, 110, 142, 185), 0.16),
-    0 14px 32px rgba(0, 0, 0, 0.50);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.20 * var(--glass-density, 1))),
+    inset 0 -1px 6px rgba(var(--card-accent-rgb, 110, 142, 185), calc(0.16 * var(--glass-density, 1))),
+    0 14px 32px rgba(0, 0, 0, calc(0.50 * var(--glass-density, 1)));
   user-select: none;
   isolation: isolate;
 }
@@ -238,28 +275,23 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.26) 30%,
-    rgba(255, 255, 255, 0.44) 50%,
-    rgba(255, 255, 255, 0.26) 70%,
+    rgba(255, 255, 255, calc(0.26 * var(--glass-density, 1))) 30%,
+    rgba(255, 255, 255, calc(0.44 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.26 * var(--glass-density, 1))) 70%,
     transparent 100%
   );
   opacity: 0.68;
   pointer-events: none;
 }
 
-.notif-depth-card.is-collapsed {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 5px rgba(var(--card-accent-rgb, 110, 142, 185), 0.14),
-    0 10px 24px rgba(0, 0, 0, 0.46);
+.notif-depth-card.is-expanded .notif-dismiss-orb {
+  opacity: 1;
+  transform: none;
+  flex-shrink: 0;
 }
 
-.notif-depth-card.is-collapsed .notif-depth-card-inner {
-  opacity: 0.48;
-}
-
-.notif-depth-card.is-collapsed.is-depth-2 .notif-depth-card-inner {
-  opacity: 0.24;
+.notif-depth-card.is-expanded {
+  border-radius: 18px;
 }
 
 .notif-depth-card:hover {
@@ -376,7 +408,7 @@
   perspective: 900px;
   transform-origin: top center;
   pointer-events: auto;
-  will-change: width, height, transform, opacity;
+  will-change: transform, opacity;
 }
 
 /* Soft optical neck anchoring the open card directly to Bedo's dome above */
@@ -384,14 +416,15 @@
   position: absolute;
   top: -10px;
   left: 50%;
-  width: 58px;
+  width: 48px;
   height: 16px;
-  margin-left: -29px;
+  margin-left: -24px;
+  opacity: .22;
   border-radius: 999px;
   background: radial-gradient(
     ellipse 55% 85% at 50% 42%,
-    rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.42) 0%,
-    rgba(255, 255, 255, 0.16) 36%,
+    rgba(var(--curtain-accent-rgb, 110, 142, 185), calc(0.42 * var(--glass-density, 1))) 0%,
+    rgba(255, 255, 255, calc(0.16 * var(--glass-density, 1))) 36%,
     transparent 74%
   );
   transform-origin: top center;
@@ -423,32 +456,32 @@
   cursor: pointer;
   pointer-events: auto;
   transform-origin: top center;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1)));
   background:
     radial-gradient(
       ellipse 88% 85% at 50% 118%,
-      rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.30) 0%,
-      rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.08) 52%,
+      rgba(var(--curtain-accent-rgb, 110, 142, 185), calc(0.30 * var(--glass-density, 1))) 0%,
+      rgba(var(--curtain-accent-rgb, 110, 142, 185), calc(0.08 * var(--glass-density, 1))) 52%,
       transparent 84%
     ),
-    linear-gradient(180deg, rgba(15, 19, 29, 0.96) 0%, rgba(9, 12, 19, 0.98) 100%);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+    linear-gradient(180deg, rgba(15, 19, 29, calc(0.96 * var(--glass-density, 1))) 0%, rgba(9, 12, 19, calc(0.98 * var(--glass-density, 1))) 100%);
+  backdrop-filter: blur(calc(28px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(28px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 8px rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.18),
-    0 14px 32px rgba(0, 0, 0, 0.56),
-    0 3px 10px rgba(0, 0, 0, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.22 * var(--glass-density, 1))),
+    inset 0 -1px 8px rgba(var(--curtain-accent-rgb, 110, 142, 185), calc(0.18 * var(--glass-density, 1))),
+    0 14px 32px rgba(0, 0, 0, calc(0.56 * var(--glass-density, 1))),
+    0 3px 10px rgba(0, 0, 0, calc(0.34 * var(--glass-density, 1)));
   user-select: none;
   isolation: isolate;
 }
 
 .expanded-notif-card.is-front {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -1px 8px rgba(var(--curtain-accent-rgb, 110, 142, 185), 0.20),
-    0 18px 40px rgba(0, 0, 0, 0.68),
-    0 6px 14px rgba(0, 0, 0, 0.44);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.26 * var(--glass-density, 1))),
+    inset 0 -1px 8px rgba(var(--curtain-accent-rgb, 110, 142, 185), calc(0.20 * var(--glass-density, 1))),
+    0 18px 40px rgba(0, 0, 0, calc(0.68 * var(--glass-density, 1))),
+    0 6px 14px rgba(0, 0, 0, calc(0.44 * var(--glass-density, 1)));
 }
 
 /* Subtle luminous bridge directly beneath Bedo */
@@ -464,7 +497,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(var(--curtain-accent-rgb, 255, 255, 255), 0.72) 50%,
+    rgba(var(--curtain-accent-rgb, 255, 255, 255), calc(0.72 * var(--glass-density, 1))) 50%,
     transparent 100%
   );
   opacity: 0.9;
@@ -490,9 +523,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.28) 30%,
-    rgba(255, 255, 255, 0.50) 50%,
-    rgba(255, 255, 255, 0.28) 70%,
+    rgba(255, 255, 255, calc(0.28 * var(--glass-density, 1))) 30%,
+    rgba(255, 255, 255, calc(0.50 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.28 * var(--glass-density, 1))) 70%,
     transparent 100%
   );
   opacity: 0.72;
@@ -611,31 +644,31 @@
 }
 
 :root[data-theme="light"] .notif-depth-card {
-  border-color: rgba(255, 255, 255, 0.82);
+  border-color: rgba(255, 255, 255, calc(0.82 * var(--glass-density, 1)));
   background:
     radial-gradient(
       ellipse 90% 72% at 50% 114%,
-      rgba(var(--card-accent-rgb, 37, 99, 235), 0.24) 0%,
-      rgba(var(--card-accent-rgb, 37, 99, 235), 0.08) 52%,
+      rgba(var(--card-accent-rgb, 37, 99, 235), calc(0.24 * var(--glass-density, 1))) 0%,
+      rgba(var(--card-accent-rgb, 37, 99, 235), calc(0.08 * var(--glass-density, 1))) 52%,
       transparent 82%
     ),
     linear-gradient(
       180deg,
-      rgba(246, 249, 255, 0.95) 0%,
-      rgba(231, 238, 250, 0.93) 100%
+      rgba(246, 249, 255, calc(0.95 * var(--glass-density, 1))) 0%,
+      rgba(231, 238, 250, calc(0.93 * var(--glass-density, 1))) 100%
     );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1.5px 8px rgba(var(--card-accent-rgb, 37, 99, 235), 0.16),
-    0 14px 28px rgba(15, 23, 42, 0.18),
-    0 0 0 0.5px rgba(15, 23, 42, 0.09);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.92 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(var(--card-accent-rgb, 37, 99, 235), calc(0.16 * var(--glass-density, 1))),
+    0 14px 28px rgba(15, 23, 42, calc(0.18 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.09 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .notif-depth-card::after {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.80) 50%,
+    rgba(255, 255, 255, calc(0.80 * var(--glass-density, 1))) 50%,
     transparent 100%
   );
   opacity: 0.92;
@@ -664,32 +697,32 @@
 }
 
 :root[data-theme="light"] .expanded-notif-card {
-  border-color: rgba(255, 255, 255, 0.84);
+  border-color: rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1)));
   background:
     radial-gradient(
       ellipse 90% 85% at 50% 118%,
-      rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.28) 0%,
-      rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.09) 52%,
+      rgba(var(--curtain-accent-rgb, 37, 99, 235), calc(0.28 * var(--glass-density, 1))) 0%,
+      rgba(var(--curtain-accent-rgb, 37, 99, 235), calc(0.09 * var(--glass-density, 1))) 52%,
       transparent 84%
     ),
     linear-gradient(
       180deg,
-      rgba(246, 249, 255, 0.96) 0%,
-      rgba(232, 239, 250, 0.94) 100%
+      rgba(246, 249, 255, calc(0.96 * var(--glass-density, 1))) 0%,
+      rgba(232, 239, 250, calc(0.94 * var(--glass-density, 1))) 100%
     );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    inset 0 -1.5px 8px rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.18),
-    0 16px 34px rgba(15, 23, 42, 0.20),
-    0 0 0 0.5px rgba(15, 23, 42, 0.10);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.94 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(var(--curtain-accent-rgb, 37, 99, 235), calc(0.18 * var(--glass-density, 1))),
+    0 16px 34px rgba(15, 23, 42, calc(0.20 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.10 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .expanded-notif-card.is-front {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1.5px 8px rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.22),
-    0 18px 38px rgba(15, 23, 42, 0.24),
-    0 0 0 0.5px rgba(15, 23, 42, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.96 * var(--glass-density, 1))),
+    inset 0 -1.5px 8px rgba(var(--curtain-accent-rgb, 37, 99, 235), calc(0.22 * var(--glass-density, 1))),
+    0 18px 38px rgba(15, 23, 42, calc(0.24 * var(--glass-density, 1))),
+    0 0 0 0.5px rgba(15, 23, 42, calc(0.12 * var(--glass-density, 1)));
 }
 
 :root[data-theme="light"] .expanded-notif-curtain-title {
@@ -708,8 +741,8 @@
 :root[data-theme="light"] .expanded-notif-bedo-tether {
   background: radial-gradient(
     ellipse 55% 85% at 50% 42%,
-    rgba(var(--curtain-accent-rgb, 37, 99, 235), 0.34) 0%,
-    rgba(255, 255, 255, 0.36) 40%,
+    rgba(var(--curtain-accent-rgb, 37, 99, 235), calc(0.34 * var(--glass-density, 1))) 0%,
+    rgba(255, 255, 255, calc(0.36 * var(--glass-density, 1))) 40%,
     transparent 76%
   );
 }

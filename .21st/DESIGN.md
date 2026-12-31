@@ -30,7 +30,7 @@ Bedo follows four Apple-inspired interface principles adapted for Windows deskto
 
 ## 3. Color & Material Tokens
 
-### 3.1 Core Tokens (`:root` in `src/styles.css`)
+### 3.1 Core tokens in the Island stylesheets
 
 ```css
 /* Dark Theme (Default) */
@@ -138,10 +138,10 @@ Source of truth: `src/typography.css` and `src/typography.js`. Users can customi
 
 ## 6. Motion & Frame-Budget Architecture
 
-Source of truth: `src/styles.css` and `src/components/performance/frame-budget.css`.
+Check [shell motion](../src/island/shellMotion.mjs), [Island styles](../src/styles/island-components.css) and [frame budget rules](../src/components/performance/frame-budget.css) before choosing timing.
 
 * **Primary Easing Curve:** `cubic-bezier(0.22, 1, 0.36, 1)` (swift deceleration, spring-like without overshoot jitter).
-* **Standard Durations:**
+* **Reference durations** (prefer the active component’s own transition)
   * Shell morph (`width`, `height`, `border-radius`, `opacity`, `margin-top`): `220ms`
   * Shell `transform`: `240ms`
   * Micro hover/color feedback: `160ms`–`220ms`
@@ -175,7 +175,14 @@ Whenever Bedo appears in UI, modals, settings, or "What's New" cards:
 | **Robo Chat** | Compact horizontal provider switcher above a full-width answer surface. Render replies as safe Markdown blocks (paragraphs, lists, headings, quotes, code). |
 | **Music Player** | Album-led two-column layout: square cover art, clear now-playing metadata, readable timeline, centered transport controls, and a minimal empty state sized for the island. |
 | **Agenda View** | Weekly date strip as the primary daily planner with a clear blue-grey selected day, restrained event rows, and intentional empty state. Retain month view as an alternate mode. |
-| **What's New Modal** | Apple-style concise release highlights (max 3 per version; 2–5 word title + 1 short sentence, bilingual `tr`/`en`) paired with modular animated stage presets. |
+| **What’s New page, modal and GIF** | One change per card and scene. Use the same production component and interaction in every format. See the [preview workflow](../RELEASE.md#build-a-preview). |
+
+### Motion review
+
+1. Identify the control that changes and keep it in the same place as the user acts. Preserve the shell anchor and let the result settle before moving on.
+2. Mount the actual component in [RealIslandShowcaseHost](../src/components/whats-new/RealIslandShowcaseHost.jsx). Let the host fit the whole scene. Avoid shrinking labels or stretching individual controls to fit.
+3. Compare the preview with the app side by side. Check the longest translated label, customized Bedo, both themes and reduced motion. Reopen the scene to catch duplicate timers or a stale first frame.
+4. For GIFs, review the click, final state and loop at playback speed. Follow [recording and review](../RELEASE.md#record-and-review) for capture settings.
 
 ---
 
@@ -191,6 +198,7 @@ Whenever Bedo appears in UI, modals, settings, or "What's New" cards:
 * **Keep copy crisp & bilingual** where localized (`src/i18n/tr.js` and `src/i18n/en.js`).
 
 ### Avoid
+* **Avoid dot separators** (`·`, `•`) between values, labels and metadata across Bedo. Use spacing or a subtle 1px vertical divider. Keep numeric punctuation intact.
 * **Never** use `Sparkles` icons, `✨` emojis, rainbow AI gradients, or cliché AI ornamentation anywhere (UI, release notes, modals).
 * **Never** add persistent promo or "What's New" banners to the expanded Dynamic Island home screen.
 * **Never** append large new feature blocks directly into monolithic files (`src/App.jsx`, `src/SettingsApp.jsx`, `src/styles.css`, `src/settings.css`, `electron/main.cjs`).
@@ -204,7 +212,7 @@ Whenever Bedo appears in UI, modals, settings, or "What's New" cards:
 
 | Area | Path |
 | :--- | :--- |
-| Island & HUD base tokens/styles | `src/styles.css` |
+| Island & HUD base tokens/styles | `src/styles.css` → `src/styles/island-components.css` → `src/styles/island/` |
 | Settings window styles | `src/settings.css` |
 | Light theme overrides | `src/theme/light-shell-and-hud.css`, `src/theme/light-island-tabs.css`, `src/theme/light-settings.css` |
 | Theme math (opacity, ambient RGB, contrast clamp) | `src/theme/themeState.mjs` |
@@ -212,4 +220,4 @@ Whenever Bedo appears in UI, modals, settings, or "What's New" cards:
 | Personalized Bedo appearance | `src/roboAppearance.mjs`, `src/components/BedoLogoMark.jsx` |
 | Frame budget & 0-FPS idle rules | `src/components/performance/frame-budget.css`, `src/performance/frameBudget.mjs` |
 | Localization (`tr` / `en`) | `src/i18n/tr.js`, `src/i18n/en.js` |
-| Architecture & release rules | `AGENTS.md` |
+| Architecture & release rules | [AGENTS.md](../AGENTS.md) and [RELEASE.md](../RELEASE.md) |

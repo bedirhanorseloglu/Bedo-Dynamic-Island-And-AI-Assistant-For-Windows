@@ -1,3 +1,5 @@
+import { trackerSummary } from './urlParser.mjs';
+
 export const PEEK_MIN_WIDTH = 172;
 export const PEEK_MAX_WIDTH = 440;
 export const PEEK_MIN_HEIGHT = 54;
@@ -5,7 +7,7 @@ export const PEEK_MAX_HEIGHT = 58;
 
 const NUMERIC_KINDS = new Set(['currency', 'gold', 'unit', 'math']);
 
-const PREFIX_SYMBOL_RE = /^([$€£¥])\s*(.+)$/;
+const PREFIX_SYMBOL_RE = /^([$€£¥₺])\s*(.+)$/;
 const SUFFIX_UNIT_RE = /^(.+?)\s*(TL|TRY|USD|EUR|GBP|CHF|JPY|CAD|AUD|RUB|SAR|AED|CNY|NOK|SEK|DKK|°C|°F|K|mm|cm|m|km|in|ft|yd|mi|g|kg|lbs|oz|sa|dk|sn|h|s)$/i;
 
 function clampNumber(value, min, max) {
@@ -116,7 +118,9 @@ export function buildMinimalSubtitle(data, isTr = true) {
   }
 
   if (kind === 'currency' || kind === 'gold' || kind === 'unit') {
-    return sub.split('·')[0]?.split('=')[0]?.trim() || sub;
+    const source = sub.split('·')[0]?.split('=')[0]?.trim() || sub;
+    if (data.meta?.stale) return source + (isTr ? ' · Eski veri' : ' · Cached');
+    return data.meta?.quoteLabel ? source + ' · ' + data.meta.quoteLabel : source;
   }
 
   if (kind === 'math') {
@@ -132,7 +136,7 @@ export function buildMinimalSubtitle(data, isTr = true) {
   }
 
   if (kind === 'url') {
-    return sub.split('·')[0]?.trim() || (isTr ? 'Temizlendi' : 'Cleaned');
+    return trackerSummary(data.meta?.removedCount ?? 0, isTr);
   }
 
   return sub;
@@ -151,7 +155,7 @@ export function estimateTitleWidth(segments) {
     const tail = String(seg.tail || '');
 
     if (i > 0) {
-      total += 16; // '·' glyph + horizontal margins
+      total += 15; // 1px divider with 7px on each side
     }
 
     if (isMulti) {
@@ -177,6 +181,10 @@ export function computePeekDimensions(peekData, lang = 'tr') {
 
   const isTr = isTurkishLang(lang);
   const title = String(peekData.title || '');
+  if (peekData.kind === 'url') {
+    // Reserve space for the ring, gaps and a fixed-width copy button.
+    return { width: clampNumber(154 + title.length * 8, 308, 376), height: 56 };
+  }
   const segments = parseTitleSegments(title, peekData.kind, isTr);
   const subtitle = buildMinimalSubtitle(peekData, isTr);
   const actions = Array.isArray(peekData.actions) ? peekData.actions : [];
@@ -207,9 +215,10 @@ export function computePeekDimensions(peekData, lang = 'tr') {
     actionsWidth = Math.max(4, label.length) * 6.6 + 34;
   }
 
-  // Matches .peek-card padding (13*2=26) + 30px anchor + gaps (10px each)
-  const chromeWidth = visibleActions.length > 0 ? 76 : 66;
-  const width = clampNumber(chromeWidth + textWidth + actionsWidth, PEEK_MIN_WIDTH, PEEK_MAX_WIDTH);
+  // Two 12px insets, a 36px symbol and 10px between each column.
+  const chromeWidth = visibleActions.length > 0 ? 80 : 70;
+  const minimum = ['currency', 'gold', 'unit'].includes(peekData.kind) ? 232 : PEEK_MIN_WIDTH;
+  const width = clampNumber(chromeWidth + textWidth + actionsWidth, minimum, PEEK_MAX_WIDTH);
   const height = clampNumber(subtitle ? 56 : 54, PEEK_MIN_HEIGHT, PEEK_MAX_HEIGHT);
 
   return { width, height };

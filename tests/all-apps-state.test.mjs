@@ -5,10 +5,20 @@ import {
   ALL_APPS_FILTERS,
   BUILT_IN_APP_SPECS,
   normalizeAppsFilter,
+  filterForKey,
   filterAppItems,
   paginateAppItems,
   formatCalendarBadge,
 } from '../src/all-apps/allAppsState.mjs';
+
+test('filter keys wrap, jump to either end and leave other keys alone', () => {
+  assert.equal(filterForKey('all', 'ArrowLeft'), 'pinned');
+  assert.equal(filterForKey('pinned', 'ArrowRight'), 'all');
+  assert.equal(filterForKey('all', 'ArrowRight'), 'bedo');
+  assert.equal(filterForKey('bedo', 'Home'), 'all');
+  assert.equal(filterForKey('bedo', 'End'), 'pinned');
+  assert.equal(filterForKey('all', 'Escape'), null);
+});
 
 test('BUILT_IN_APP_SPECS defines the 8 canonical modules in order with valid accents', () => {
   assert.equal(ALL_APPS_PER_PAGE, 12);

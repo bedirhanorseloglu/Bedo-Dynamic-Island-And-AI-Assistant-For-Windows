@@ -1,0 +1,25 @@
+/* ==========================================================================
+   BEDO — FLICKER-FREE SYNCHRONIZED THEME TRANSITION
+   Transitions backgrounds, text, borders, and fills in lockstep over 220ms
+   without allocating offscreen ViewTransition root textures (which cause
+   DirectComposition swap-chain flashes on Windows transparent windows).
+   ========================================================================== */
+
+:root[data-theme-transition="1"] .twocode-settings-window,
+:root[data-theme-transition="1"] .twocode-settings-window *,
+:root[data-theme-transition="1"] .notch-morph-shell,
+:root[data-theme-transition="1"] .notch-morph-shell * {
+  transition-property: background-color, color, border-color, fill, stroke !important;
+  transition-duration: 220ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-delay: 0ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme-transition="1"] .twocode-settings-window,
+  :root[data-theme-transition="1"] .twocode-settings-window *,
+  :root[data-theme-transition="1"] .notch-morph-shell,
+  :root[data-theme-transition="1"] .notch-morph-shell * {
+    transition-duration: 1ms !important;
+  }
+}

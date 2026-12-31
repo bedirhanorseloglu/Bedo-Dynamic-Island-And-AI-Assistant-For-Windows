@@ -1,9 +1,3 @@
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
 :root {
   --twocode-surface-base: #000000;
   --twocode-surface-base-rgb: 0, 0, 0;
@@ -18,66 +12,6 @@
   --twocode-robo-happy-soft: #b9f5d0;
   --twocode-robo-curious: #ffd479;
   --twocode-robo-glow: #a9c8ff;
-}
-
-html,
-body,
-#root {
-  width: 100%;
-  height: 100%;
-  background: transparent !important;
-  overflow: hidden;
-  font-family: var(--font-family-ui, 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
-  color: #ffffff;
-  user-select: none;
-  -webkit-font-smoothing: antialiased;
-}
-
-button,
-input,
-textarea,
-select {
-  font-family: inherit;
-}
-
-/* Modular glassmorphism scrollbar shared across the dark island UI. */
-:root {
-  --glass-scrollbar-size: 6px;
-  --glass-scrollbar-thumb: rgba(255, 255, 255, 0.16);
-  --glass-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
-  --glass-scrollbar-border: rgba(255, 255, 255, 0.14);
-}
-
-*::-webkit-scrollbar {
-  width: var(--glass-scrollbar-size);
-  height: var(--glass-scrollbar-size);
-}
-
-*::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  min-height: 24px;
-  border-radius: 999px;
-  border: 1px solid var(--glass-scrollbar-border);
-  background: var(--glass-scrollbar-thumb);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--glass-scrollbar-thumb-hover);
-  border-color: rgba(255, 255, 255, 0.24);
-}
-
-*::-webkit-scrollbar-corner {
-  background: transparent;
 }
 
 /* =========================================================
@@ -102,8 +36,8 @@ select {
   --shell-border-tint: 255, 255, 255;
   --shell-liquid-sheen: linear-gradient(
     172deg,
-    rgba(255, 255, 255, 0.095) 0%,
-    rgba(255, 255, 255, 0.025) 22%,
+    rgba(255, 255, 255, calc(0.095 * var(--glass-density, 1))) 0%,
+    rgba(255, 255, 255, calc(0.025 * var(--glass-density, 1))) 22%,
     transparent 52%
   );
   --shell-liquid-body: linear-gradient(
@@ -114,7 +48,7 @@ select {
   );
   background: var(--shell-liquid-sheen), var(--shell-liquid-body);
   border: none;
-  box-shadow: inset 0 10px 14px -8px rgba(0, 0, 0, 0.88), 0 10px 24px rgba(0, 0, 0, 0.44);
+  box-shadow: inset 0 10px 14px -8px rgba(0, 0, 0, calc(0.88 * var(--glass-density, 1))), 0 10px 24px rgba(0, 0, 0, calc(0.44 * var(--glass-density, 1)));
   transform: scale(var(--island-scale, 1)) translateZ(0);
   transform-origin: top center;
   contain: layout style;
@@ -135,8 +69,8 @@ select {
 }
 
 .notch-morph-shell.is-see-through {
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 65% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 65% * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.style-floating {
@@ -148,14 +82,14 @@ select {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  border: 1px solid rgba(var(--shell-border-tint), 0.08);
+  border: 1px solid rgba(var(--shell-border-tint), calc(0.08 * var(--glass-density, 1)));
   border-top: none;
   pointer-events: none;
   z-index: 40;
 }
 
 .notch-morph-shell.style-floating::before {
-  border-top: 1px solid rgba(var(--shell-border-tint), 0.14);
+  border-top: 1px solid rgba(var(--shell-border-tint), calc(0.14 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-idle {
@@ -164,10 +98,10 @@ select {
   border-radius: 0 0 11px 11px;
   cursor: pointer;
   background: rgba(12, 15, 22, var(--island-bg-opacity, 0.86));
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    0 6px 18px rgba(0, 0, 0, 0.28);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    0 6px 18px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.style-floating.state-idle,
@@ -201,35 +135,35 @@ select {
   cursor: pointer;
   background:
     radial-gradient(ellipse 86% 60% at 50% 112%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.24) 0%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.08) 50%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.24 * var(--glass-density, 1))) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.08 * var(--glass-density, 1))) 50%,
       transparent 78%),
-    rgba(12, 15, 22, 0.44);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 80% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 80% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 4px rgba(var(--music-accent-rgb, 110, 142, 185), 0.2),
-    0 4px 14px rgba(0, 0, 0, 0.28);
+    inset 0 -1px 4px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.2 * var(--glass-density, 1))),
+    0 4px 14px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-battery {
-  width: 366px;
+  width: 210px;
   height: 60px;
   border-radius: 0 0 24px 24px;
   cursor: pointer;
   --shell-border-tint: 255, 69, 58;
   background:
     radial-gradient(ellipse 86% 46% at 50% 108%,
-      rgba(255, 69, 58, 0.20) 0%,
-      rgba(225, 29, 72, 0.06) 48%,
+      rgba(255, 69, 58, calc(0.20 * var(--glass-density, 1))) 0%,
+      rgba(225, 29, 72, calc(0.06 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, 0.44);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 8px rgba(255, 69, 58, 0.16),
-    0 10px 26px rgba(0, 0, 0, 0.30);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 8px rgba(255, 69, 58, calc(0.16 * var(--glass-density, 1))),
+    0 10px 26px rgba(0, 0, 0, calc(0.30 * var(--glass-density, 1)));
   transition:
     width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
     height 0.3s cubic-bezier(0.16, 1, 0.3, 1),
@@ -240,14 +174,14 @@ select {
   --shell-border-tint: 48, 209, 88;
   background:
     radial-gradient(ellipse 86% 46% at 50% 108%,
-      rgba(48, 209, 88, 0.20) 0%,
-      rgba(16, 185, 129, 0.06) 48%,
+      rgba(48, 209, 88, calc(0.20 * var(--glass-density, 1))) 0%,
+      rgba(16, 185, 129, calc(0.06 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, 0.44);
+    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 8px rgba(48, 209, 88, 0.16),
-    0 10px 26px rgba(0, 0, 0, 0.30);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 8px rgba(48, 209, 88, calc(0.16 * var(--glass-density, 1))),
+    0 10px 26px rgba(0, 0, 0, calc(0.30 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-hud {
@@ -258,29 +192,29 @@ select {
   --hud-accent: var(--music-accent-rgb, 110, 142, 185);
   background:
     radial-gradient(ellipse 86% 52% at 50% 110%,
-      rgba(var(--hud-accent), 0.22) 0%,
-      rgba(var(--hud-accent), 0.07) 48%,
+      rgba(var(--hud-accent), calc(0.22 * var(--glass-density, 1))) 0%,
+      rgba(var(--hud-accent), calc(0.07 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, 0.44);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 4px rgba(var(--hud-accent), 0.18),
-    0 8px 24px rgba(0, 0, 0, 0.28);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 4px rgba(var(--hud-accent), calc(0.18 * var(--glass-density, 1))),
+    0 8px 24px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-battery::before,
 .notch-morph-shell.state-hud::before,
 .notch-morph-shell.state-notif-toast::before {
-  border-color: rgba(var(--shell-border-tint), 0.22);
+  border-color: rgba(var(--shell-border-tint), calc(0.22 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
-    inset 0 0 14px rgba(255, 255, 255, 0.04);
+    inset 0 -1px 2px rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 0 14px rgba(255, 255, 255, calc(0.04 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-battery::after,
-.notch-morph-shell.state-hud:not(.has-aura-hud)::after,
+.notch-morph-shell.state-hud::after,
 .notch-morph-shell.state-notif-toast::after {
   content: '';
   position: absolute;
@@ -292,9 +226,9 @@ select {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.32) 30%,
-    rgba(255, 255, 255, 0.5) 50%,
-    rgba(255, 255, 255, 0.32) 70%,
+    rgba(255, 255, 255, calc(0.32 * var(--glass-density, 1))) 30%,
+    rgba(255, 255, 255, calc(0.5 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.32 * var(--glass-density, 1))) 70%,
     transparent 100%
   );
   opacity: 0.72;
@@ -330,10 +264,10 @@ select {
   --hud-accent: 126, 234, 224;
   border-radius: 0 0 19px 19px;
   box-shadow:
-    inset 0 8px 12px -7px #000000,
-    inset 0 -1px 5px rgba(var(--hud-accent), 0.24),
-    0 10px 26px rgba(0, 0, 0, 0.54),
-    0 0 18px rgba(var(--hud-accent), 0.12);
+    inset 0 8px 12px -7px rgba(0, 0, 0, var(--glass-density, 1)),
+    inset 0 -1px 5px rgba(var(--hud-accent), calc(0.24 * var(--glass-density, 1))),
+    0 10px 26px rgba(0, 0, 0, calc(0.54 * var(--glass-density, 1))),
+    0 0 18px rgba(var(--hud-accent), calc(0.12 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-hud:has(.layer-hud.is-phone-upload.phase-receiving) {
@@ -355,34 +289,34 @@ select {
 }
 
 .notch-morph-shell.state-notif-toast:active {
-  transform: scale(0.95);
+  transform: scale(calc(var(--island-scale, 1) * 0.98)) translateZ(0);
   transition-duration: 0.09s;
 }
 
 .notch-morph-shell.state-music-bar {
   width: calc(var(--dynamic-music-w, 350px) + 18px);
-  height: 26px;
-  border-radius: 0 0 13px 13px;
+  height: 32px;
+  border-radius: 0 0 16px 16px;
   cursor: pointer;
   background:
     radial-gradient(ellipse 86% 52% at 50% 110%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.22) 0%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.07) 48%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.22 * var(--glass-density, 1))) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.07 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, 0.44);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), 0.18),
-    0 8px 24px rgba(0, 0, 0, 0.28);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.18 * var(--glass-density, 1))),
+    0 8px 24px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-music-bar::before {
-  border-color: rgba(var(--shell-border-tint), 0.22);
+  border-color: rgba(var(--shell-border-tint), calc(0.22 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
-    inset 0 0 14px rgba(255, 255, 255, 0.04);
+    inset 0 -1px 2px rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 0 14px rgba(255, 255, 255, calc(0.04 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-music-bar::after {
@@ -396,9 +330,9 @@ select {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.32) 30%,
-    rgba(255, 255, 255, 0.5) 50%,
-    rgba(255, 255, 255, 0.32) 70%,
+    rgba(255, 255, 255, calc(0.32 * var(--glass-density, 1))) 30%,
+    rgba(255, 255, 255, calc(0.5 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.32 * var(--glass-density, 1))) 70%,
     transparent 100%
   );
   opacity: 0.72;
@@ -413,16 +347,16 @@ select {
   cursor: pointer;
   background:
     radial-gradient(ellipse 80% 54% at 50% 114%,
-      rgba(255, 159, 10, 0.16) 0%,
-      rgba(255, 159, 10, 0.04) 50%,
+      rgba(255, 159, 10, calc(0.16 * var(--glass-density, 1))) 0%,
+      rgba(255, 159, 10, calc(0.04 * var(--glass-density, 1))) 50%,
       transparent 76%),
-    rgba(12, 15, 22, 0.48);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    rgba(12, 15, 22, calc(0.48 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 5px rgba(255, 159, 10, 0.14),
-    0 8px 24px rgba(0, 0, 0, 0.28);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 5px rgba(255, 159, 10, calc(0.14 * var(--glass-density, 1))),
+    0 8px 24px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-focus-bar-media {
@@ -432,28 +366,28 @@ select {
   cursor: pointer;
   background:
     radial-gradient(ellipse 52% 90% at 18% 114%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.26) 0%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.07) 52%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.26 * var(--glass-density, 1))) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.07 * var(--glass-density, 1))) 52%,
       transparent 78%),
     radial-gradient(ellipse 46% 78% at 86% 114%,
-      rgba(255, 159, 10, 0.14) 0%,
+      rgba(255, 159, 10, calc(0.14 * var(--glass-density, 1))) 0%,
       transparent 72%),
-    rgba(12, 15, 22, 0.48);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    rgba(12, 15, 22, calc(0.48 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), 0.14),
-    0 8px 24px rgba(0, 0, 0, 0.28);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.14 * var(--glass-density, 1))),
+    0 8px 24px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-idle::before,
 .notch-morph-shell.state-focus-bar::before,
 .notch-morph-shell.state-focus-bar-media::before {
-  border-color: rgba(var(--shell-border-tint), 0.22);
+  border-color: rgba(var(--shell-border-tint), calc(0.22 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
-    inset 0 0 14px rgba(255, 255, 255, 0.04);
+    inset 0 -1px 2px rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 0 14px rgba(255, 255, 255, calc(0.04 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-idle::after,
@@ -469,9 +403,9 @@ select {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.32) 30%,
-    rgba(255, 255, 255, 0.5) 50%,
-    rgba(255, 255, 255, 0.32) 70%,
+    rgba(255, 255, 255, calc(0.32 * var(--glass-density, 1))) 30%,
+    rgba(255, 255, 255, calc(0.5 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.32 * var(--glass-density, 1))) 70%,
     transparent 100%
   );
   opacity: 0.72;
@@ -490,25 +424,25 @@ select {
     box-shadow 0.35s ease;
   background:
     radial-gradient(ellipse 86% 44% at 50% 106%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.21) 0%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.07) 48%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.21 * var(--glass-density, 1))) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.07 * var(--glass-density, 1))) 48%,
       transparent 76%),
     var(--shell-liquid-sheen),
     var(--shell-liquid-body);
   box-shadow:
-    inset 0 10px 14px -8px rgba(0, 0, 0, 0.88),
-    inset 0 -1px 10px rgba(var(--music-accent-rgb, 110, 142, 185), 0.14),
-    0 16px 40px rgba(0, 0, 0, 0.48),
-    0 2px 10px rgba(0, 0, 0, 0.24);
+    inset 0 10px 14px -8px rgba(0, 0, 0, calc(0.88 * var(--glass-density, 1))),
+    inset 0 -1px 10px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.14 * var(--glass-density, 1))),
+    0 16px 40px rgba(0, 0, 0, calc(0.48 * var(--glass-density, 1))),
+    0 2px 10px rgba(0, 0, 0, calc(0.24 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-expanded::before {
-  border-color: rgba(var(--shell-border-tint), 0.18);
+  border-color: rgba(var(--shell-border-tint), calc(0.18 * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 2px rgba(255, 255, 255, 0.16),
-    inset 1px 0 0 rgba(255, 255, 255, 0.07),
-    inset -1px 0 0 rgba(255, 255, 255, 0.07),
-    inset 0 0 24px rgba(255, 255, 255, 0.035);
+    inset 0 -1px 2px rgba(255, 255, 255, calc(0.16 * var(--glass-density, 1))),
+    inset 1px 0 0 rgba(255, 255, 255, calc(0.07 * var(--glass-density, 1))),
+    inset -1px 0 0 rgba(255, 255, 255, calc(0.07 * var(--glass-density, 1))),
+    inset 0 0 24px rgba(255, 255, 255, calc(0.035 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-expanded::after {
@@ -522,9 +456,9 @@ select {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.24) 24%,
-    rgba(255, 255, 255, 0.46) 50%,
-    rgba(255, 255, 255, 0.24) 76%,
+    rgba(255, 255, 255, calc(0.24 * var(--glass-density, 1))) 24%,
+    rgba(255, 255, 255, calc(0.46 * var(--glass-density, 1))) 50%,
+    rgba(255, 255, 255, calc(0.24 * var(--glass-density, 1))) 76%,
     transparent 100%
   );
   opacity: 0.72;
@@ -546,16 +480,16 @@ select {
 .notch-morph-shell.state-expanded.mode-cal {
   background:
     radial-gradient(ellipse 88% 46% at 50% 106%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.22) 0%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.075) 48%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.22 * var(--glass-density, 1))) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.075 * var(--glass-density, 1))) 48%,
       transparent 76%),
     var(--shell-liquid-sheen),
     var(--shell-liquid-body);
   box-shadow:
-    inset 0 10px 14px -8px rgba(0, 0, 0, 0.88),
-    inset 0 -1px 10px rgba(var(--music-accent-rgb, 110, 142, 185), 0.15),
-    0 18px 42px rgba(0, 0, 0, 0.50),
-    0 2px 10px rgba(0, 0, 0, 0.24);
+    inset 0 10px 14px -8px rgba(0, 0, 0, calc(0.88 * var(--glass-density, 1))),
+    inset 0 -1px 10px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.15 * var(--glass-density, 1))),
+    0 18px 42px rgba(0, 0, 0, calc(0.50 * var(--glass-density, 1))),
+    0 2px 10px rgba(0, 0, 0, calc(0.24 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-expanded.mode-robo.has-bedo-feed {
@@ -569,8 +503,8 @@ select {
 .notch-morph-shell.state-expanded.mode-robo.is-bedo-thinking {
   background:
     radial-gradient(ellipse 68% 48% at 50% 106%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.28) 0%,
-      rgba(var(--music-accent-rgb, 110, 142, 185), 0.1) 46%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.28 * var(--glass-density, 1))) 0%,
+      rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.1 * var(--glass-density, 1))) 46%,
       transparent 76%),
     var(--shell-liquid-sheen),
     var(--shell-liquid-body);
@@ -588,20 +522,9 @@ select {
   }
 }
 
-/* Burgundy bottom glow when customizing HOME clock */
-.notch-morph-shell.state-expanded.customizing-clock {
-  background:
-    radial-gradient(ellipse 84% 46% at 50% 105%,
-      rgba(145, 22, 42, 0.28) 0%,
-      rgba(65, 10, 20, 0.14) 52%,
-      transparent 78%),
-    var(--shell-liquid-sheen),
-    var(--shell-liquid-body);
-}
-
 /* Pure black background when dragging files over the island */
 .notch-morph-shell.state-expanded.is-file-drop-active {
-  background: #000000 !important;
+  background: rgba(0, 0, 0, var(--glass-density, 1)) !important;
   box-shadow: none !important;
 }
 

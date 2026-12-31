@@ -12,6 +12,7 @@ import {
   NOTIF_TOAST_STACK_EXTRA_PX,
   NOTIF_TOAST_TRAILING_EXTRA_PX,
   computeNotifToastWidth,
+  computeNotifToastHeight,
   measureNotificationTextWidth,
   normalizeNotifMeasureText,
   resolveNotificationBodyFont,
@@ -208,4 +209,58 @@ test('regression guards: main.cjs clamp matches NOTIF_TOAST_MAX_WIDTH and styles
   assert.ok(subBlockMatch, '.notif-kinetic-sub block not found in src/styles.css');
   assert.match(subBlockMatch[1], /text-overflow\s*:\s*ellipsis/);
   assert.doesNotMatch(subBlockMatch[1], /mask-image/);
+});
+
+test('compact toast leaves room for stack controls within the native limit', () => {
+  const options = { title: 'Long title '.repeat(32), preferredWidth: 432, measureText: fakeMeasureText };
+  assert.equal(computeNotifToastWidth(options), 432);
+  assert.equal(computeNotifToastWidth({ ...options, stackCount: 2 }), 504);
+  assert.equal(computeNotifToastWidth({ ...options, stackCount: 2, hasTrailingPill: true }), NOTIF_TOAST_MAX_WIDTH);
+});
+
+test('a second subtitle line is revealed on hover', () => {
+  const options = { title: 'Bedo', width: 320, measureText: fakeMeasureText };
+  assert.equal(computeNotifToastHeight(options).height, 50);
+  const message = { ...options, subtitle: 'First line\nSecond line' };
+  assert.equal(computeNotifToastHeight(message).height, 60);
+  assert.equal(computeNotifToastHeight({ ...message, isHovered: true }).isExpanded, true);
+});
+
+test('computeNotifToastHeight stays compact when idle or short, and expands on hover for long/multi-line notifications', () => {
+  const shortIdle = computeNotifToastHeight({
+    title: 'WhatsApp',
+    subtitle: 'Tamam',
+    width: 320,
+    isHovered: false,
+    measureText: fakeMeasureText,
+  });
+  assert.deepEqual(shortIdle, { height: 60, isExpanded: false });
+
+  const shortHovered = computeNotifToastHeight({
+    title: 'WhatsApp',
+    subtitle: 'Tamam',
+    width: 320,
+    isHovered: true,
+    measureText: fakeMeasureText,
+  });
+  assert.deepEqual(shortHovered, { height: 60, isExpanded: false });
+
+  const longIdle = computeNotifToastHeight({
+    title: 'PowerToys',
+    subtitle: 'Yeni bir PowerToys sürümü yüklendi. Uzantılara tam olarak yeniden yüklenmesi için yeniden başlatın.',
+    width: NOTIF_TOAST_MAX_WIDTH,
+    isHovered: false,
+    measureText: fakeMeasureText,
+  });
+  assert.deepEqual(longIdle, { height: 60, isExpanded: false });
+
+  const longHovered = computeNotifToastHeight({
+    title: 'PowerToys',
+    subtitle: 'Yeni bir PowerToys sürümü yüklendi. Uzantılara tam olarak yeniden yüklenmesi için yeniden başlatın.'.repeat(3),
+    width: NOTIF_TOAST_MAX_WIDTH,
+    isHovered: true,
+    measureText: fakeMeasureText,
+  });
+  assert.equal(longHovered.isExpanded, true);
+  assert.ok(longHovered.height > 60, `expected expanded height > 60, got ${longHovered.height}`);
 });

@@ -2,6 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const net = require('net');
+const { auraDisplayName, createAuraTransition } = require('./ghelper-aura.cjs');
 const { execFile } = require('child_process');
 
 let stringsMap = null;
@@ -34,12 +35,18 @@ function resolveGHelperToast(text) {
     }
   }
 
+  if ((category === 'backlight' || category === 'generic') && auraDisplayName(raw)) category = 'aura';
+
   // Fallback heuristics
   if (category === 'generic') {
-    if (/%$/.test(raw) || /parlakl|bright/i.test(raw)) category = 'brightness';
+    if (/^gpu\s*(?:mode|modu)?\s*[:\-]/i.test(raw)) category = 'gpu';
+    else if (/^aura\s*[:\-]/i.test(raw)) category = 'aura';
+    else if (/%$/.test(raw) || /parlakl|bright/i.test(raw)) category = 'brightness';
     else if (/backlight|klavye|yüksek|düşük|orta/i.test(raw)) category = 'backlight';
     else if (/mode|mod|silent|turbo|balanced|dengeli|sessiz/i.test(raw)) category = 'mode';
-    else if (/\b(mic|mikrofon|mute|unmute)\b/i.test(raw)) category = /\b(unmute|açık)\b/i.test(raw) ? 'mic' : 'micMute';
+    else if (/\b(mic|microphone|mikrofon|muted?|unmuted?)\b/i.test(raw)) {
+      category = /\bunmuted?\b|açık|\bon\b/i.test(raw) ? 'mic' : 'micMute';
+    }
     else if (/touchpad|touchscreen/i.test(raw)) category = 'touchpad';
     else if (/fn.?lock/i.test(raw)) category = 'fnlock';
     else if (/fps|limit/i.test(raw)) category = 'fps';
@@ -97,7 +104,14 @@ function resolveGHelperToast(text) {
     valueText: raw,
   };
 
-  if (category === 'aura') {
+  if (['gpu', 'mode', 'backlight', 'aura', 'touchpad'].includes(category)) {
+    res.valueText = raw.replace(/^(?:gpu(?:\s*mode|\s*modu)?|performance mode|performans modu|keyboard backlight|klavye [ıi]şığı|aura|touchpad)\s*[:\-]\s*/iu, '').trim() || raw;
+  }
+  if (category === 'backlight') {
+    const level = ['kapalı', 'düşük', 'orta', 'yüksek'].indexOf(res.valueText.toLocaleLowerCase('tr'));
+    const english = ['off', 'low', 'medium', 'high'].indexOf(res.valueText.toLowerCase());
+    if (Math.max(level, english) >= 0) res.level = Math.max(level, english);
+  } else if (category === 'aura') {
     const bridge = new GHelperBridgeClient();
     const aura = bridge.getAuraDetails(raw);
     Object.assign(res, aura);
@@ -123,7 +137,7 @@ function resolveGHelperToast(text) {
     res.color = colors[gpuIndex] || '#00b874';
     res.iconName = icons[gpuIndex] || 'leaf';
   } else if (category === 'micMute' || category === 'mic') {
-    const isMuted = category === 'micMute' || (/mute|susturul|kapal|off/i.test(raw) && !/unmute|açık|on\b/i.test(raw));
+    const isMuted = category === 'micMute' || /\bmuted?\b|susturul|kapal|\boff\b/i.test(raw);
     res.category = 'mic';
     res.isMuted = isMuted;
     res.icon = isMuted ? 'mic-mute' : 'mic';
@@ -167,7 +181,19 @@ class GHelperBridgeClient {
   constructor(options = {}) {
     this.pipeName = options.pipeName || 'twocode-ghelper-bridge';
     this.pipePath = `\\\\.\\pipe\\${this.pipeName}`;
-    this.onToast = options.onToast || (() => {});
+    this.auraTransition = createAuraTransition(({ mode, details }) => {
+      if (this.shouldSuppressAuraToast()) return;
+      const valueText = auraDisplayName(mode) || mode;
+      options.onToast?.({
+        raw: valueText, label: 'Laptop Klavyesi', icon: 'keyboard',
+        category: 'aura', auraMode: mode, valueText,
+        ...details,
+      });
+    }, options.clock, mode => ({ mode, details: this.getAuraDetails(mode) }));
+    this.onToast = toast => {
+      this.auraTransition.cancel();
+      options.onToast?.(toast);
+    };
     this.onStatus = options.onStatus || (() => {});
     this.server = null;
     this.activeSocket = null;
@@ -191,6 +217,7 @@ class GHelperBridgeClient {
     this.lastGHelperInitAt = 0;
     this.lastDispatchedModeId = null;
     this.lastDispatchedModeAt = 0;
+    this.onMicKey = options.onMicKey;
     this.lastMicKeyAt = 0;
     this.lastMicLogAt = 0;
     this.lastDispatchedMicMuted = null;
@@ -247,6 +274,10 @@ class GHelperBridgeClient {
 
   isRecentPowerChange() {
     return Date.now() - (this.lastPowerChangeAt || 0) < 4500;
+  }
+
+  queueAuraToast(mode, fromLog = false) {
+    if (!this.shouldSuppressAuraToast()) this.auraTransition.enqueue(mode, fromLog);
   }
 
   shouldSuppressAuraToast() {
@@ -349,7 +380,7 @@ class GHelperBridgeClient {
     const mode = String(rawMode || '').toUpperCase();
 
     // 1. Color Cycle (360° Hue Rotation)
-    if (mode.includes('COLORCYCLE') || mode.includes('DÖNGÜ') || mode.includes('DONGU')) {
+    if (/COLOR\s*CYCLE/.test(mode) || mode.includes('DÖNGÜ') || mode.includes('DONGU')) {
       return {
         color: '#00e5ff',
         color2: '#ff007f',
@@ -494,7 +525,7 @@ class GHelperBridgeClient {
     }
 
     // Track explicit Aura key press
-    if (/Key:\s*179\b/i.test(line)) {
+    if (/(?:Key:|WMI event)\s*179\b/i.test(line)) {
       this.lastAuraKeyAt = Date.now();
     }
 
@@ -506,9 +537,9 @@ class GHelperBridgeClient {
     }
 
     if (/Key:\s*124\b/i.test(line)) {
-      // Do not optimistically flip currentMicMuted here: G-Helper immediately logs
-      // the authoritative endpoint mute state (and/or OSD triggers with IsMicMuted()).
+      // The key identifies the OEM overlay. Only an endpoint event tells us the mute state.
       this.lastMicKeyAt = Date.now();
+      this.onMicKey?.();
       return;
     }
 
@@ -603,88 +634,7 @@ class GHelperBridgeClient {
     // Aura Mode / Klavye Rengi: e.g. "AuraMode: AuraStatic", "AuraMode: ZONETEST"
     const auraMatch = line.match(/AuraMode:\s*([^\r\n]+)/i);
     if (auraMatch) {
-      if (this.shouldSuppressAuraToast()) {
-        return;
-      }
-
-      const rawMode = auraMatch[1].trim();
-      const auraNames = {
-        // Enums & IDs exactly matching G-Helper dropdown options
-        AuraStatic: 'Sabit',
-        Static: 'Sabit',
-        Sabit: 'Sabit',
-        Statik: 'Sabit',
-
-        AuraBreathe: 'Nefes',
-        Breathe: 'Nefes',
-        Nefes: 'Nefes',
-        'Nefes Alma': 'Nefes',
-
-        AuraColorCycle: 'Renk Döngüsü',
-        ColorCycle: 'Renk Döngüsü',
-        'Renk Döngüsü': 'Renk Döngüsü',
-
-        AuraRainbow: 'Gökkuşağı',
-        Rainbow: 'Gökkuşağı',
-        Gökkuşağı: 'Gökkuşağı',
-
-        Flash: 'Flaş',
-        AuraStrobe: 'Flaş',
-        Strobe: 'Flaş',
-        Flaş: 'Flaş',
-
-        HEATMAP: 'Heatmap',
-        Heatmap: 'Heatmap',
-
-        GPUMODE: 'GPU Mode',
-        'GPU Mode': 'GPU Mode',
-
-        AMBIENT: 'Ambient',
-        Ambient: 'Ambient',
-
-        BATTERY: 'Battery',
-        Battery: 'Battery',
-
-        AUDIO: 'Audio Spectrum',
-        AUDIOSPECTRUM: 'Audio Spectrum',
-        'Audio Spectrum': 'Audio Spectrum',
-
-        AUDIOPULSE: 'Audio Pulse',
-        'Audio Pulse': 'Audio Pulse',
-
-        GRADIENT: 'Gradient',
-        Gradient: 'Gradient',
-        Gradyan: 'Gradient',
-
-        ZONETEST: 'Zone Test',
-        'Zone Test': 'Zone Test',
-
-        CUSTOM: 'Custom',
-        Custom: 'Custom',
-
-        Star: 'Yıldız',
-        Rain: 'Yağmur',
-        Highlight: 'Vurgu',
-        Laser: 'Lazer',
-        Ripple: 'Dalgalanma',
-        Comet: 'Kuyruklu Yıldız',
-      };
-      const modeDisplay = auraNames[rawMode] || rawMode;
-      const auraDetails = this.getAuraDetails(rawMode);
-
-      this.lastDispatchedToastAt = Date.now();
-      this.onToast({
-        raw: modeDisplay,
-        label: 'Laptop Klavyesi',
-        icon: 'keyboard',
-        valueText: modeDisplay,
-        category: 'aura',
-        auraMode: rawMode,
-        color: auraDetails.color,
-        color2: auraDetails.color2,
-        effectType: auraDetails.effectType,
-        gradient: auraDetails.gradient,
-      });
+      this.queueAuraToast(auraMatch[1].trim(), true);
       return;
     }
 
@@ -863,7 +813,8 @@ class GHelperBridgeClient {
                 if (this.isRecentPowerChange() && parsed.category !== 'mode') {
                   continue;
                 }
-                if (parsed.category === 'aura' && this.shouldSuppressAuraToast()) {
+                if (parsed.category === 'aura') {
+                  this.queueAuraToast(parsed.valueText);
                   continue;
                 }
                 if (parsed.category === 'mic') {
@@ -897,6 +848,7 @@ class GHelperBridgeClient {
   }
 
   stop() {
+    this.auraTransition.cancel();
     if (this.dirWatcher) {
       try { this.dirWatcher.close(); } catch {}
       this.dirWatcher = null;

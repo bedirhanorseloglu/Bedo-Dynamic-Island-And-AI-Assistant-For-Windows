@@ -1,0 +1,47 @@
+.home-view .home-cards-row .circle-white-btn:focus-visible {
+  outline: 2px solid var(--ink, currentColor);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-view .home-cards-row :is(.mini-card-cover, .bedo-home-orb) {
+    transition: rotate 320ms cubic-bezier(.2,.8,.25,1), transform 240ms ease;
+  }
+
+  .home-view .bedo-home-card:not(.is-sleeping):is(:hover, :focus-within) .bedo-home-orb {
+    rotate: -6deg;
+  }
+
+  .home-view .media-mini-card:is(:hover, :focus-within) .mini-card-cover {
+    rotate: 4deg;
+  }
+
+  .home-view .home-cards-row .circle-white-btn svg {
+    transition: scale 200ms ease;
+  }
+
+  .home-view .home-card:is(:hover, :focus-within) .circle-white-btn svg {
+    scale: 1.1;
+  }
+
+  .home-view .home-card .circle-white-btn:active svg {
+    scale: .88;
+    transition-duration: 80ms;
+  }
+
+  .home-view .home-cards-row :is(.focus-mini-card, .media-mini-card) .circle-white-btn svg {
+    animation: home-control-in 220ms cubic-bezier(.22,.8,.32,1);
+  }
+}
+
+@keyframes home-control-in {
+  from { opacity: .55; transform: scale(.78); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-view .home-cards-row :is(.home-card, .bedo-home-orb, .circle-white-btn) {
+    transition: none !important;
+    transform: none !important;
+  }
+}

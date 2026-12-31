@@ -1,0 +1,25 @@
+@media (prefers-reduced-motion: no-preference) {
+  .cc-menu-popover .cc-menu-tile-orb {
+    transition: scale .18s ease, background .16s ease;
+  }
+  .cc-menu-tile:hover .cc-menu-tile-orb { scale: 1.07; }
+  .cc-menu-tile:active .cc-menu-tile-orb { scale: .94; }
+  .cc-menu-popover .cc-volume-icon-zone svg {
+    animation: control-settle .22s cubic-bezier(.22, 1, .36, 1);
+  }
+  .cc-menu-popover .cc-volume-slider {
+    transition: scale .18s ease, background .16s, border-color .16s;
+  }
+  .cc-menu-popover .cc-volume-slider.is-dragging { scale: 1 1.055; }
+}
+
+@keyframes control-settle {
+  from { opacity: .5; scale: .78; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-menu-popover, .cc-menu-popover * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

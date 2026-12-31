@@ -1,5 +1,7 @@
 import React from 'react';
 import { Bell, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { historyCardMotion } from '../../notifications/historyMotion.mjs';
 import './notification-history.css';
 
 export default function NotificationHistoryPanel({
@@ -21,6 +23,8 @@ export default function NotificationHistoryPanel({
   onPreviewLeave,
   onListScroll,
 }) {
+  const reduced = useReducedMotion();
+  const [clearing, setClearing] = React.useState(false);
   const newest = items[0];
   const panelStyle = (() => {
     if (!newest) {
@@ -33,7 +37,11 @@ export default function NotificationHistoryPanel({
   const isEmpty = items.length === 0;
 
   return (
-    <section
+    <motion.section
+      initial={reduced ? false : { opacity: 0, scale: 0.97, y: -6 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={reduced ? undefined : { opacity: 0, scale: .98, y: -4, pointerEvents: "none", transition: {duration:.15} }}
+      transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
       ref={panelRef}
       id="notification-history-panel"
       className={`notification-history-panel ${isEmpty ? 'is-empty' : ''}`}
@@ -59,7 +67,11 @@ export default function NotificationHistoryPanel({
             <button
               className="notification-history-clear"
               type="button"
-              onClick={onClearAll}
+              onClick={() => {
+                onPreviewLeave?.();
+                setClearing(!reduced);
+                onClearAll();
+              }}
               title={t('notif.clearAllTitle')}
             >
               {t('common.clear')}
@@ -77,7 +89,8 @@ export default function NotificationHistoryPanel({
         </div>
       </header>
 
-      <div className="notification-history-list" onScroll={onListScroll}>
+      <motion.div layoutScroll className="notification-history-list" onScroll={onListScroll}>
+        <AnimatePresence mode="popLayout" custom={clearing} onExitComplete={() => setClearing(false)}>
         {!isEmpty ? items.map((item, index) => {
           const accent = resolveBrand(item, item.logoAccent);
           const cardPresentation = resolvePresentation(item, langCode);
@@ -92,13 +105,13 @@ export default function NotificationHistoryPanel({
           );
 
           return (
-            <div
+            <motion.div
+              {...historyCardMotion(index, reduced)}
               className={`notif-card ${item.isRead ? 'is-read' : 'is-unread'}`}
               key={item.id}
               style={{
                 '--notif-accent-rgb': accent.rgb,
                 '--notif-accent-hex': accent.hex,
-                '--card-delay': `${Math.min(index * 32, 224)}ms`,
               }}
             >
               <button
@@ -106,6 +119,10 @@ export default function NotificationHistoryPanel({
                 className="notif-card-main"
                 onMouseEnter={(event) => onPreviewEnter?.(event, item, primaryTitle, hasBody ? rawSub : '', accent)}
                 onMouseLeave={onPreviewLeave}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(":focus-visible")) onPreviewEnter?.(event, item, primaryTitle, hasBody ? rawSub : "", accent);
+                }}
+                onBlur={onPreviewLeave}
                 onClick={(event) => {
                   event.stopPropagation();
                   onPreviewLeave?.();
@@ -147,18 +164,24 @@ export default function NotificationHistoryPanel({
               >
                 <Trash2 size={12} strokeWidth={2} />
               </button>
-            </div>
+            </motion.div>
           );
         }) : (
-          <div className="notification-history-empty">
+          <motion.div key="empty" className="notification-history-empty" role="status"
+            initial={reduced ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, transition: {duration:.1} }}
+            transition={{ duration: .2, delay: clearing ? .2 : .08 }}
+          >
             <div className="notification-empty-icon" aria-hidden="true">
               <Bell size={18} strokeWidth={2} />
             </div>
             <strong className="notification-empty-title">{t('notif.emptyTitle')}</strong>
             <span className="notification-empty-desc">{t('notif.emptyDesc')}</span>
-          </div>
+          </motion.div>
         )}
-      </div>
-    </section>
+        </AnimatePresence>
+      </motion.div>
+    </motion.section>
   );
 }

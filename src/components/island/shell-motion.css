@@ -1,0 +1,58 @@
+/* Keep the face at the resting pill's center as the outer shell shrinks. */
+.notch-morph-shell.state-idle > .layer-idle {
+  height: var(--idle-face-height, 22px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notch-morph-shell:is([data-motion="open"], [data-motion="unfold"]) > .layer-expanded.is-visible {
+    transition: opacity 90ms ease-out;
+  }
+
+  .notch-morph-shell[data-motion="unfold"] .layer-expanded.is-visible .topbar-center {
+    animation: island-bedo-open 230ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .notch-morph-shell:is([data-motion="open"], [data-motion="unfold"]) .island-body > .tab-stage-enter {
+    animation-delay: 35ms;
+  }
+
+  .notch-morph-shell:is([data-motion="open"], [data-motion="unfold"]) .layer-expanded.is-visible > .island-dock {
+    animation: island-content-in 165ms cubic-bezier(.22, 1, .36, 1) 80ms backwards;
+  }
+
+  .notch-morph-shell[data-motion="fold"] .layer-idle.is-visible .idle-eyes-center {
+    animation: island-bedo-close 240ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .notch-morph-shell[data-motion="compact"] > .morph-layer.is-visible,
+  .notch-morph-shell[data-motion="return"] .layer-idle.is-visible .idle-resting-row {
+    animation: island-content-in 180ms cubic-bezier(.22, 1, .36, 1) 30ms backwards;
+  }
+}
+
+@keyframes island-bedo-open {
+  from { translate: 0 -11px; scale: .94; }
+  72% { translate: 0 1px; scale: 1.015; }
+  to { translate: 0 0; scale: 1; }
+}
+
+@keyframes island-bedo-close {
+  from { translate: 0 11px; }
+  75% { translate: 0 -.75px; scale: 1.035 .965; }
+  to { translate: 0 0; scale: 1; }
+}
+
+@keyframes island-content-in {
+  from { opacity: 0; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch-morph-shell:is(.state-idle, .state-expanded, .state-music-bar, .state-focus-bar, .state-focus-bar-media, .state-idle-live) {
+    transition: opacity 90ms ease-out;
+  }
+
+  .layer-expanded.is-visible .island-body > .tab-stage-enter {
+    animation: none;
+  }
+}

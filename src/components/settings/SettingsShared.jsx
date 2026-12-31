@@ -1,3 +1,4 @@
+import { AntigravityLogo } from '../installed-apps/InstalledAppLogo';
 import React from 'react';
 import { readStoredTheme } from '../../theme/theme';
 import { BedoWardrobeAvatar } from '../wardrobe/OutfitVector.jsx';
@@ -26,32 +27,7 @@ export function ProviderSymbol({ provider, size = 16 }) {
     );
   }
   if (provider === 'antigravity') {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="agGradTop" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F59E0B" />
-            <stop offset="28%" stopColor="#EF4444" />
-            <stop offset="56%" stopColor="#3B82F6" />
-            <stop offset="100%" stopColor="#2563EB" />
-          </linearGradient>
-          <linearGradient id="agGradLeft" x1="4" y1="16" x2="13" y2="5" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1D4ED8" />
-            <stop offset="55%" stopColor="#22C55E" />
-            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M12 2.4C14.3 2.4 16.05 6.25 18.2 12.1C19.6 15.9 21.15 18.95 21.65 20.15C22.05 21.1 21.25 22 20.15 21.7C18.05 21.1 16.4 18.75 15.1 15.85C14.1 13.65 13.15 12.5 12 12.5C10.85 12.5 9.9 13.65 8.9 15.85C7.6 18.75 5.95 21.1 3.85 21.7C2.75 22 1.95 21.1 2.35 20.15C2.85 18.95 4.4 15.9 5.8 12.1C7.95 6.25 9.7 2.4 12 2.4Z"
-          fill="url(#agGradTop)"
-        />
-        <path
-          d="M12 2.4C9.7 2.4 7.95 6.25 5.8 12.1C4.4 15.9 2.85 18.95 2.35 20.15C1.95 21.1 2.75 22 3.85 21.7C5.95 21.1 7.6 18.75 8.9 15.85C9.9 13.65 10.85 12.5 12 12.5V2.4Z"
-          fill="url(#agGradLeft)"
-          opacity="0.78"
-        />
-      </svg>
-    );
+    return <AntigravityLogo size={size}/>;
   }
   return null;
 }
@@ -80,7 +56,7 @@ export const DEFAULT_SETTINGS = {
   showAppsInDock: true,
   closeIslandOnAppOpen: false,
   roboBuddy: true,
-  roboName: 'Robo',
+  roboName: 'Bedo',
   eyePreset: 'Classic',
   workingEyeColor: '#f59e0b',
   doneEyeColor: '#22c55e',
@@ -148,7 +124,7 @@ export const PAGE_HEADERS = {
   aichat: { title: 'AI & Chat', subtitle: "Which AI Bedo's chat talks to" },
   bedochat: { title: 'Chat History', subtitle: 'Your text, voice, and screen conversations with Bedo' },
   apps: { title: 'Apps', subtitle: 'Pick which apps are in your Bedo' },
-  robo: { title: 'Bedo', subtitle: 'His name, eyes, behaviour and badges', hasSearch: true },
+  robo: { title: 'Bedo', subtitle: 'Appearance, expressions and sound effects' },
   wardrobe: {
     title: 'Wardrobe',
     subtitle: 'Pick what Bedo wears. He tries it on right away.',
@@ -173,7 +149,7 @@ export const PAGE_HEADERS = {
   },
   gameopt: {
     title: 'Game optimization',
-    subtitle: 'Automatically manages FPS-heavy features during games and restores them on exit',
+    subtitle: 'Choose how Bedo works while you play',
   },
   news: { title: 'News', subtitle: 'What is new in Bedo' },
   support: { title: 'Support Bedo', subtitle: 'Help Bedo grow' },

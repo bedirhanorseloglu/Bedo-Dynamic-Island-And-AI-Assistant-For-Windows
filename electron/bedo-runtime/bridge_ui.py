@@ -81,6 +81,17 @@ class BridgeUI:
         if changed:
             self.emit("state", state=normalized)
 
+    def set_init_stage(self, stage: str, attempt: int = 0, max_attempts: int = 0) -> None:
+        normalized = str(stage or "").strip().lower()
+        if not normalized:
+            return
+        self.emit(
+            "init_stage",
+            stage=normalized,
+            attempt=int(attempt or 0),
+            max_attempts=int(max_attempts or 0),
+        )
+
     def get_state(self) -> str:
         with self._state_lock:
             return self._state

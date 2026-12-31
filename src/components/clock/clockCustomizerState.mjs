@@ -64,6 +64,14 @@ export function getNextClockFontIndex(currentIndex, delta, count) {
   return (((safeCurrent + safeDelta) % safeCount) + safeCount) % safeCount;
 }
 
+export function getPickerIndex(key, index, count) {
+  if (count <= 0) return null;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
+  return getNextClockFontIndex(index, key === 'ArrowRight' ? 1 : -1, count);
+}
+
 export function formatActiveTabSummary({
   activeTab,
   fontName,

@@ -1,0 +1,65 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  font-family: var(--font-family-ui, 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+  color: #ffffff;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+/* Modular glassmorphism scrollbar shared across the dark island UI. */
+:root {
+  --glass-scrollbar-size: 6px;
+  --glass-scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --glass-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
+  --glass-scrollbar-border: rgba(255, 255, 255, 0.14);
+}
+
+*::-webkit-scrollbar {
+  width: var(--glass-scrollbar-size);
+  height: var(--glass-scrollbar-size);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-scrollbar-border);
+  background: var(--glass-scrollbar-thumb);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--glass-scrollbar-thumb-hover);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

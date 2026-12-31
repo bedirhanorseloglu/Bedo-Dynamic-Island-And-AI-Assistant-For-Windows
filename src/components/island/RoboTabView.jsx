@@ -1,11 +1,11 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
+import { resolveVoiceProvider } from '../../../electron/voice-provider.mjs';
 import { isOperatorActive, reduceOperatorStatus } from '../../operator/operatorState.mjs';
 import { playRoboSound } from '../../sounds';
-const BedoStage = lazy(() => import('../BedoStage'));
+import BedoStage from '../BedoStage';
 
 export default function RoboTabView({ bedoMicLevel, bedoStatus, bedoUserTranscript, bedoWebcamFrame, documentVisible, islandMode, islandModeRef, islandSettings, langCode, lastVisionContextRef, operatorActive, operatorState, operatorStateRef, pendingBuddyImage, pythonBootstrapStatus, roboLoading, roboMood, roboQuestion, roboReaction, roboReply, roboResearchState, roboStreaming, setBedoStatus, setBedoUserTranscript, setIslandMode, setIslandSettings, setOperatorState, setPendingBuddyImage, setRoboQuestion, setRoboReply, setSelectedAiProvider, setSystemMicMuted, setVoiceSteerActive, submitRoboPrompt, systemMicMuted, t, triggerRoboReaction }) {
   return (
-                      <Suspense fallback={null}>
                       <BedoStage
                         status={bedoStatus}
                         systemMicMuted={systemMicMuted}
@@ -37,21 +37,8 @@ export default function RoboTabView({ bedoMicLevel, bedoStatus, bedoUserTranscri
                         isStreaming={roboStreaming}
                         question={roboQuestion}
                         pendingBuddyImage={pendingBuddyImage}
-                        hasApiKey={Boolean(
-                          islandSettings.geminiApiKey?.trim() ||
-                          islandSettings.codexApiKey?.trim() ||
-                          islandSettings.openaiApiKey?.trim() ||
-                          islandSettings.claudeApiKey?.trim()
-                        )}
-                        activeProvider={
-                          islandSettings.geminiApiKey?.trim()
-                            ? 'gemini'
-                            : (islandSettings.codexApiKey || islandSettings.openaiApiKey)?.trim()
-                              ? 'openai'
-                              : islandSettings.claudeApiKey?.trim()
-                                ? 'claude'
-                                : null
-                        }
+                        hasApiKey={resolveVoiceProvider(islandSettings).ready}
+                        activeProvider={resolveVoiceProvider(islandSettings).id}
                         pythonBootstrapStatus={pythonBootstrapStatus}
                         langCode={langCode}
                         operatorState={operatorState}
@@ -102,17 +89,11 @@ export default function RoboTabView({ bedoMicLevel, bedoStatus, bedoUserTranscri
                           window.twocode?.validateApiKey?.({ provider, apiKey })
                         }
                         onSaveApiKey={async (provider, key) => {
-                          if (provider === 'openai') {
-                            setIslandSettings((prev) => ({ ...prev, codexApiKey: key }));
-                            await window.twocode?.saveSettings?.({ codexApiKey: key });
-                          } else if (provider === 'claude') {
-                            setIslandSettings((prev) => ({ ...prev, claudeApiKey: key }));
-                            await window.twocode?.saveSettings?.({ claudeApiKey: key });
-                          } else {
-                            setIslandSettings((prev) => ({ ...prev, geminiApiKey: key }));
-                            await window.twocode?.saveSettings?.({ geminiApiKey: key });
-                            await window.twocode?.bedoStart?.({ apiKey: key, startPaused: false });
-                          }
+                          const field = provider === 'openai' ? 'codex' : provider;
+                          const patch = { [field + 'ApiKey']: key, [field + 'Enabled']: true, bedoVoiceProvider: provider };
+                          setIslandSettings(prev => ({ ...prev, ...patch }));
+                          await window.twocode?.saveSettings?.(patch);
+                          await window.twocode?.bedoSetPaused?.(false);
                           triggerRoboReaction('happy', 3, 1800);
                           playRoboSound('happy', islandSettings.soundEffects !== false);
                         }}
@@ -124,15 +105,18 @@ export default function RoboTabView({ bedoMicLevel, bedoStatus, bedoUserTranscri
                         }}
                         onToggleMute={() => {
                           if (systemMicMuted) {
+                            setSystemMicMuted(false);
+                            setBedoStatus((prev) => ({ ...prev, muted: false }));
                             window.twocode?.setSystemMicMuted?.(false).then((res) => {
                               if (typeof res === 'boolean') setSystemMicMuted(res);
-                              else setSystemMicMuted(false);
                             });
                             window.twocode?.bedoSetSystemMicMuted?.(false);
-                            if (bedoStatus.muted) window.twocode?.bedoSetMuted?.(false);
+                            window.twocode?.bedoSetMuted?.(false);
                             return;
                           }
-                          window.twocode?.bedoSetMuted?.(!bedoStatus.muted);
+                          const nextMuted = !bedoStatus.muted;
+                          setBedoStatus((prev) => ({ ...prev, muted: nextMuted }));
+                          window.twocode?.bedoSetMuted?.(nextMuted);
                         }}
                         onSpeakerVolumeChange={(vol) => {
                           setBedoStatus((prev) => ({ ...prev, speakerVolume: vol }));
@@ -145,7 +129,23 @@ export default function RoboTabView({ bedoMicLevel, bedoStatus, bedoUserTranscri
                           setIslandSettings((prev) => ({ ...prev, bedoSpeakerMuted: flag }));
                           window.twocode?.bedoSetSpeakerMuted?.(flag);
                         }}
-                        onTogglePause={() => window.twocode?.bedoSetPaused?.(!bedoStatus.paused)}
+                        onTogglePause={async () => {
+                          const nextPaused = !bedoStatus.paused;
+                          setBedoStatus((prev) => ({
+                            ...prev,
+                            paused: nextPaused,
+                            ...(nextPaused
+                              ? { initStage: null, initAttempt: 0, initMaxAttempts: 0 }
+                              : {
+                                  running: prev.running || resolveVoiceProvider(islandSettings).ready,
+                                  jarvisState: prev.running ? prev.jarvisState : 'INITIALISING',
+                                }),
+                          }));
+                          const res = await window.twocode?.bedoSetPaused?.(nextPaused);
+                          if (res && res.ok === false) {
+                            setBedoStatus((prev) => ({ ...prev, paused: !nextPaused }));
+                          }
+                        }}
                         onToggleWebcam={() => window.twocode?.bedoSetWebcam?.(!bedoStatus.webcamActive)}
                         onStartBuddy={() => window.twocode?.startBedoBuddy?.()}
                         onCopyReply={() => {
@@ -163,6 +163,5 @@ export default function RoboTabView({ bedoMicLevel, bedoStatus, bedoUserTranscri
                           playRoboSound('happy', islandSettings.soundEffects !== false);
                         }}
                       />
-                      </Suspense>
   );
 }

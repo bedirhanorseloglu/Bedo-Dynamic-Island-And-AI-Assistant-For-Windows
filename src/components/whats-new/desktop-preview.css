@@ -1,0 +1,108 @@
+/* Desktop frame for the public gallery and README only. */
+.desktop-preview {
+  --bezel: clamp(5px, 1vw, 10px);
+  --stand: clamp(24px, 5vw, 44px);
+  --screen-height: clamp(208px, 46vw, 422px);
+}
+.desktop-preview :is(.wn-player .wn-stage, .island-sample, .guard-stage, .game-scene) {
+  position: relative;
+  height: var(--screen-height);
+  flex: none;
+  overflow: visible;
+  border: var(--bezel) solid #090a0d;
+  border-radius: calc(var(--bezel) + 7px);
+  background: #090a0d;
+  box-shadow: 0 0 0 1px #797c85, 0 1px 0 2px #292c33, 0 16px 32px -12px #0008;
+  margin-bottom: calc(var(--stand) + 20px);
+}
+.desktop-preview :is(.wn-stage, .island-sample, .guard-stage, .game-scene)::before,
+.desktop-preview :is(.wn-stage, .island-sample, .guard-stage, .game-scene)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.desktop-preview :is(.wn-stage, .island-sample, .guard-stage, .game-scene)::before {
+  top: calc(100% + var(--bezel) + 2px);
+  width: 13%;
+  height: var(--stand);
+  background: linear-gradient(#323339, #83878e 37%, #c3c5ca 84%, #83878f);
+  clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+}
+.desktop-preview :is(.wn-stage, .island-sample, .guard-stage, .game-scene)::after {
+  top: calc(100% + var(--bezel) + var(--stand));
+  width: 25%;
+  height: 6px;
+  border-radius: 55% 55% 3px 3px;
+  background: linear-gradient(#dedfe4 25%, #babcc0 52%, #686c75 64%, #aaaeb8);
+  box-shadow: 0 5px 8px #0005;
+}
+.desktop-preview .ris-stage.ris-stage {
+  border-radius: 6px;
+  min-height: 0;
+  background:
+    radial-gradient(ellipse 87% 128% at 96% 138%, #091735 39%, #275bbb 57%, #7dbeff 60%, transparent 60.6%),
+    radial-gradient(ellipse 108% 130% at -9% 131%, #14132f 45%, #4948aa 62%, #a594ee 65%, transparent 65.5%),
+    radial-gradient(ellipse 84% 130% at 105% 110%, #342173 35%, #8050b1 74%, #ffa5a3 77%, transparent 77.6%),
+    linear-gradient(146deg, #152444, #3e63a3 43%, #b493da 73%, #efb1bf);
+}
+:root[data-theme=light] .desktop-preview .ris-stage.ris-stage,
+.desktop-preview .ris-stage.ris-stage.is-light-backdrop {
+  background:
+    radial-gradient(ellipse 87% 128% at 96% 138%, #5289e1 40%, #accaff 60%, transparent 60.6%),
+    radial-gradient(ellipse 108% 130% at -9% 131%, #7678d6 42%, #c7bfff 65%, transparent 65.5%),
+    linear-gradient(145deg, #acd5ff, #f6e5ff 52%, #ffb9a3);
+}
+.desktop-preview .ris-stage.is-centered:not(:has(.ch-thread)) { align-items: flex-start; }
+.desktop-preview .ris-stage.is-centered:not(:has(.ch-thread)) .ris-scale-anchor { transform-origin: top center; }
+.desktop-preview .ris-stage .home-view.is-clock-customizing > .hero-clock:not(.focus-size) {
+  font-size: min(80px, calc(var(--clock-base-size) * .64));
+}
+.desktop-preview .guard-preview, .desktop-preview .game-preview {
+  padding: 0;
+  background: transparent;
+  border: none;
+  overflow: visible;
+}
+.desktop-preview .game-preview .game-scene .island-sample {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+}
+.desktop-preview .game-scene .island-sample::before,
+.desktop-preview .game-scene .island-sample::after { display: none; }
+.desktop-preview .game-scenes, .desktop-preview .game-caption {
+  position: static;
+  transform: none;
+  text-align: center;
+  margin: 12px auto;
+  width: fit-content;
+}
+.rsc-root.desktop-preview {
+  --bezel: 9px;
+  --stand: 36px;
+  --screen-height: 346px;
+  background: radial-gradient(ellipse at 50% 60%, #292f42, #101116 76%);
+}
+.desktop-preview .rsc-card {
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  gap: 0;
+}
+.desktop-preview .rsc-viewport {
+  background: transparent;
+  border: none;
+  overflow: visible;
+  flex: none;
+  width: 704px;
+  align-self: center;
+}
+.desktop-preview .rsc-viewport .wn-player { height: auto; }
+.desktop-preview .rsc-footer { min-height: 42px; }
+.desktop-preview .rsc-title { font-size: 18px; }
+.desktop-preview .rsc-subtitle { font-size: 12px; }

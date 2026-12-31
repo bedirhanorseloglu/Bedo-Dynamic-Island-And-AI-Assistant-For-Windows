@@ -143,7 +143,7 @@ test('main.cjs, styles.css, and watcher scripts enforce CPU/GPU optimization inv
   assert.ok(!watcherSrc.includes('EmptyWorkingSet'), 'win-system-watcher.ps1 must not call EmptyWorkingSet');
   assert.ok(!watcherSrc.includes('TrimMemory'), 'win-system-watcher.ps1 must not call TrimMemory');
   assert.ok(!mainSrc.includes('process.trimWorkingSet()'), 'main.cjs must not force process.trimWorkingSet()');
-  assert.ok(mainSrc.includes("'force-gpu-mem-available-mb'"), 'main.cjs must bound Chromium iGPU texture cache via force-gpu-mem-available-mb');
+  assert.ok(!mainSrc.includes("'force-gpu-mem-available-mb'"), 'let Chromium choose the GPU budget');
 
   // 4. Mic endpoint must be cached in WinAudioHelper and brightness must be event-driven
   assert.ok(watcherSrc.includes('captureEndpoint'), 'WinAudioHelper must cache captureEndpoint');
@@ -214,15 +214,17 @@ test('main.cjs, styles.css, and watcher scripts enforce CPU/GPU optimization inv
 test('PowerShell C# helpers in win-system-watcher.ps1 and ghelper-bridge-host.ps1 compile and execute cleanly', { skip: process.platform !== 'win32' }, () => {
   const watcherSrc = fs.readFileSync(path.join(ROOT, 'electron', 'win-system-watcher.ps1'), 'utf8');
   const addTypeBlocks = [...watcherSrc.matchAll(/Add-Type\s+(?:-ReferencedAssemblies\s+System\.Management\s+)?-TypeDefinition\s+@'\r?\n([\s\S]*?)\r?\n'@/g)];
-  assert.equal(addTypeBlocks.length, 2, 'Expected WinAudioHelper/WinWindowHelper and WinBrightnessHelper C# blocks');
+  const audio = addTypeBlocks.find(([, source]) => source.includes('class WinAudioHelper '));
+  const brightness = addTypeBlocks.find(([, source]) => source.includes('class WinBrightnessHelper '));
+  assert.ok(audio && brightness, 'Expected WinAudioHelper/WinWindowHelper and WinBrightnessHelper C# blocks');
 
   const psVerifyScript = `
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
-${addTypeBlocks[0][1]}
+${audio[1]}
 '@
 Add-Type -ReferencedAssemblies System.Management -TypeDefinition @'
-${addTypeBlocks[1][1]}
+${brightness[1]}
 '@
 $alive = [WinWindowHelper]::IsParentProcessAlive($PID)
 $fgApp = ''

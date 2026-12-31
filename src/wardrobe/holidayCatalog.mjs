@@ -10,6 +10,10 @@ export const COUNTRIES = [
   { code: 'FR', label: { tr: 'Fransa', en: 'France' } },
   { code: 'JP', label: { tr: 'Japonya', en: 'Japan' } },
   { code: 'BR', label: { tr: 'Brezilya', en: 'Brazil' } },
+  { code: 'CA', label: { tr: 'Kanada', en: 'Canada' } },
+  { code: 'IT', label: { tr: 'İtalya', en: 'Italy' } },
+  { code: 'MX', label: { tr: 'Meksika', en: 'Mexico' } },
+  { code: 'IN', label: { tr: 'Hindistan', en: 'India' } },
   { code: 'GLOBAL', label: { tr: 'Evrensel', en: 'Global' } },
 ];
 
@@ -31,132 +35,66 @@ const TIMEZONE_TO_COUNTRY = {
   'america/sao_paulo': 'BR',
   'america/fortaleza': 'BR',
   'america/manaus': 'BR',
+  'america/toronto': 'CA',
+  'america/vancouver': 'CA',
+  'america/edmonton': 'CA',
+  'america/winnipeg': 'CA',
+  'america/halifax': 'CA',
+  'america/st_johns': 'CA',
+  'america/regina': 'CA',
+  'europe/rome': 'IT',
+  'america/mexico_city': 'MX',
+  'america/monterrey': 'MX',
+  'america/tijuana': 'MX',
+  'america/cancun': 'MX',
+  'asia/kolkata': 'IN',
+  'asia/calcutta': 'IN',
 };
 
 const SUPPORTED_SET = new Set(COUNTRIES.map((c) => c.code).filter((c) => c !== 'AUTO'));
 
-// Dates are inclusive [startMonth, startDay] .. [endMonth, endDay] (1-based).
-// Ranges may wrap across year end (e.g., Dec 20 .. Jan 2).
+// Dates refer to local calendar days, not substitute days off.
+function event(id, country, outfit, start, tr, en, end = start) {
+  const label = { tr, en };
+  return { id, country, outfit, start, end, label, shortLabel: label };
+}
+
+// Fourth Thursday in November. Recompute for the target year after rollover.
+function thanksgiving(year) {
+  const first = new Date(year, 10, 1).getDay();
+  return [11, 22 + (4 - first + 7) % 7];
+}
+
 export const HOLIDAY_RULES = [
-  // ---- Türkiye ----
-  {
-    id: 'tr_23_nisan',
-    country: 'TR',
-    outfit: 'TrFlag',
-    start: [4, 22],
-    end: [4, 24],
-    label: { tr: '23 Nisan Ulusal Egemenlik ve Çocuk Bayramı', en: 'National Sovereignty & Children’s Day' },
-    shortLabel: { tr: '23 Nisan', en: 'Apr 23' },
-  },
-  {
-    id: 'tr_19_mayis',
-    country: 'TR',
-    outfit: 'TrFlag',
-    start: [5, 18],
-    end: [5, 20],
-    label: { tr: '19 Mayıs Gençlik ve Spor Bayramı', en: 'Youth & Sports Day' },
-    shortLabel: { tr: '19 Mayıs', en: 'May 19' },
-  },
-  {
-    id: 'tr_30_agustos',
-    country: 'TR',
-    outfit: 'TrFlag',
-    start: [8, 29],
-    end: [8, 31],
-    label: { tr: '30 Ağustos Zafer Bayramı', en: 'Victory Day' },
-    shortLabel: { tr: '30 Ağustos', en: 'Aug 30' },
-  },
-  {
-    id: 'tr_29_ekim',
-    country: 'TR',
-    outfit: 'TrFlag',
-    start: [10, 28],
-    end: [10, 30],
-    label: { tr: '29 Ekim Cumhuriyet Bayramı', en: 'Republic Day' },
-    shortLabel: { tr: '29 Ekim', en: 'Oct 29' },
-  },
-  {
-    id: 'tr_10_kasim',
-    country: 'TR',
-    outfit: 'TrRibbon',
-    start: [11, 10],
-    end: [11, 10],
-    label: { tr: '10 Kasım Atatürk’ü Anma Günü', en: 'Atatürk Memorial Day' },
-    shortLabel: { tr: '10 Kasım', en: 'Nov 10' },
-  },
-
-  // ---- United States ----
-  {
-    id: 'us_july_4',
-    country: 'US',
-    outfit: 'StarCap',
-    start: [7, 3],
-    end: [7, 5],
-    label: { tr: '4 Temmuz Bağımsızlık Günü', en: 'Independence Day' },
-    shortLabel: { tr: '4 Temmuz', en: 'July 4' },
-  },
-
-  // ---- France ----
-  {
-    id: 'fr_bastille',
-    country: 'FR',
-    outfit: 'FrBeret',
-    start: [7, 13],
-    end: [7, 15],
-    label: { tr: '14 Temmuz Bastille Günü', en: 'Bastille Day' },
-    shortLabel: { tr: '14 Temmuz', en: 'July 14' },
-  },
-
-  // ---- Germany ----
-  {
-    id: 'de_unity',
-    country: 'DE',
-    outfit: 'DeRibbon',
-    start: [10, 2],
-    end: [10, 4],
-    label: { tr: 'Alman Birliği Günü', en: 'German Unity Day' },
-    shortLabel: { tr: '3 Ekim', en: 'Oct 3' },
-  },
-
-  // ---- Japan ----
-  {
-    id: 'jp_sakura',
-    country: 'JP',
-    outfit: 'Sakura',
-    start: [3, 25],
-    end: [4, 15],
-    label: { tr: 'Sakura Mevsimi', en: 'Sakura Season' },
-    shortLabel: { tr: 'Sakura', en: 'Sakura' },
-  },
-
-  // ---- Brazil ----
-  {
-    id: 'br_independence',
-    country: 'BR',
-    outfit: 'StarCap',
-    start: [9, 6],
-    end: [9, 8],
-    label: { tr: 'Brezilya Bağımsızlık Günü', en: 'Independence Day' },
-    shortLabel: { tr: '7 Eylül', en: 'Sep 7' },
-  },
-
-  // ---- United Kingdom ----
-  {
-    id: 'gb_guy_fawkes',
-    country: 'GB',
-    outfit: 'Crown',
-    start: [11, 4],
-    end: [11, 6],
-    label: { tr: 'Bonfire Night', en: 'Bonfire Night' },
-    shortLabel: { tr: '5 Kasım', en: 'Nov 5' },
-  },
+  event('tr_18_mart', 'TR', 'TrCarnation', [3, 18], 'Çanakkale Zaferi ve Şehitleri Anma', 'Çanakkale Remembrance'),
+  event('tr_23_nisan', 'TR', 'TrBalloons', [4, 23], 'Ulusal Egemenlik ve Çocuk Bayramı', 'Sovereignty & Children’s Day'),
+  event('tr_19_mayis', 'TR', 'TrSport', [5, 19], 'Atatürk’ü Anma, Gençlik ve Spor Bayramı', 'Atatürk, Youth & Sports Day'),
+  event('tr_30_agustos', 'TR', 'TrLaurel', [8, 30], 'Zafer Bayramı', 'Victory Day'),
+  event('tr_29_ekim', 'TR', 'TrFlag', [10, 29], 'Cumhuriyet Bayramı', 'Republic Day'),
+  event('tr_10_kasim', 'TR', 'TrRibbon', [11, 10], 'Atatürk’ü Anma Günü', 'Atatürk Memorial Day'),
+  event('us_july_4', 'US', 'StarCap', [7, 4], 'Bağımsızlık Günü', 'Independence Day'),
+  { ...event('us_thanksgiving', 'US', 'UsHarvest', thanksgiving(new Date().getFullYear()), 'Şükran Günü', 'Thanksgiving'), dateForYear: thanksgiving },
+  event('fr_music', 'FR', 'FrMusic', [6, 21], 'Müzik Bayramı', 'Fête de la Musique'),
+  event('fr_bastille', 'FR', 'FrBeret', [7, 14], 'Fransa Ulusal Bayramı', 'Bastille Day'),
+  event('de_labor', 'DE', 'DeWorker', [5, 1], 'Emek Bayramı', 'Labour Day'),
+  event('de_unity', 'DE', 'DeRibbon', [10, 3], 'Alman Birliği Günü', 'German Unity Day'),
+  event('jp_sakura', 'JP', 'Sakura', [3, 25], 'Sakura Mevsimi', 'Sakura Season', [4, 15]),
+  event('jp_children', 'JP', 'JpKabuto', [5, 5], 'Çocuklar Günü', 'Children’s Day'),
+  event('br_sao_joao', 'BR', 'BrStraw', [6, 24], 'São João Şenliği', 'São João Festival'),
+  event('br_independence', 'BR', 'BrVisor', [9, 7], 'Bağımsızlık Günü', 'Independence Day'),
+  event('gb_guy_fawkes', 'GB', 'GbFire', [11, 5], 'Şenlik Ateşi Gecesi', 'Bonfire Night'),
+  event('gb_armistice', 'GB', 'GbPoppy', [11, 11], 'Ateşkes Günü', 'Armistice Day'),
+  event('ca_day', 'CA', 'CaMaple', [7, 1], 'Kanada Günü', 'Canada Day'),
+  event('it_republic', 'IT', 'ItCockade', [6, 2], 'Cumhuriyet Bayramı', 'Republic Day'),
+  event('mx_independence', 'MX', 'MxBell', [9, 16], 'Bağımsızlık Günü', 'Independence Day'),
+  event('in_republic', 'IN', 'InWheel', [1, 26], 'Cumhuriyet Bayramı', 'Republic Day'),
 
   // ---- Global ----
   {
     id: 'global_valentine',
     country: 'GLOBAL',
     outfit: 'HeartBand',
-    start: [2, 13],
+    start: [2, 14],
     end: [2, 14],
     label: { tr: 'Sevgililer Günü', en: 'Valentine’s Day' },
     shortLabel: { tr: '14 Şubat', en: 'Feb 14' },
@@ -258,10 +196,11 @@ export function getActiveHoliday(countryCode = 'GLOBAL', date = new Date()) {
   const d = date.getDate();
   const normalized = String(countryCode || 'GLOBAL').toUpperCase();
 
-  const countryMatch = HOLIDAY_RULES.find(
-    (h) => h.country === normalized && isDateInHolidayRange(m, d, h.start, h.end)
-  );
-  if (countryMatch) return countryMatch;
+  for (const rule of HOLIDAY_RULES) {
+    if (rule.country !== normalized) continue;
+    const h = inYear(rule, date.getFullYear());
+    if (isDateInHolidayRange(m, d, h.start, h.end)) return h;
+  }
 
   return (
     HOLIDAY_RULES.find(
@@ -270,40 +209,33 @@ export function getActiveHoliday(countryCode = 'GLOBAL', date = new Date()) {
   );
 }
 
-/**
- * Computes days until the next occurrence of a holiday's start date (0 if active today).
- */
-export function getDaysUntilHoliday(holiday, date = new Date()) {
-  const startOfToday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const m = startOfToday.getMonth() + 1;
-  const d = startOfToday.getDate();
-  if (isDateInHolidayRange(m, d, holiday.start, holiday.end)) return 0;
+function inYear(rule, year) {
+  if (!rule.dateForYear) return rule;
+  const start = rule.dateForYear(year);
+  return { ...rule, start, end: start };
+}
 
-  const [sm, sd] = holiday.start;
-  let target = new Date(startOfToday.getFullYear(), sm - 1, sd);
-  if (target < startOfToday) {
-    target = new Date(startOfToday.getFullYear() + 1, sm - 1, sd);
-  }
-  const diffMs = target.getTime() - startOfToday.getTime();
-  return Math.round(diffMs / 86400000);
+function occurrence(rule, date) {
+  let year = date.getFullYear();
+  let h = inYear(rule, year);
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  if (isDateInHolidayRange(month, day, h.start, h.end)) return { ...h, daysUntil: 0 };
+  if (mdNumber(month, day) > mdNumber(...h.start)) h = inYear(rule, ++year);
+  const from = Date.UTC(date.getFullYear(), month - 1, day);
+  const to = Date.UTC(year, h.start[0] - 1, h.start[1]);
+  return { ...h, daysUntil: (to - from) / 86400000 };
+}
+
+export function getDaysUntilHoliday(holiday, date = new Date()) {
+  return occurrence(holiday, date).daysUntil;
 }
 
 export function getUpcomingHolidays(countryCode = 'GLOBAL', date = new Date(), limit = 4) {
-  const normalized = String(countryCode || 'GLOBAL').toUpperCase();
-  const eligible = HOLIDAY_RULES.filter(
-    (h) => h.country === normalized || h.country === 'GLOBAL'
-  );
-  return eligible
-    .map((holiday) => ({
-      ...holiday,
-      daysUntil: getDaysUntilHoliday(holiday, date),
-    }))
-    .sort((a, b) => {
-      if (a.daysUntil !== b.daysUntil) return a.daysUntil - b.daysUntil;
-      // Country-specific holidays precede global on tie
-      if (a.country !== b.country) return a.country === 'GLOBAL' ? 1 : -1;
-      return 0;
-    })
+  const country = String(countryCode || 'GLOBAL').toUpperCase();
+  return HOLIDAY_RULES.filter(h => h.country === country || h.country === 'GLOBAL')
+    .map(rule => occurrence(rule, date))
+    .sort((a, b) => a.daysUntil - b.daysUntil || Number(a.country === 'GLOBAL') - Number(b.country === 'GLOBAL'))
     .slice(0, limit);
 }
 

@@ -29,6 +29,7 @@ if str(_RUNTIME_ROOT) not in sys.path:
     sys.path.insert(0, str(_RUNTIME_ROOT))
 
 from rag.config import RagConfig
+from rag.evidence import focused_excerpt
 from rag.generator import GroundedGenerator
 from rag.grader import RetrievalGrader, build_optimized_search_queries
 from rag.index_store import EmbeddingProvider, HybridIndexStore
@@ -108,7 +109,7 @@ class BedoRagPipeline:
             return [], empty_grade, []
 
         sc = fold_ascii(scope or "all")
-        memory_notes = self._fetch_semantic_memories(clean_q, scope=scope)
+        memory_notes = [] if explicit_files is not None else self._fetch_semantic_memories(clean_q, scope=scope)
         if sc in {"memory", "hafiza", "bellek"}:
             grade = RetrievalGrade(
                 status="sufficient" if memory_notes else "insufficient",
@@ -160,7 +161,7 @@ class BedoRagPipeline:
             )
 
         is_deep = str(detail or "").strip().lower() == "deep"
-        effective_top_n = max(top_n or self.config.rerank_top_n, 6 if is_deep else self.config.rerank_top_n)
+        effective_top_n = max(1, int(top_n or max(self.config.rerank_top_n, 6 if is_deep else 1)))
 
         reranked_local: list[ScoredCandidate] = []
         memory_notes: list[str] = []
@@ -277,11 +278,16 @@ def _cli_main(argv: list[str] | None = None) -> int:
                 scope=args.scope,
                 top_n=args.top_n,
             )
+            sources = [c.to_dict() for c in chunks]
+            # Electron forwards at most 1400 characters per result to chat.
+            for item in sources:
+                chunk = item["chunk"]
+                chunk["text"] = focused_excerpt(args.query, chunk["text"], 1400)
             payload = {
                 "ok": True,
                 "query": args.query,
                 "grade": grade.to_dict(),
-                "local_sources": [c.to_dict() for c in chunks],
+                "local_sources": sources,
                 "memory_notes": mem_notes,
             }
         else:

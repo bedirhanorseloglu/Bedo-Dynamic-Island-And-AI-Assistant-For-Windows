@@ -33,7 +33,7 @@
   pointer-events: none;
   z-index: 0;
   contain: strict;
-  opacity: 0.56;
+  opacity: calc(0.56 * var(--glass-density, 1));
   -webkit-mask-image: linear-gradient(
     to top,
     rgba(0, 0, 0, 0.96) 0%,
@@ -56,7 +56,7 @@
 }
 
 .music-ambient-dock.is-paused {
-  opacity: 0.28;
+  opacity: calc(0.28 * var(--glass-density, 1));
 }
 
 .music-ambient-dock-canvas {
@@ -626,11 +626,11 @@
 
 /* ---- Light Theme Harmony ---- */
 :root[data-theme="light"] .music-ambient-dock {
-  opacity: 0.36;
+  opacity: calc(0.36 * var(--glass-density, 1));
 }
 
 :root[data-theme="light"] .music-ambient-dock.is-paused {
-  opacity: 0.18;
+  opacity: calc(0.18 * var(--glass-density, 1));
 }
 
 :root[data-theme="light"] .music-ambient-dock-canvas {

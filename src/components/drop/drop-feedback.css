@@ -1,0 +1,72 @@
+.drop-share-view {
+  --drop-accent: var(--music-accent-rgb, 110, 142, 185);
+  --drop-ink: var(--twocode-text-primary-rgb, 255, 255, 255);
+}
+
+.drop-share-view.is-drag-over {
+  background: linear-gradient(to top, rgba(var(--drop-accent), .16), transparent 85%);
+  box-shadow: inset 0 0 0 1px rgba(var(--drop-accent), .48);
+}
+
+.drop-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(var(--drop-ink), .9);
+}
+
+:root .drop-share-view .drop-item-row.is-new {
+  background: linear-gradient(to top, rgba(var(--drop-accent), .19), transparent);
+  border-color: rgba(var(--drop-accent), .36);
+}
+
+:root[data-theme="light"] .drop-share-view {
+  --drop-ink: 19, 30, 47;
+}
+
+:root[data-theme="light"] .drop-empty-title { color: #152035; }
+:root[data-theme="light"] :is(.drop-empty-sub, .drop-qr-caption) { color: #445269; }
+:root[data-theme="light"] .drop-share-view.is-drag-over .drop-empty-zone {
+  background: linear-gradient(to top, rgba(var(--drop-accent), .16), #ffffff85);
+  border-color: rgba(var(--drop-accent), .55);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .layer-expanded.is-visible:has(.drop-share-view.is-drag-over) .topbar-center {
+    translate: 0 2px;
+    scale: 1.055;
+    transition: translate 180ms ease-out, scale 180ms ease-out;
+  }
+  .layer-expanded.is-visible:has(.drop-share-view.has-received) .topbar-center {
+    animation: drop-nod 380ms ease-in-out;
+  }
+  .drop-share-view.has-received .drop-feedback {
+    animation: drop-confirm 1250ms ease both;
+  }
+  .drop-share-view.has-received .drop-count-pill {
+    animation: drop-count 280ms ease-out;
+  }
+  .drop-pick-btn:hover .drop-float-icon { translate: 0 -2px; }
+  .drop-float-icon { transition: translate 180ms ease-out; }
+}
+
+@keyframes drop-nod {
+  from { translate: 0 2px; scale: 1.055; }
+  32% { translate: 0 3px; scale: 1 .92; }
+  68% { translate: 0 -1px; scale: 1 1.03; }
+  to { translate: 0; scale: 1; }
+}
+@keyframes drop-confirm {
+  from { opacity: 0; translate: 0 3px; }
+  15%, 82% { opacity: 1; translate: 0; }
+  to { opacity: 0; }
+}
+@keyframes drop-count { 40% { scale: 1.1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-share-view, .drop-share-view * { transition: none !important; animation: none !important; }
+  .drop-share-view.is-drag-over .drop-empty-zone,
+  .drop-share-view .drop-empty-zone .drop-empty-pulse { transform: none; }
+}

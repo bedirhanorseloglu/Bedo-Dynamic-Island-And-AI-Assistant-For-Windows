@@ -1,106 +1,91 @@
 <div align="center">
 
-<br/>
+<img src="build/icon.png" alt="" width="76" height="76" />
 
-<img src="build/icon.png" alt="Bedo" width="84" height="84" />
+# Bedo for Windows
 
-# Bedo — Dynamic Island for Windows & AI Assistant
+**One little Island. Right above your work.**
 
-**A free, open-source Dynamic Island and multimodal AI companion for Windows 10 & 11.**
+Change the song, check a message, or ask Bedo a question.<br/>
+It all happens at the top of your screen.
 
-<sub>Windows 10 &amp; 11 (64-bit) &nbsp;·&nbsp; Free &amp; Open Source &nbsp;·&nbsp; Electron 36 &nbsp;·&nbsp; English &amp; Turkish</sub>
+**[Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest)** &nbsp;&nbsp; [Try the Island](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#island) &nbsp;&nbsp; [Türkçe önizle](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/?lang=tr#island)
 
-<br/><br/>
+<a href="https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#live-lyrics-tab-jump"><img src="docs/demos/bedo.gif" width="880" alt="Bedo showing live lyrics, clock customization, stacked notifications and a focus timer on Windows" /></a>
 
-[Download for Windows](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest) &nbsp;·&nbsp; [Website (EN)](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/en/) &nbsp;·&nbsp; [Web Sitesi (TR)](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/) &nbsp;·&nbsp; [Release Notes](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases) &nbsp;·&nbsp; [llms.txt](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/llms.txt)
-
-<br/>
-
-</div>
-
----
-
-<div align="center">
-
-https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/raw/main/docs/bedo-launch.mp4
-
-<sub><a href="docs/bedo-launch.mp4">Watch Launch Film</a> &nbsp;·&nbsp; Windows 10 & 11 (64-bit) &nbsp;·&nbsp; Open Source</sub>
+<sub>Windows 10 and 11 (64-bit) &nbsp; | &nbsp; English and Turkish &nbsp; | &nbsp; Free and open source</sub>
 
 </div>
 
----
+## A song, a message, a moment to focus.
 
-## Designed to Stay Out of Your Way
+Bedo brings a Dynamic Island to Windows. It opens when you need a little more room, then folds back into the edge of your screen.
 
-**Bedo** brings an iPhone-style **Dynamic Island to Windows 10 and Windows 11**. Living quietly along the top edge of your screen and rendered in translucent **Obsidian Liquid Glass** with spring-physics motion, it expands only when you need it—uniting voice control, vision, live lyrics, system telemetry, local file sharing, and AI coding agent tracking in a single fluid notch surface.
+**Find the tab that’s playing.** Follow the lyrics as the song plays. Select the album cover to go straight to its browser tab. [Try Music →](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#live-lyrics-tab-jump)
 
-<br/>
+**Catch up at a glance.** A message appears in the Island. When another arrives, open the stack, read what matters and dismiss one at a time. [Try notifications →](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#island-only-banners)
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Just Say “Bedo.”</h3>
-      <p>Wake your desktop hands-free. Start a focus timer, launch apps, adjust volume or brightness, open folders, send WhatsApp messages, and trigger 20+ system actions—without touching your mouse.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Multimodal Intelligence</h3>
-      <p>Converse naturally with live voice and camera vision powered by <strong>Gemini</strong>, <strong>OpenAI</strong>, or <strong>Claude</strong>. Switch between six distinct Gemini Live voice personas: <em>Charon, Fenrir, Puck, Aoede, Kore,</em> and <em>Zephyr</em>.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Bedo Buddy</h3>
-      <p>Point at anything on your screen—a stack trace, a math equation, a financial table, or foreign text—and get an instant, context-aware explanation right inside the Island.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Live AI Agent Tracking</h3>
-      <p>Keep your flow while <strong>Claude Code</strong>, <strong>Antigravity</strong>, <strong>OpenAI Codex CLI</strong>, and <strong>Gemini CLI</strong> work in the background. Bedo notifies you the moment a task finishes or needs approval.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Media & Live Karaoke</h3>
-      <p>An ambient glow along the bottom edge adapts to your album art in real time, paired with synchronized lyrics and native Windows SMTC playback controls.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Instant LAN QR Drop</h3>
-      <p>Move files between your phone and PC over your local network in seconds. Scan the QR code inside the Island—no cables, no cloud uploads, no friction.</p>
-    </td>
-  </tr>
-</table>
+**Keep your place.** Start a focus timer and let it shrink beside your music. If you open a distracting app, Bedo can give you a few seconds to decide whether to stay. [Try Focus Guard →](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#pause)
 
-<br/>
+## Meet the assistant in the Island.
 
-### Nine Spaces. One Surface.
+Ask Bedo to set a timer or open an app. With **Bedo Buddy**, point to a passage or a line of code and ask what it means. While you work, Bedo can also tell you when Claude Code, Codex CLI, Gemini CLI or Antigravity finishes a task or needs your approval.
 
-> **Home (`ANA`)** &nbsp;·&nbsp; **Music (`MÜZİK`)** &nbsp;·&nbsp; **QR Drop (`DROP`)** &nbsp;·&nbsp; **Bedo AI** &nbsp;·&nbsp; **Focus (`ODAK`)** &nbsp;·&nbsp; **Modes (`MODLAR`)** &nbsp;·&nbsp; **Notes (`NOT`)** &nbsp;·&nbsp; **Calendar (`AJANDA`)** &nbsp;·&nbsp; **Telemetry (`PERF`)**
+[Preview a conversation](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#chat-studio) &nbsp;&nbsp; [Follow a coding agent](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#agent-bridge)
 
-Choose between **Attached** and **Floating** Island styles, and customize your resting telemetry (*Time, Battery, Wi-Fi, Bluetooth*) to match your workspace.
+## Make it yours.
+
+| Try it in your browser | What to look for |
+| --- | --- |
+| [Island and battery](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#island) | Float the Island below the screen edge and see the charge inside the battery. |
+| [Clock and controls](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#control-center-clock-apps) | Change the clock style or adjust the volume. |
+| [Notes and quick previews](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#notes-canvas-peek) | Capture a thought and open a notification stack. |
+| [Game mode](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#play) | Hide the Island during play and bring up the brightness indicator. |
+| [Light and dark](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/#liquid-glass-light) | See how the glass changes against a lighter desktop. |
+
+The [interactive gallery](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/demos/) uses sample data. Replay a scene or step through it at your own pace. No installation required.
+
+## Get started
+
+1. Open the [latest release](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest), download `Bedo-Setup-<version>.exe` and run it.
+2. Open the Island at the top of your screen. Play a song or start a timer in **Focus**.
+3. Explore **Settings → What’s New** for guided previews, or **Settings → Wardrobe** to give Bedo a new look.
+
+**Do I need an AI key?** Music, timers, calendar, notes and system controls work without one. For AI features, add a Gemini, OpenAI or Anthropic key in **Settings → AI & Chat**. Features and costs depend on your provider.
+
+**Can I send files from my phone?** Open **QR Drop** and scan the code with your phone. Both devices need to be on the same local network.
+
+[Watch the launch film](docs/bedo-launch.mp4) &nbsp;&nbsp; [Release notes](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases) &nbsp;&nbsp; [llms.txt](https://bedirhanorseloglu.github.io/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/llms.txt)
 
 ---
 
-## Get Started in Seconds
+## Run locally on Windows
 
-1. **Download** the latest `Bedo-Setup-*.exe` from [**GitHub Releases**](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest).
-2. **Launch** the installer. Bedo anchors itself cleanly at the top of your screen—Python and all runtime dependencies are bundled and configured silently on first start.
-3. **Connect** your **Gemini**, **OpenAI**, or **Anthropic** API key in **Settings → AI & Chat** to unlock live voice, vision, and Bedo Buddy.
+Install Node.js with npm. From the repository root, run these commands in PowerShell.
 
----
-
-## For Developers
-
-Built with **Electron 36**, **React 19**, **Motion** (spring physics), and **Vite 6**.
-
-```bash
-# Install dependencies
-npm install
-
-# Start development mode (Vite + Electron)
-npm run dev
-
-# Build production Windows installer
-npm run dist
+```powershell
+npm.cmd ci
+npm.cmd run dev:vite
 ```
+
+Keep Vite running on `http://localhost:5173`. In a second terminal at the repository root, run `npm.cmd run dev:electron`. To try the built renderer, stop Vite, run `npm.cmd run build`, then run `npm.cmd start`.
+
+To rebuild the interactive gallery from the app’s preview components, run `node scripts/readme-gallery/build.mjs` and open `docs/demos/index.html`. After building the renderer, use the [release recorder](RELEASE.md#record-and-review) with `--readme` to capture the monitor view without a version badge.
+
+```powershell
+$version = node -p "require('./package.json').version"
+npx.cmd electron scripts/capture-release-gif.cjs $version docs/demos/bedo.gif --readme --preview-dir output/readme-review
+```
+
+## Contribute
+
+| Task | Start here |
+| --- | --- |
+| Change app behavior or add a module | [Repository rules](AGENTS.md) |
+| Design an interaction or animation | [Design system](.21st/DESIGN.md) |
+| Build a What’s New scene or export a GIF | [Preview workflow](RELEASE.md#build-a-preview) |
+| Prepare a Windows installer and GitHub draft | [Release checklist](RELEASE.md) |
+| Prepare campaign drafts | [Distribution plan](docs/growth/GROWTH_AUTOMATION_PLAN.md) |
 
 <details>
 <summary><strong>Architecture & Project Structure</strong></summary>
@@ -110,7 +95,7 @@ npm run dist
 ```mermaid
 flowchart LR
     subgraph Renderer["React 19 + Motion UI"]
-        Island["Dynamic Island (9 Tabs)"]
+        Island["Dynamic Island"]
         Music["Music & Karaoke Stage"]
         Settings["Obsidian Glass Settings"]
     end
@@ -141,44 +126,20 @@ flowchart LR
 
 ```text
 ├── build/                 # App icons (.ico, .png) & installer assets
-├── docs/                  # Interactive marketing website & launch film (GitHub Pages)
+├── docs/                  # Interactive demos & launch film (GitHub Pages)
 ├── electron/
 │   ├── main.cjs           # Electron lifecycle, IPC, atomic settings & single-instance lock
 │   ├── preload.cjs        # Secure contextBridge API
 │   ├── bedo-service.cjs   # Voice, vision & action runtime manager
 │   └── bedo-runtime/      # Embedded Python assistant runtime, actions & SFX
 └── src/
-    ├── App.jsx            # Dynamic Island (9 tabs & spring-physics morphing)
+    ├── App.jsx            # Dynamic Island (shell and tab integration)
     ├── SettingsApp.jsx    # Obsidian Liquid Glass Settings window
     ├── components/        # MusicTabView, BedoStage, RoboEyes, FocusGuard & more
-    └── styles.css         # Core Dynamic Island & Liquid Glass design system
+    └── styles.css         # Island stylesheet entry point
 ```
 
 </details>
-
-## At a Glance
-
-| Attribute | Details |
-| :--- | :--- |
-| **Platform** | Windows 10 & Windows 11 (64-bit) |
-| **Price** | Free & Open Source |
-| **AI Support (Optional, BYOK)** | Google Gemini (6 Live voices), OpenAI, Anthropic Claude |
-| **AI Coding Agents** | Claude Code, Antigravity, OpenAI Codex CLI, Gemini CLI |
-| **Media & HUD** | Windows SMTC, time-synced live lyrics, browser tab jump, Control Center, Windows OSD suppression |
-| **Local File Transfer** | LAN QR Drop (phone-to-PC over Wi-Fi, zero cloud) |
-| **Productivity** | AI-assisted Liquid Glass Notes, Calendar, Focus timers, Clock Studio, Telemetry |
-| **Languages** | English & Turkish |
-
-## Frequently Asked Questions
-
-**How do I get Dynamic Island on Windows 11 or Windows 10?**  
-Download `Bedo-Setup-*.exe` from [GitHub Releases](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases/latest) and run the installer. Bedo anchors itself to the top of your screen on both Windows 10 and Windows 11 (64-bit) with no extra setup required.
-
-**Is Bedo a free and open-source Dynamic Island for Windows?**  
-Yes. Bedo is completely free and open source. You can bring your own **Gemini**, **OpenAI**, or **Anthropic** API key for AI features, while media controls, live lyrics, timers, notes, calendar, LAN QR Drop, and system controls work without any API key.
-
-**What makes Bedo different from other Windows notch or Dynamic Island apps?**  
-Beyond standard media controls and widgets, Bedo combines Obsidian Liquid Glass design with hands-free voice commands, screen-aware AI (**Bedo Buddy**), live tracking for **Claude Code**, **Codex CLI**, **Gemini CLI**, and **Antigravity**, plus instant phone-to-PC **LAN QR Drop**—all in one lightweight desktop surface.
 
 ---
 
@@ -186,7 +147,7 @@ Beyond standard media controls and widgets, Bedo combines Obsidian Liquid Glass 
 
 <br/>
 
-Crafted by [**Bedirhan Örseloğlu**](https://github.com/bedirhanorseloglu)  
+[MIT license](LICENSE) &nbsp;&nbsp; Crafted by [**Bedirhan Örseloğlu**](https://github.com/bedirhanorseloglu)<br/>
 <sub>If Bedo helps your workflow, consider starring the repository or opening an issue with your feedback.</sub>
 
 </div>

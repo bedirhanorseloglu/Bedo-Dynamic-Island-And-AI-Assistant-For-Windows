@@ -5,6 +5,20 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { GHelperBridgeClient, resolveGHelperToast } = require('../electron/ghelper-service.cjs');
 
+test('one mic key requests OEM overlay handling without inventing a mute state', () => {
+  const toasts = [];
+  let keys = 0;
+  const client = new GHelperBridgeClient({
+    onMicKey: () => keys++,
+    onToast: toast => toasts.push(toast),
+  });
+  for (const line of ['Key: 124', 'WMI event 124', 'Key: 179', 'Key: 1240']) {
+    client.handleLogLine(line);
+  }
+  assert.equal(keys, 1);
+  assert.deepEqual(toasts, []);
+});
+
 test('Key: 124 + 3x Mikrofon Dizisi log lines dispatches only once with authoritative state', () => {
   const toasts = [];
   const client = new GHelperBridgeClient({

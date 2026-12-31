@@ -4,8 +4,6 @@ import {
   Laptop,
   MessageSquareQuote,
   Music,
-  Pause,
-  Play,
   SkipBack,
   SkipForward,
   X,
@@ -13,6 +11,7 @@ import {
 import { playRoboSound } from '../sounds';
 import { resolveMediaPosition } from './media/lyricsTiming.mjs';
 import { useTrackTransition } from './music-tab/useTrackTransition.js';
+import PlaybackGlyph from './music-tab/PlaybackGlyph.jsx';
 import SmoothCoverImage from './music-tab/SmoothCoverImage.jsx';
 import MusicLyricsStage from './music-tab/MusicLyricsStage.jsx';
 import './music-tab/appleMusic.css';
@@ -465,16 +464,7 @@ export default function MusicTabView({
                       : t('music.pickApp')
                 }
               >
-                {currentMedia.isPlaying ? (
-                  <Pause size={24} fill="currentColor" strokeWidth={1.6} />
-                ) : (
-                  <Play
-                    size={24}
-                    fill="currentColor"
-                    strokeWidth={1.6}
-                    style={{ marginLeft: 2 }}
-                  />
-                )}
+                <PlaybackGlyph playing={currentMedia.isPlaying} />
               </button>
               <button
                 type="button"

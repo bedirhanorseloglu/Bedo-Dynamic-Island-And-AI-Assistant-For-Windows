@@ -1,0 +1,94 @@
+.ag-page {
+  --ag-muted: color-mix(in srgb, currentColor 62%, transparent);
+  --ag-line: color-mix(in srgb, currentColor 8%, transparent);
+  --ag-fill: color-mix(in srgb, currentColor 5%, transparent);
+  container-type: inline-size;
+  gap: 26px;
+}
+.ag-page section { width: min(100%, 840px); margin-inline: auto; }
+.ag-heading, .ag-heading button, .ag-row, .ag-open, .ag-job, .ag-tools, .ag-tools button, .ag-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ag-page :is(.ag-heading button,.ag-open,.ag-job,.ag-tools button) {
+  color: inherit;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.ag-heading { justify-content: space-between; margin: 0 4px 12px; }
+.ag-heading h2 { font-size: 17px; font-weight: 620; letter-spacing: -.03em; }
+.ag-page :is(.ag-heading button,.ag-tools button) {
+  border-radius: 99px;
+  padding: 8px 13px;
+  gap: 6px;
+  background: var(--ag-line);
+  font-weight: 550;
+  font-size: 13px;
+}
+.ag-page .ag-heading button { background: #f1f2f5; color: #191b20; }
+:root[data-theme=light] .ag-page .ag-heading button { background: #191b20; color: white; }
+.ag-page button:disabled { opacity: .55; cursor: wait; }
+.ag-group {
+  border-radius: 20px;
+  border: 1px solid var(--ag-line);
+  background: linear-gradient(155deg, var(--ag-fill), transparent 105%), var(--ag-fill);
+  overflow: hidden;
+}
+.ag-entry + .ag-entry, .ag-page .ag-job + .ag-job { border-top: 1px solid var(--ag-line); }
+.ag-row { padding-right: 18px; gap: 16px; }
+.ag-page :is(.ag-open,.ag-job) { width: 100%; padding: 13px 18px; text-align: left; }
+.ag-page .ag-open { padding-right: 0; flex: 1; min-width: 0; }
+.ag-icon {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  background: var(--ag-fill); border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--ag-line);
+}
+.ag-icon.ag-codex { background: #272c36; }
+.ag-page :is(.ag-open,.ag-job) strong { font-size: 14px; font-weight: 570; }
+.ag-heading > span, .ag-status, .ag-job > span:not(.ag-icon), .ag-job time, .ag-note, .ag-empty, .ag-options p {
+  font-size: 13px; color: var(--ag-muted); font-variant-numeric: tabular-nums;
+}
+.ag-status { margin-left: auto; }
+.ag-status.connected { color: #68d998; }
+:root[data-theme=light] .ag-page {
+  --ag-muted: rgba(15, 23, 42, .77);
+  --ag-fill: rgba(255, 255, 255, .32);
+}
+:root[data-theme=light] .ag-status.connected { color: #095f34; }
+.ag-open > svg, .ag-job > svg { flex: none; opacity: .48; }
+.ag-open[aria-expanded=true] > svg { transform: rotate(90deg); }
+.ag-reveal { overflow: hidden; }
+.ag-options { padding: 0 18px 16px 64px; display: grid; gap: 8px; }
+.ag-options code { overflow-wrap: anywhere; }
+.ag-tools { gap: 6px; flex-wrap: wrap; }
+.ag-field { background: var(--ag-fill); border-radius: 12px; flex: 1 1 140px; }
+.ag-field input { width: 100%; min-width: 0; border: 0; padding: 9px; color: inherit; background: transparent; }
+.ag-page .ag-field button { background: none; }
+.ag-note { margin: 10px 6px 0; line-height: 1.45; }
+.ag-page .ag-job { padding-block: 10px; }
+.ag-job .ag-icon { height: 28px; width: 28px; border-radius: 9px; }
+.ag-job strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-job time { min-width: 40px; text-align: right; }
+.ag-empty { padding: 24px; text-align: center; }
+.ag-row:hover, .ag-page .ag-job:hover, .ag-page .ag-tools button:hover { background: var(--ag-fill); }
+.ag-page :is(.ag-open,.ag-job):focus-visible { outline-offset: -3px; }
+@container (max-width: 440px) {
+  .ag-row { gap: 8px; padding-right: 12px; }
+  .ag-page .ag-open { display: grid; grid-template-columns: auto 1fr auto; gap: 1px 10px; padding-left: 12px; }
+  .ag-open .ag-icon, .ag-open > svg { grid-row: 1 / 3; }
+  .ag-open > svg { grid-column: 3; }
+  .ag-status { margin: 0; }
+  .ag-options { padding-left: 12px; }
+  .ag-job > span:not(.ag-icon) { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ag-open > svg, .ag-row, .ag-job { transition: transform .23s ease, background .18s ease; }
+  .ag-heading button[aria-busy=true] svg { animation: ag-spin 1s linear infinite; }
+  .ag-status { animation: ag-show .3s ease; }
+  @keyframes ag-spin { to { transform: rotate(360deg); } }
+  @keyframes ag-show { from { opacity: 0; transform: translateY(3px); } }
+}

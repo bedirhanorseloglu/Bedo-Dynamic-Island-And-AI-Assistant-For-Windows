@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import codecs
 import json
 import os
 import sys
 import threading
+import time
 from pathlib import Path
+from typing import Iterator
 
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
@@ -35,8 +38,60 @@ def _configure_utf8_stdio(redirect_prints_to_stderr: bool = True) -> None:
         sys.stdout = sys.stderr
 
 
-def _stdin_loop(ui: BridgeUI) -> None:
+def _iter_stdin_lines(shutdown_event: threading.Event | None = None) -> Iterator[str]:
+    """
+    Windows'ta borulanmış stdin üzerinde `for line in sys.stdin` çağrısı UCRT
+    stdio kilidini tuttuğu için başka bir thread'de `numpy`/OpenBLAS DLL'i
+    yüklenirken (DllMain) kilitlenmeye (deadlock) yol açar.
+    Win32 PeekNamedPipe + ReadFile doğrudan kernel32 üzerinden okuyarak UCRT
+    kilidine hiç dokunmaz ve `loading_core` süresini saniyelerce kısaltır.
+    """
+    if os.name == "nt":
+        try:
+            import ctypes
+            import msvcrt
+
+            kernel32 = ctypes.windll.kernel32
+            handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+            avail = ctypes.c_ulong(0)
+            if kernel32.PeekNamedPipe(ctypes.c_void_p(handle), None, 0, None, ctypes.byref(avail), None):
+                buf_size = 4096
+                buf = ctypes.create_string_buffer(buf_size)
+                nread = ctypes.c_ulong(0)
+                decoder = codecs.getincrementaldecoder("utf-8")("replace")
+                pending = ""
+                while not (shutdown_event is not None and shutdown_event.is_set()):
+                    ok = kernel32.PeekNamedPipe(
+                        ctypes.c_void_p(handle), None, 0, None, ctypes.byref(avail), None
+                    )
+                    if not ok:
+                        break
+                    if avail.value > 0:
+                        to_read = min(avail.value, buf_size)
+                        ok_read = kernel32.ReadFile(
+                            ctypes.c_void_p(handle), buf, to_read, ctypes.byref(nread), None
+                        )
+                        if not ok_read or nread.value == 0:
+                            break
+                        pending += decoder.decode(buf.raw[: nread.value])
+                        while "\n" in pending:
+                            line, pending = pending.split("\n", 1)
+                            yield line
+                    else:
+                        time.sleep(0.015)
+                tail = pending + decoder.decode(b"", final=True)
+                if tail:
+                    yield tail
+                return
+        except Exception:
+            pass
+
     for raw_line in sys.stdin:
+        yield raw_line
+
+
+def _stdin_loop(ui: BridgeUI) -> None:
+    for raw_line in _iter_stdin_lines(ui._shutdown_requested):
         line = raw_line.strip()
         if not line:
             continue
@@ -114,6 +169,9 @@ def main(argv: list[str] | None = None) -> int:
     from wake_word import WakeManager, _wake_log
 
     def _lightweight_get_api_key() -> str:
+        provider = os.getenv("BEDO_VOICE_PROVIDER")
+        if provider in ("openai", "claude"):
+            return os.getenv("BEDO_OPENAI_API_KEY" if provider == "openai" else "BEDO_ANTHROPIC_API_KEY", "").strip()
         env_key = (os.environ.get("BEDO_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
         if env_key:
             return env_key
@@ -239,8 +297,12 @@ def main(argv: list[str] | None = None) -> int:
         if ui._shutdown_requested.is_set():
             return 0
 
+        ui.set_state("INITIALISING")
+        ui.set_init_stage("loading_core")
+
         from main import JarvisLive
 
+        ui.set_init_stage("loading_memory")
         with lifecycle_lock:
             bedo = JarvisLive(ui)
             # JarvisLive.__init__ ui callback'lerini kendi metodlarına bağlar;

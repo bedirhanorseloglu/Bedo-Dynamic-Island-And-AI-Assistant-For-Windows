@@ -1,0 +1,182 @@
+.settings-page-body.closet {
+  --ink: #f6f8ff;
+  --muted: #afb6c3;
+  --line: #ffffff1c;
+  --surface: #ffffff08;
+  --shine: #ffffff0e;
+  --hover: #ffffff14;
+  --accent: #a2caff;
+  --tint: #70abff22;
+  container: closet / inline-size;
+  gap: 21px;
+  color: var(--ink);
+  font: 13px/1.35 var(--font-family-ui, sans-serif);
+}
+:root[data-theme="light"] .settings-page-body.closet {
+  --ink: #182235;
+  --muted: #516078;
+  --line: #22395b21;
+  --surface: #ffffff69;
+  --shine: #ffffff85;
+  --hover: #ffffffcb;
+  --accent: #195aaf;
+  --tint: #5499ff24;
+}
+.closet button:not(.settings-switch), .closet select {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  transition: background-color .18s, transform .18s, box-shadow .18s;
+}
+.closet :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.closet button:active:not(.settings-switch) { transform: scale(.96); }
+.closet strong { font-weight: 640; font-size: 14px; }
+.closet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.closet-panel {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(172deg, var(--shine), transparent 80%), var(--surface);
+  box-shadow: inset 0 1px var(--shine);
+}
+.closet-hero {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  overflow: hidden;
+}
+.closet-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 0 10px 16px;
+  background: radial-gradient(ellipse at 50% 40%, var(--glow), transparent 72%),
+    linear-gradient(120deg, var(--shine), transparent);
+  border-right: 1px solid var(--line);
+  text-align: center;
+}
+.closet-model {
+  filter: drop-shadow(0 9px 8px #04081838);
+  animation: closet-try .32s cubic-bezier(.2,.85,.35,1.3);
+}
+.closet-stage strong { font-size: 16px; letter-spacing: -.035em; margin: 4px 0 2px; }
+.closet-stage span, .closet-colors span, .closet p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.closet-palette { display: grid; align-content: center; padding: 15px 5%; gap: 14px; }
+.closet-colors + .closet-colors { padding-top: 14px; border-top: 1px solid var(--line); }
+.closet-swatches { display: grid; grid-template-columns: repeat(var(--swatch-count), 1fr); margin: 9px -4px 0; }
+.closet-swatches button { display: grid; place-items: center; height: 34px; border-radius: 50%; }
+.closet-swatches i {
+  width: min(3.9cqi, 30px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #848da355, inset 0 2px 3px #ffffff44, 0 2px 4px #0001;
+  transition: transform .2s;
+}
+.closet-swatches [aria-pressed="true"] i { outline: 2px solid var(--ink); outline-offset: 2px; transform: scale(.9); }
+.closet-swatches button:hover i { transform: translateY(-2px); }
+.closet-gallery h2 { margin: 0; font-size: 18px; letter-spacing: -.035em; font-weight: 660; }
+.closet-tabs {
+  display: flex;
+  padding: 3px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--surface);
+}
+.closet-tabs button:not(.settings-switch) {
+  padding: 6px 13px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 590;
+  font-size: 12px;
+}
+.closet-tabs button[aria-pressed="true"]:not(.settings-switch) {
+  background: color-mix(in srgb, var(--ink) 13%, var(--surface));
+  color: var(--ink);
+  box-shadow: inset 0 1px var(--line), 0 2px 5px #0002;
+}
+:root[data-theme="light"] .closet-tabs button[aria-pressed="true"] { background: var(--hover); }
+.closet p { margin: 5px 0 0; }
+.closet-grid { display: grid; gap: 9px; margin-top: 13px; }
+.closet-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); animation: closet-enter .24s ease-out; }
+.closet-grid button:not(.settings-switch) {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(165deg, var(--shine), transparent), var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.25;
+}
+.closet-grid button:not(.settings-switch) {
+  position: relative;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px 12px;
+}
+.closet-grid :is(small, i) { position: absolute; top: 8px; }
+.closet-grid small { left: 9px; font-size: 10px; color: var(--muted); }
+.closet-grid i {
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #12223b;
+  animation: closet-try .24s ease-out;
+}
+:root[data-theme="light"] .closet-grid i { color: white; }
+.closet :is(.closet-grid) button:hover { background-color: var(--hover); transform: translateY(-2px); }
+.closet .closet-grid button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background-color: var(--tint);
+}
+.closet-calendar { padding: 18px 20px; }
+.closet-calendar .closet-row:first-child { flex-wrap: nowrap; }
+.closet-calendar .closet-row > svg { color: var(--accent); flex: none; }
+.closet-calendar .settings-switch { margin-left: auto; flex: none; }
+.closet-calendar label { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+.closet .closet-calendar select {
+  color-scheme: dark;
+  --country-menu-bg: #20242b;
+  background-color: var(--country-menu-bg);
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+:root[data-theme="light"] .closet-calendar select {
+  color-scheme: light;
+  --country-menu-bg: #f6f8fc;
+}
+.closet-calendar select option {
+  background-color: var(--country-menu-bg);
+  color: var(--ink);
+}
+@keyframes closet-try {
+  from { transform: scale(.93) translateY(4px); }
+  to { transform: none; }
+}
+@keyframes closet-enter {
+  from { opacity: .5; transform: translateY(5px); }
+}
+@container closet (max-width: 680px) {
+  .closet-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
+@container closet (max-width: 575px) {
+  .closet-hero { grid-template-columns: 1fr; }
+  .closet-stage { border: none; border-bottom: 1px solid var(--line); }
+  .closet-swatches i { width: min(6cqi, 28px); }
+  .closet-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .closet-tabs button:not(.settings-switch) { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .closet *, .closet button:not(.settings-switch) { animation: none !important; transition: none !important; }
+  .closet button:hover, .closet button:active, .closet button:hover i { transform: none !important; }
+}

@@ -14,6 +14,7 @@ vosk                  # Offline "Hey Bedo" wake-word algılama
 pyrnnoise>=0.4.5
 webrtcvad-wheels>=2.0.14
 faster-whisper>=1.2.0
+websockets>=14
 mem0ai>=0.1.90        # Semantik kalıcı hafıza (yerel on-disk Qdrant + otomatik tercih çıkarımı)
 anthropic>=0.40.0     # Mem0 & RAG Claude (Anthropic) LLM sağlayıcısı
 fastembed>=0.4.0      # Yerel çok dilli ONNX dense embedding + Cross-Encoder reranker

@@ -1,4 +1,5 @@
 import React from 'react';
+import { getWeekStrip } from '../../home-layouts/weekStrip.mjs';
 import HeroClock from '../../HeroClock';
 import { resolveMinimalStatusLine } from '../../home-layouts/homeLayoutState.mjs';
 import {
@@ -9,6 +10,8 @@ import {
 import './home-layouts.css';
 
 export default function MinimalHomeLayout({
+  now,
+  langCode,
   clockDisplay,
   clockFontIndex,
   clockColor,
@@ -20,6 +23,7 @@ export default function MinimalHomeLayout({
   onCustomizeClock,
   onOpenTab,
 }) {
+  const locale = langCode === 'tr' ? 'tr-TR' : 'en-US';
   const statusLine = resolveMinimalStatusLine({
     timerRunning,
     timerSeconds,
@@ -43,16 +47,25 @@ export default function MinimalHomeLayout({
         sizePercent={resolvedPercent}
         onClick={onCustomizeClock}
       />
-      {statusLine && (
-        <button
-          type="button"
-          className="minimal-status-pill"
-          onClick={() => onOpenTab?.(statusLine.targetTab)}
-        >
-          <i className={`minimal-status-dot ${statusLine.kind === 'focus' ? 'is-focus' : ''}`} />
-          <span>{statusLine.primary}</span>
+      <div className="minimal-footer">
+        <button type="button" className="minimal-week" onClick={() => onOpenTab?.('agenda')}
+          aria-label={now.toLocaleDateString(locale, { dateStyle: 'full' })}>
+          <strong>{now.toLocaleDateString(locale, { month: 'short' })}</strong>
+          {getWeekStrip(now, langCode).map(({ day, today }) => (
+            <span key={day} aria-current={today ? 'date' : undefined}>{day}</span>
+          ))}
         </button>
-      )}
+        {statusLine && (
+          <button
+            type="button"
+            className="minimal-status-pill"
+            onClick={() => onOpenTab?.(statusLine.targetTab)}
+          >
+            <i className={`minimal-status-dot ${statusLine.kind === 'focus' ? 'is-focus' : ''}`} />
+            <span>{statusLine.primary}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

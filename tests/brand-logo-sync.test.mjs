@@ -22,7 +22,11 @@ test('BedoLogoMark imports the single-source-of-truth build/icon.png directly', 
 
 test('SettingsApp uses BedoLogoMark instead of legacy CSS dot eyes', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src', 'SettingsApp.jsx'), 'utf8');
-  assert.match(src, /<BedoLogoMark[^>]*variant="brand"/);
+  const header = fs.readFileSync(path.join(ROOT, 'src', 'components', 'settings-brand', 'SidebarBrandHeader.jsx'), 'utf8');
+  assert.match(src, /<SidebarBrandHeader\b/);
+  assert.match(header, /resolveRoboAppearance\(roboAppearance\)/);
+  assert.match(header, /<BedoLogoMark[^>]*appearance=\{resolvedRobo\}/);
+  assert.doesNotMatch(header, /<div className="brand-robo-icon">\s*<span\s*\/>/);
   assert.doesNotMatch(src, /<div className="brand-robo-icon">\s*<span\s*\/>/);
 });
 

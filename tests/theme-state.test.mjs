@@ -12,6 +12,8 @@ import {
   adaptHexForLightSurface,
   resolveEffectiveClockColor,
   resolveIslandPreviewFill,
+  normalizeSeeThrough,
+  resolveGlassStyle,
   resolveShellBgOpacity,
   resolveLightAmbientRgb,
   relativeLuminance,
@@ -77,9 +79,20 @@ test('adaptHexForLightSurface darkens overly bright colors while keeping rich ac
   assert.ok(rgbPastel.b > rgbPastel.r, 'preserves sky-blue hue direction');
 
   assert.equal(adaptHexForLightSurface('#2563eb'), '#2563eb');
+  // Muddy low-chroma beige/tan cover accents snap to crisp slate ink on light glass
+  assert.equal(adaptHexForLightSurface('#9c8c6c'), LIGHT_DEFAULT_CLOCK_HEX);
 });
 
-test('resolveEffectiveClockColor preserves dark mode 1:1 and adapts light mode legibly', () => {
+test('dark clocks brighten dim artwork while retaining fixed colors', () => {
+  for (const hex of ['#985d45', '#000000', '#0000ff']) {
+    const options = { theme: 'dark', isLiveCover: true, musicAccentHex: hex };
+    const result = resolveEffectiveClockColor(options);
+    assert.ok(relativeLuminance(parseHexRgb(result)) >= 0.32);
+    assert.equal(resolveEffectiveClockColor({ ...options, userPickedClockColor: true, clockColor: hex }), hex);
+  }
+});
+
+test('resolveEffectiveClockColor preserves bright dark-theme accents and adapts light mode legibly', () => {
   assert.equal(
     resolveEffectiveClockColor({
       theme: 'dark',
@@ -151,5 +164,36 @@ test('resolveEffectiveClockColor preserves dark mode 1:1 and adapts light mode l
 test('resolveIslandPreviewFill returns dark or frosted Liquid Glass fill string with clamped opacity', () => {
   assert.equal(resolveIslandPreviewFill('dark', 0.96), 'rgba(10, 13, 20, 0.96)');
   assert.match(resolveIslandPreviewFill('light', 0.69), /rgba\(232, 239, 250, 0\.69\)/);
-  assert.match(resolveIslandPreviewFill('light', 0.05), /rgba\(232, 239, 250, 0\.18\)/);
+  assert.match(resolveIslandPreviewFill('light', 0.05), /rgba\(232, 239, 250, 0\.05\)/);
+  assert.equal(resolveIslandPreviewFill('dark', -1), 'rgba(10, 13, 20, 0.00)');
+});
+
+test('transparency preserves the previous range and fades fully at 100%', () => {
+  assert.equal(normalizeSeeThrough('invalid'), 4);
+  assert.equal(normalizeSeeThrough(-1), 0);
+  assert.equal(normalizeSeeThrough(120), 100);
+  for (const theme of ['dark', 'light']) {
+    const at80 = theme === 'light' ? 0.18 : 0.24;
+    assert.equal(resolveShellBgOpacity(theme, 80), at80);
+    assert.equal(resolveShellBgOpacity(theme, 90), at80 / 2);
+    assert.equal(resolveShellBgOpacity(theme, 100), 0);
+    for (let i = 1; i <= 100; i++) {
+      assert.ok(resolveShellBgOpacity(theme, i) < resolveShellBgOpacity(theme, i - 1));
+    }
+  }
+});
+
+test('glass density follows transparency without fading foreground content', () => {
+  for (const theme of ['light', 'dark']) {
+    const style = pct => resolveGlassStyle(theme, pct);
+    assert.equal(Number(style(4)['--glass-density']), 1);
+    assert.equal(Number(style(52)['--glass-density']), 0.5);
+    assert.deepEqual(style(100), { '--island-bg-opacity': '0.000', '--glass-density': '0.0000' });
+    assert.deepEqual(style(-20), style(0));
+    assert.deepEqual(style(180), style(100));
+    assert.deepEqual(style('invalid'), style(4));
+    for (let i = 1; i <= 100; i++) {
+      assert.ok(Number(style(i)['--glass-density']) < Number(style(i - 1)['--glass-density']));
+    }
+  }
 });

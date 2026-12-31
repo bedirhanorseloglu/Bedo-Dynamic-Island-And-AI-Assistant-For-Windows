@@ -3,18 +3,18 @@
 **Product:** Bedo — The Dynamic Island & AI Assistant for Windows  
 **Primary Theme & Audience:** English (`en`)  
 **Localized Community Support:** Turkish (`tr`)  
-**Release Ground Truth:** `package.json` (`v1.0.14`) & `src/releases/releasesData.mjs`  
+**Release inputs** come from [package.json](../../package.json) and [the matching release entry](../../src/releases/releasesData.mjs).
 **Core Rule:** Automated Drafting, **Fail-Closed Pre-Publish Human Approval Gate**
 
 ---
 
 ## 1. Executive Summary & Architectural Strategy
 
-Bedo already ships a polished desktop experience—**Obsidian Liquid Glass**, **Bedo Operator**, **Contextual Peek**, **Bedo Buddy**, **Music & Live Karaoke**, **Mirror Studio**, **Wardrobe**, and **LAN QR Drop**—supported by a modular release pipeline (`scripts/publish-release.cjs`, `scripts/prepare-release.cjs`, `scripts/generate-release-gif.py`, and `src/releases/releasesData.mjs`). However, distribution currently stops once `Bedo-Setup-<version>.exe` and `latest.yml` are built.
+Start with the [release workflow](../../RELEASE.md). For a feature campaign, choose one change from the target version and reuse its reviewed scene. Keep the production layout intact when adapting the frame for a channel. Use the launch film for general introductions only.
 
-This plan establishes a **production-ready, fail-closed Growth & Distribution Automation system** tailored to Bedo's modular architecture (`AGENTS.md`):
+GitHub releases stay in draft. Campaign approval is separate. Treat channel limits below as planning references and verify them before dispatch.
 
-1. **Automated Draft Generation (`en` Primary + `tr` Support):** Reads `package.json` and `src/releases/releasesData.mjs` read-only to generate release and feature campaign drafts across **18 verified platforms**, paired with 1:1 real-app visual assets (`docs/bedo-launch.mp4`, `scripts/generate-release-gif.py`, `build/icon.png`).
+1. **Automated Draft Generation (`en` Primary + `tr` Support):** Reads `package.json` and `src/releases/releasesData.mjs` read-only to generate release and feature campaign drafts across **18 verified platforms**, paired with 1:1 real-app visual assets (`docs/bedo-launch.mp4`, `scripts/capture-release-gif.cjs`, `build/icon.png`).
 2. **Fail-Closed Pre-Publish Human Approval Gate:** Content is drafted automatically, **never** published automatically. Every live API or webhook dispatch requires an explicit human approval transition (`draft -> reviewed -> approved`), a cryptographic SHA-256 `contentHash` match, and explicit runtime flags (`dryRun: false` and `confirmLive: true`).
 3. **Policy-Safe Distribution Mix:** Combines **12 live API/webhook channels** (with safe draft-first defaults such as GitHub `draft: true`, DEV `published: false`, Hashnode `createDraft`, YouTube `private`, TikTok `SELF_ONLY`) and **6 strictly `semi_auto` human handoff channels** (`winget`, `reddit`, `hacker_news`, `product_hunt`, `alternativeto`, `softpedia`) where automated posting violates platform rules or lacks a public write API.
 4. **Brand & Voice Guardrails:** Strictly zero decorative star emojis, AI cliché icons, or hype phrasing anywhere, **Apple-style human marketing voice** with zero internal engineering jargon on consumer channels, and transparent factual engineering prose on developer channels.
@@ -78,9 +78,9 @@ All channel definitions below are codified read-only in `tools/growth/channels.m
 - **Mechanism:** `api` (REST `POST /repos/{owner}/{repo}/releases`).
 - **Rate Limits & Quotas:** 5,000 req/hr authenticated (1,000 req/hr with Actions `GITHUB_TOKEN`), 100 concurrent requests, secondary limits of 80 content-creating requests/min and 500/hr.
 - **Policy & Operational Risks:** Auto-publishing a release before `Bedo-Setup-<version>.exe` and `latest.yml` are verified breaks `electron-updater` for live desktop users.
-- **Risk Mitigation:** Align strictly with `releaseType: "draft"` in `package.json`. Keep `draft: true` by default in `publishers.mjs`; require explicit `allowUndraft: true` approval after binary verification.
+- **Risk mitigation** — Keep GitHub releases in draft throughout preparation. Leave the editor open for manual review and asset uploads.
 - **Bedo Fit & Audience (`en` + `tr`):** Primary distribution backbone for existing desktop installers, Windows power users, and open-source contributors (`en` primary + `tr` bilingual notes).
-- **1:1 Visual Formats:** `release/bedo-<version>-showcase.gif` from `scripts/generate-release-gif.py`, `Bedo-Setup-<version>.exe`, `latest.yml`.
+- **1:1 Visual Formats:** `release/bedo-<version>-showcase.gif` from `scripts/capture-release-gif.cjs`, `Bedo-Setup-<version>.exe`, `latest.yml`.
 
 #### 2. GitHub Discussions (`github_discussions`)
 - **Official Sources:**  
@@ -178,7 +178,7 @@ All channel definitions below are codified read-only in `tools/growth/channels.m
 - **Policy & Operational Risks:** External URLs in the main tweet cost ~13x more (`$0.200` vs `$0.015`) and often receive suppressed organic distribution; automated repetition risks suspension.
 - **Risk Mitigation:** Keep the primary post text-plus-native-media with zero URLs (`$0.015` tier), place the download link in an approved self-reply, and prepare a separate Turkish showcase variant for X Türkiye.
 - **Bedo Fit & Audience (`en` + `tr`):** Top channel for viral 15–30s visual demos of Dynamic Island, Music ambient glow, and Contextual Peek (`en` + `tr`).
-- **1:1 Visual Formats:** 15–30s 1:1 MP4 (`docs/bedo-launch.mp4`) or `scripts/generate-release-gif.py` output + crisp <=280-char Apple-style hook.
+- **1:1 Visual Formats:** 15–30s 1:1 MP4 (`docs/bedo-launch.mp4`) or `scripts/capture-release-gif.cjs` output + crisp <=280-char Apple-style hook.
 
 #### 11. LinkedIn (`linkedin`)
 - **Official Sources:**  
@@ -313,28 +313,25 @@ In `scripts/growth-studio.cjs`:
 
 ## 5. Apple-Voice Bilingual Copy Templates (Consumer & Developer)
 
-All consumer-facing copy obeys `AGENTS.md`: **pure Apple marketing voice** (human-first, calm, vivid, zero engineering jargon, zero decorative star emojis or AI cliché icons).
+Use the [release copy rules](../../RELEASE.md#decide-what-changed). The examples below illustrate one action. Check the actual release diff and replace the example before use.
 
-### 5.1 Consumer Announcement — English Primary (`en`)
-> **Bedo 1.0.14 — Smarter, more personal.**  
-> Your Dynamic Island on Windows just learned to act alongside you. With Bedo Operator, describe a multi-step task and watch it move across your screen—and steer it mid-flight whenever you want. Instant Peek now surfaces exchange rates, gold prices, unit conversions, colors, world times, and links the moment you select them, while Music, Mirror Studio, Focus, and Wardrobe bring calmer craft to every corner of your desktop.  
-> **Download:** GitHub Releases (`Bedo-Setup-1.0.14.exe`)
+### 5.1 English
 
-### 5.2 Consumer Announcement — Turkish Support (`tr`)
-> **Bedo 1.0.14 — Daha akıllı, daha kişisel.**  
-> Windows üzerindeki Dynamic Island artık sizinle birlikte hareket ediyor. Bedo Operator ile adımları canlı izleyip istediğiniz an yönlendirin; seçtiğiniz döviz, altın, birim, renk, saat ve bağlantılar anında Ada’da belirsin. Yenilenen Müzik görünümü, halka ışıklı Mirror Studio, hassas Odak cetveli ve ülkenize özel bayram kıyafetleriyle Gardırop şimdi daha sade ve daha kişisel.  
-> **İndir:** GitHub Releases (`Bedo-Setup-1.0.14.exe`)
+> **Volume at a glance**
+> Adjust the volume in the Island and see the level change as you drag.
 
-### 5.3 Short-Form Social Hook (X / Bluesky / Shorts / TikTok / Reels — No Jargon, Clean Typography)
-- **EN (<=280 chars, no URL in X primary post):**  
-  `A weightless Dynamic Island for Windows—now with Bedo Operator, instant selection cards, ambient-glow Music, and Mirror Studio. Built to stay out of your way until the exact moment you need it.`
-- **TR (<=280 chars):**  
-  `Windows için zahmetsiz bir Dynamic Island. Bedo Operator, seçtiğiniz anda beliren bilgi kartları, ortam ışıklı Müzik ve Mirror Studio ile yalnızca ihtiyacınız olduğunda orada.`
+### 5.2 Türkçe
 
-### 5.4 Technical Factual Template (Hacker News `Show HN` / DEV / Hashnode)
-- **Show HN Title (`<= 80` chars):**  
-  `Show HN: Bedo – Open-source Dynamic Island and desktop AI companion for Windows`
-- **Maker Comment Angle:** Explain the 0-FPS idle rendering approach on Windows 10/11, the spring-physics Island shell, local + web hybrid context, and direct installer download (`Bedo-Setup-1.0.14.exe`) with open source code—zero hype, zero superlatives.
+> **Ses seviyesi gözünüzün önünde**
+> Ada’da ses çubuğunu sürüklerken seviyeyi anında görün.
+
+### 5.3 Short-form posts
+
+Pair one action with its reviewed clip. Describe the visible result in the alt text. Keep the same meaning in both languages.
+
+### 5.4 Developer posts
+
+Explain one implementation decision with a concrete example from the diff. Include measurements only when reproducible. Link the published installer once available.
 
 ---
 
@@ -358,21 +355,21 @@ tests/
 .growth-queue/          # Git-ignored local workspace for campaign drafts & approval ledgers
 ```
 
-### Release Pipeline Synergy (`scripts/publish-release.cjs`)
-1. Prepare release assets via `npm run build` -> `node scripts/prepare-release.cjs` -> `electron-builder --win nsis` -> `python scripts/generate-release-gif.py <version>`.
-2. Generate bilingual growth campaign drafts:
+### Prepare a campaign for review
+
+1. Verify the [release artifacts](../../RELEASE.md#package-and-hand-off) and the matching version in `RELEASES`. Check that every clip shows the named feature. Use the reviewed Electron capture if older channel metadata references a Python GIF generator.
+2. Generate drafts from the repository root.
+
    ```powershell
-   node scripts/growth-studio.cjs draft --version 1.0.14 --out .growth-queue
+   $version = node -p "require('./package.json').version"
+   node scripts/growth-studio.cjs draft --version $version --out .growth-queue
    ```
-3. Review `.growth-queue/preview.md` (`en` + `tr` copy, 1:1 visual references, rate limits).
-4. Approve individual channels explicitly:
-   ```powershell
-   node scripts/growth-studio.cjs approve --channel bluesky --by Bedirhan --out .growth-queue
-   ```
-5. Dry-run first, then dispatch live only with explicit `--live --confirm-live`:
+
+3. Inspect the generated `.growth-queue/preview.md` for version, both languages, links, visuals and target. Fix the source and regenerate when needed. Keep generated previews out of version control.
+4. Follow section 4 for individual human approvals. Never record approval on someone else’s behalf. For a local dispatch check, use a dry run.
+
    ```powershell
    node scripts/growth-studio.cjs publish --channel bluesky --dry-run --out .growth-queue
-   node scripts/growth-studio.cjs publish --channel bluesky --live --confirm-live --out .growth-queue
    ```
 
 ---
@@ -401,5 +398,5 @@ Every release readiness check runs `node scripts/growth-studio.cjs audit` and `n
 | **2. Verified Sources** | Every channel has >= 1 exact verified `https://` official documentation URL. |
 | **3. Fail-Closed Approval Gate** | Live dispatch blocked by default (`dryRun: true`, `confirmLive: false`), SHA-256 `contentHash` catches post-approval edits to copy, media, target, or visibility flags, and static audit confirms zero unguarded network calls outside `publishers.mjs`. |
 | **4. Language Requirement** | Primary theme is English (`primaryLanguage: 'en'`) with full Turkish (`'tr'`) variants, audience profiles, and localized strategy on every channel and draft. |
-| **5. Brand & Copy Guardrails** | Zero decorative star emojis or AI cliché icons anywhere; zero engineering jargon on `apple_consumer` channels; 1:1 real-app visual references (`docs/bedo-launch.mp4`, `build/icon.png`, `scripts/generate-release-gif.py`). |
+| **5. Brand & Copy Guardrails** | Zero decorative star emojis or AI cliché icons anywhere; zero engineering jargon on `apple_consumer` channels; 1:1 real-app visual references (`docs/bedo-launch.mp4`, `build/icon.png`, `scripts/capture-release-gif.cjs`). |
 | **6. Repo Compatibility & Tests** | Clean modular `.mjs`/`.cjs` layout under `tools/growth/` and `scripts/`, zero edits to core Electron/React app files, `.growth-queue/` ignored in `.gitignore`, and 100% passing unit + static security tests. |

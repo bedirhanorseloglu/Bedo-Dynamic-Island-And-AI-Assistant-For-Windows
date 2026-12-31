@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -1563,6 +1564,229 @@ internal static class SystemWatcherProgram {
         }
     }
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    private static readonly HashSet<string> GenericAppWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+        "windows", "microsoft", "notification", "bildirim", "sistem", "system",
+        "app", "apps", "application", "desktop", "helper", "service", "update",
+        "updater", "launcher", "runner", "host", "client", "agent", "unknown",
+        "exe", "com", "org", "net", "www"
+    };
+
+    private static readonly Regex IgnoreExePattern = new Regex(
+        "^(unins|uninstall|setup|update|squirrel|crashpad|elevate|helper|createdump)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    private static int GetEmbeddedIconCount(string path) {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return 0;
+        try {
+            return (int)ExtractIconEx(path, -1, null, null, 0);
+        } catch {
+            return 0;
+        }
+    }
+
+    private static bool TryParseIconSpec(string raw, out string filePath, out int iconIndex) {
+        filePath = "";
+        iconIndex = 0;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string s = raw.Trim();
+        var quoted = Regex.Match(s, "^\"([^\"]+)\"(?:\\s*,\\s*(-?\\d+))?$");
+        if (quoted.Success) {
+            s = quoted.Groups[1].Value;
+            if (quoted.Groups[2].Success) int.TryParse(quoted.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out iconIndex);
+        } else {
+            var idxMatch = Regex.Match(s, "^(.*),\\s*(-?\\d+)\\s*$");
+            if (idxMatch.Success) {
+                s = idxMatch.Groups[1].Value.Trim().Trim('"');
+                int.TryParse(idxMatch.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out iconIndex);
+            } else {
+                s = s.Trim('"');
+            }
+        }
+        if (s.StartsWith("file:///", StringComparison.OrdinalIgnoreCase)) {
+            try { s = Uri.UnescapeDataString(s.Substring(8)).Replace('/', '\\'); }
+            catch { s = s.Substring(8).Replace('/', '\\'); }
+        }
+        s = Environment.ExpandEnvironmentVariables(s).Trim();
+        if (string.IsNullOrEmpty(s) || !File.Exists(s)) return false;
+        filePath = s;
+        return true;
+    }
+
+    private static string ExtractRealIconDataUri(string rawSpec) {
+        string filePath;
+        int iconIndex;
+        if (!TryParseIconSpec(rawSpec, out filePath, out iconIndex)) return "";
+        try {
+            string ext = (Path.GetExtension(filePath) ?? "").ToLowerInvariant();
+            if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".gif" || ext == ".webp") {
+                byte[] bytes = File.ReadAllBytes(filePath);
+                if (bytes.Length <= 0 || bytes.Length > 524288) return "";
+                string mime = (ext == ".jpg" || ext == ".jpeg") ? "image/jpeg"
+                    : ext == ".webp" ? "image/webp"
+                    : ext == ".bmp" ? "image/bmp"
+                    : ext == ".gif" ? "image/gif"
+                    : "image/png";
+                return "data:" + mime + ";base64," + Convert.ToBase64String(bytes);
+            }
+            if (ext == ".ico") {
+                using (var ico = new Icon(filePath, 48, 48))
+                using (var bmp = ico.ToBitmap())
+                using (var ms = new MemoryStream()) {
+                    bmp.Save(ms, ImageFormat.Png);
+                    byte[] bytes = ms.ToArray();
+                    if (bytes.Length > 0 && bytes.Length <= 524288) {
+                        return "data:image/png;base64," + Convert.ToBase64String(bytes);
+                    }
+                }
+                return "";
+            }
+
+            // Never accept generic Windows default executable icons when an .exe/.dll has 0 embedded icons.
+            if (GetEmbeddedIconCount(filePath) <= 0) return "";
+
+            IntPtr[] large = new IntPtr[1];
+            IntPtr[] small = new IntPtr[1];
+            try {
+                uint count = ExtractIconEx(filePath, iconIndex, large, small, 1);
+                IntPtr hIcon = large[0] != IntPtr.Zero ? large[0] : small[0];
+                if (count > 0 && hIcon != IntPtr.Zero) {
+                    using (var ico = Icon.FromHandle(hIcon))
+                    using (var bmp = ico.ToBitmap())
+                    using (var ms = new MemoryStream()) {
+                        bmp.Save(ms, ImageFormat.Png);
+                        byte[] bytes = ms.ToArray();
+                        if (bytes.Length > 0 && bytes.Length <= 524288) {
+                            return "data:image/png;base64," + Convert.ToBase64String(bytes);
+                        }
+                    }
+                }
+            } finally {
+                if (large[0] != IntPtr.Zero) try { DestroyIcon(large[0]); } catch { }
+                if (small[0] != IntPtr.Zero) try { DestroyIcon(small[0]); } catch { }
+            }
+        } catch { }
+        return "";
+    }
+
+    private static List<string> BuildGenericCandidates(string appName, string appId) {
+        var candidates = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Action<string> push = (val) => {
+            string clean = (val ?? "").Trim();
+            if (clean.Length < 2) return;
+            if (GenericAppWords.Contains(clean) || !seen.Add(clean)) return;
+            candidates.Add(clean);
+        };
+
+        if (!string.IsNullOrWhiteSpace(appName) && !GenericAppWords.Contains(appName.Trim())) {
+            string trimmed = appName.Trim();
+            push(trimmed);
+            push(Regex.Replace(trimmed, "\\s+", ""));
+            push(Regex.Replace(trimmed, "[^a-zA-Z0-9\\u00C0-\\u024F\\u0400-\\u04FF]+", ""));
+            foreach (string w in Regex.Split(trimmed, "[\\s._\\-–—:|/\\\\()]+")) {
+                if (w.Length >= 4) push(w);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(appId)) {
+            string noExt = Regex.Replace(appId.Trim(), "\\.exe$", "", RegexOptions.IgnoreCase);
+            string cleaned = Regex.Replace(noExt, "^electron\\.app\\.", "", RegexOptions.IgnoreCase);
+            if (cleaned.Length > 0 && !cleaned.Contains("!") && !cleaned.Contains("\\") && !cleaned.Contains("/")) {
+                push(cleaned);
+            }
+            string[] parts = noExt.Split(new[] { '!', '\\', '/', '.' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 0) push(parts[parts.Length - 1]);
+            for (int i = parts.Length - 2; i >= Math.Max(0, parts.Length - 4); i--) {
+                string seg = parts[i].Trim();
+                if (seg.Length >= 4 && !Regex.IsMatch(seg, "^(users|appdata|local|roaming|program files|program files \\(x86\\)|programdata|windows|system32|bin|winui3apps)$", RegexOptions.IgnoreCase)) {
+                    push(seg);
+                }
+            }
+        }
+        return candidates;
+    }
+
+    private static string ResolveRegistryAumidLogo(string appId, List<string> candidates) {
+        RegistryKey[] roots = new[] { Registry.CurrentUser, Registry.LocalMachine };
+        foreach (var root in roots) {
+            try {
+                using (var baseKey = root.OpenSubKey(@"Software\Classes\AppUserModelId")) {
+                    if (baseKey == null) continue;
+                    if (!string.IsNullOrEmpty(appId)) {
+                        using (var direct = baseKey.OpenSubKey(appId)) {
+                            if (direct != null) {
+                                string iconUri = Convert.ToString(direct.GetValue("IconUri")) ?? "";
+                                string data = ExtractRealIconDataUri(iconUri);
+                                if (data.Length > 0) return data;
+                            }
+                        }
+                    }
+                    foreach (string subName in baseKey.GetSubKeyNames()) {
+                        try {
+                            using (var sub = baseKey.OpenSubKey(subName)) {
+                                if (sub == null) continue;
+                                string iconUri = Convert.ToString(sub.GetValue("IconUri")) ?? "";
+                                if (iconUri.Length == 0) continue;
+                                string dn = (Convert.ToString(sub.GetValue("DisplayName")) ?? "").Trim();
+                                bool matched = !string.IsNullOrEmpty(appId) && string.Equals(subName, appId, StringComparison.OrdinalIgnoreCase);
+                                if (!matched && dn.Length > 0) {
+                                    string dnLow = dn.ToLowerInvariant();
+                                    for (int i = 0; i < candidates.Count; i++) {
+                                        string low = candidates[i].ToLowerInvariant();
+                                        if (dnLow == low || (low.Length >= 4 && dnLow.Contains(low))) {
+                                            matched = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (matched) {
+                                    string data = ExtractRealIconDataUri(iconUri);
+                                    if (data.Length > 0) return data;
+                                }
+                            }
+                        } catch { }
+                    }
+                }
+            } catch { }
+        }
+        return "";
+    }
+
+    private static string FindBestIconExeInDir(string dir, List<string> candidates) {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return "";
+        try {
+            string bestPath = "";
+            int bestScore = -1;
+            foreach (string exe in Directory.GetFiles(dir, "*.exe")) {
+                string fileName = Path.GetFileName(exe);
+                if (IgnoreExePattern.IsMatch(fileName)) continue;
+                if (GetEmbeddedIconCount(exe) <= 0) continue;
+                string stem = Path.GetFileNameWithoutExtension(exe).ToLowerInvariant();
+                int score = 10;
+                for (int i = 0; i < candidates.Count; i++) {
+                    string low = candidates[i].ToLowerInvariant();
+                    if (stem == low) score = Math.Max(score, 500 - i * 10);
+                    else if (low.Length >= 4 && stem.StartsWith(low)) score = Math.Max(score, 300 - i * 10 - (stem.Length - low.Length));
+                    else if (low.Length >= 4 && stem.Contains(low)) score = Math.Max(score, 200 - i * 10 - (stem.Length - low.Length));
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestPath = exe;
+                }
+            }
+            return bestPath;
+        } catch {
+            return "";
+        }
+    }
+
     private static string GetNotificationProcessLogoDataUri(string appName, string appId) {
         try {
             string cacheKey = ((appId ?? "") + "|" + (appName ?? "")).ToLowerInvariant().Trim();
@@ -1570,79 +1794,71 @@ internal static class SystemWatcherProgram {
             string cached;
             if (ProcessLogoCache.TryGetValue(cacheKey, out cached)) return cached;
 
-            var candidates = new List<string>();
-            if (!string.IsNullOrEmpty(appId)) {
-                string[] parts = appId.Split(new[] { '!', '\\', '/', '.' }, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length > 0) candidates.Add(parts[parts.Length - 1]);
-                string cleaned = Regex.Replace(appId, "^electron\\.app\\.", "", RegexOptions.IgnoreCase);
-                if (cleaned.Length > 0) candidates.Add(cleaned);
-            }
-            if (!string.IsNullOrEmpty(appName) && appName != "Windows") {
-                candidates.Add(appName);
-                string noSpace = Regex.Replace(appName, "\\s+", "");
-                if (noSpace.Length > 0) candidates.Add(noSpace);
-                string low = appName.ToLowerInvariant().Trim();
-                if (low.Contains("visual studio code") || low.Contains("vscode")) candidates.Add("code");
-                else if (low.Contains("google chrome")) candidates.Add("chrome");
-                else if (low.Contains("microsoft edge")) candidates.Add("msedge");
-                else if (low.Contains("telegram")) candidates.Add("telegram");
-                else if (low.Contains("g-helper") || low.Contains("ghelper")) candidates.Add("ghelper");
-                else if (low.Contains("nvidia") || low.Contains("geforce")) {
-                    candidates.Add("nvidia overlay");
-                    candidates.Add("nvcontainer");
-                } else if (low.Contains("windows security") || low.Contains("defender")) {
-                    candidates.Add("securityhealthsystray");
-                }
-            }
+            var candidates = BuildGenericCandidates(appName, appId);
+            string dataUri = ResolveRegistryAumidLogo(appId, candidates);
 
-            string exePath = "";
-            var procs = Process.GetProcesses();
-            try {
-                var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                for (int c = 0; c < candidates.Count && exePath.Length == 0; c++) {
-                    string cand = candidates[c];
-                    if (string.IsNullOrEmpty(cand) || cand.Length < 2 || !unique.Add(cand)) continue;
-                    string lowCand = cand.ToLowerInvariant();
+            if (dataUri.Length == 0 && candidates.Count > 0) {
+                var scored = new List<KeyValuePair<int, string>>();
+                var procs = Process.GetProcesses();
+                try {
                     for (int p = 0; p < procs.Length; p++) {
                         try {
                             var proc = procs[p];
                             string pname = (proc.ProcessName ?? "").ToLowerInvariant();
+                            if (pname.Length == 0) continue;
                             string wtitle = "";
-                            if (pname != lowCand && !pname.Contains(lowCand)) {
-                                wtitle = (proc.MainWindowTitle ?? "").ToLowerInvariant();
-                                if (!wtitle.Contains(lowCand)) continue;
+                            try { wtitle = (proc.MainWindowTitle ?? "").ToLowerInvariant(); } catch { }
+                            int best = 0;
+                            for (int c = 0; c < candidates.Count; c++) {
+                                string lowCand = candidates[c].ToLowerInvariant();
+                                int boost = Math.Max(0, 30 - c * 5);
+                                if (pname == lowCand) {
+                                    best = Math.Max(best, 520 + boost);
+                                } else if (lowCand.Length >= 4 && pname.StartsWith(lowCand)) {
+                                    best = Math.Max(best, 320 + boost - Math.Min(80, pname.Length - lowCand.Length));
+                                } else if (lowCand.Length >= 4 && pname.Contains(lowCand)) {
+                                    best = Math.Max(best, 220 + boost - Math.Min(80, pname.Length - lowCand.Length));
+                                } else if (wtitle.Length > 0 && lowCand.Length >= 4 && wtitle.Contains(lowCand)) {
+                                    best = Math.Max(best, 120 + boost);
+                                }
                             }
+                            if (best <= 0) continue;
+                            if (wtitle.Length > 0) best += 25;
                             bool denied;
                             string path = WinWindowHelper.GetProcessImagePath((uint)proc.Id, out denied);
-                            if (!string.IsNullOrEmpty(path)) {
-                                exePath = path;
-                                break;
+                            if (!string.IsNullOrEmpty(path) && File.Exists(path)) {
+                                scored.Add(new KeyValuePair<int, string>(best, path));
                             }
                         } catch { }
                     }
-                }
-            } finally {
-                for (int p = 0; p < procs.Length; p++) {
-                    try { procs[p].Dispose(); } catch { }
-                }
-            }
-
-            string dataUri = "";
-            if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath)) {
-                try {
-                    using (var ico = Icon.ExtractAssociatedIcon(exePath)) {
-                        if (ico != null) {
-                            using (var bmp = ico.ToBitmap())
-                            using (var ms = new MemoryStream()) {
-                                bmp.Save(ms, ImageFormat.Png);
-                                byte[] bytes = ms.ToArray();
-                                if (bytes.Length > 0 && bytes.Length <= 524288) {
-                                    dataUri = "data:image/png;base64," + Convert.ToBase64String(bytes);
-                                }
-                            }
-                        }
+                } finally {
+                    for (int p = 0; p < procs.Length; p++) {
+                        try { procs[p].Dispose(); } catch { }
                     }
-                } catch { }
+                }
+
+                scored.Sort((a, b) => b.Key.CompareTo(a.Key));
+                var triedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < scored.Count && dataUri.Length == 0; i++) {
+                    string exePath = scored[i].Value;
+                    if (!triedPaths.Add(exePath)) continue;
+                    dataUri = ExtractRealIconDataUri(exePath);
+                    if (dataUri.Length > 0) break;
+
+                    // Helper/child process without an embedded icon: check same & parent directory for the main app executable.
+                    string dir = Path.GetDirectoryName(exePath);
+                    string sibExe = FindBestIconExeInDir(dir, candidates);
+                    if (sibExe.Length > 0 && triedPaths.Add(sibExe)) {
+                        dataUri = ExtractRealIconDataUri(sibExe);
+                        if (dataUri.Length > 0) break;
+                    }
+                    string parentDir = !string.IsNullOrEmpty(dir) ? Path.GetDirectoryName(dir) : "";
+                    string parentExe = FindBestIconExeInDir(parentDir, candidates);
+                    if (parentExe.Length > 0 && triedPaths.Add(parentExe)) {
+                        dataUri = ExtractRealIconDataUri(parentExe);
+                        if (dataUri.Length > 0) break;
+                    }
+                }
             }
 
             if (ProcessLogoCache.Count >= MAX_LOGO_CACHE && ProcessLogoOrder.Count > 0) {
@@ -1700,6 +1916,8 @@ internal static class SystemWatcherProgram {
             BedoPeekModule.Start(Emit);
         } else if (line == "peek-stop") {
             BedoPeekModule.Stop();
+        } else if (line == "mic-key") {
+            AsusMicOsd.OnMicKey();
         } else if (line == "osd-start") {
             BedoOsdSuppressorModule.Start(Emit);
         } else if (line == "osd-stop") {

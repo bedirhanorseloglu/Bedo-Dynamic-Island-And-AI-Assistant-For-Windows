@@ -17,19 +17,49 @@
 }
 
 /* ---------------------------------------------------------
-   1. GRID LAYOUT (2x2 Apple Bento Widgets)
+   1. GRID LAYOUT (Media and shortcuts)
    --------------------------------------------------------- */
 .home-grid-layout {
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1.4fr 1fr 1fr;
   grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "media focus bedo" "media schedule schedule";
+  container-type: size;
   gap: 8px;
   padding: 6px 2px 2px;
   box-sizing: border-box;
 }
 
+.bento-widget.bento-media {
+  grid-area: media;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.bento-media .bento-media-cover {
+  grid-column: 1 / -1;
+  width: min(53cqh, 75px);
+  height: min(53cqh, 75px);
+  border-radius: 15px;
+}
+.bento-media .bento-title { font-size: 15px; }
+.bento-media .bento-kicker, .bento-bedo .bento-widget-chevron { display: none; }
+.bento-focus { grid-area: focus; }
+.bento-focus .bento-kicker { color: #ffc97d; }
+.bento-bedo { grid-area: bedo; }
+.bento-schedule { grid-area: schedule; }
+.bento-schedule .bento-widget-chevron {
+  order: -1;
+  color: #ff958b;
+  width: 22px;
+  height: 22px;
+}
+.bento-schedule .bento-widget-inner {
+  border-inline-start: 2px solid currentColor;
+  padding-inline-start: 10px;
+}
 .bento-widget {
   position: relative;
   display: flex;
@@ -38,10 +68,10 @@
   gap: 10px;
   min-width: 0;
   min-height: 0;
-  padding: 10px 13px;
+  padding: 8px 12px;
   border-radius: 17px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: transparent;
+  border: 1px solid transparent;
   overflow: hidden;
   cursor: pointer;
   text-align: left;
@@ -58,16 +88,6 @@
 
 .bento-widget:active {
   transform: scale(0.985);
-}
-
-.bento-widget-bg-art {
-  position: absolute;
-  inset: -16px;
-  background-size: cover;
-  background-position: center;
-  filter: blur(22px) saturate(1.35);
-  opacity: 0.28;
-  pointer-events: none;
 }
 
 .bento-widget-inner {
@@ -130,7 +150,6 @@
   border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 .bento-media-cover.is-empty {
@@ -233,8 +252,10 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 14px;
-  padding: 6px 12px 4px;
+  container-type: size;
+  gap: 0;
+  border-radius: 20px;
+  padding: 4px;
   box-sizing: border-box;
 }
 
@@ -243,11 +264,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  padding: 8px 14px;
+  gap: 1.8cqw;
+  color: #f5f7fa;
+  font: inherit;
+  text-align: left;
+  border-radius: 16px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 4px 1.5cqw;
   cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
   min-width: 0;
@@ -263,9 +287,19 @@
   transform: scale(0.985);
 }
 
+.dial-side-card + .dial-side-card { position: relative; }
+.dial-side-card + .dial-side-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 66%;
+  width: 1px;
+  background: currentColor;
+  opacity: .13;
+}
 .analog-clock-face {
-  width: 104px;
-  height: 104px;
+  width: min(94cqh, 26cqw);
+  height: min(94cqh, 26cqw);
   flex-shrink: 0;
 }
 
@@ -279,13 +313,14 @@
 .analog-clock-digital {
   font-family: var(--font-family-ui);
   font-variant-numeric: tabular-nums;
-  font-size: 22px;
+  font-size: 5cqw;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.05;
   color: #ffffff;
 }
 
+.analog-clock-digital small { font-size: 11px; }
 .analog-clock-date {
   font-size: 10.5px;
   font-weight: 600;
@@ -296,8 +331,8 @@
 
 .smart-ring-wrap {
   position: relative;
-  width: 104px;
-  height: 104px;
+  width: min(84cqh, 22cqw);
+  height: min(84cqh, 22cqw);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -305,8 +340,8 @@
 }
 
 .smart-ring-svg {
-  width: 104px;
-  height: 104px;
+  width: min(84cqh, 22cqw);
+  height: min(84cqh, 22cqw);
   transform: rotate(-90deg);
 }
 
@@ -324,7 +359,7 @@
 .smart-ring-value {
   font-family: var(--font-family-ui);
   font-variant-numeric: tabular-nums;
-  font-size: 18px;
+  font-size: min(14cqh, 3.6cqw);
   font-weight: 700;
   letter-spacing: -0.025em;
   color: #ffffff;
@@ -367,8 +402,8 @@
 .smart-ring-pill-btn {
   margin-top: 4px;
   align-self: flex-start;
-  height: 24px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.1);
@@ -434,20 +469,52 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 6px 0 0;
+  container-type: size;
+  gap: 4px;
+  padding: 0;
   box-sizing: border-box;
 }
 
-.home-minimal-layout .hero-clock {
+.home-minimal-layout .hero-clock:not(.focus-size) {
+  font-size: min(var(--clock-base-size, 160px), 74cqh, 29cqw);
+  flex: 1;
+  min-height: 0;
   margin: 0;
   line-height: 0.92;
   align-items: center;
   justify-content: center;
 }
 
+.minimal-footer, .minimal-week {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.minimal-footer { width: 100%; }
+.minimal-week {
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  color: #f5f7fa;
+  gap: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font: 600 12px var(--font-family-ui);
+  font-variant-numeric: tabular-nums;
+}
+.minimal-week:hover { background: #92accc20; }
+.minimal-week strong { text-transform: uppercase; margin-right: 6px; letter-spacing: .06em; }
+.minimal-week span { width: 26px; line-height: 26px; opacity: .62; }
+.minimal-week [aria-current] {
+  border-radius: 50%;
+  background: #eef4ff;
+  color: #172234;
+  opacity: 1;
+}
 .minimal-status-pill {
-  max-width: 78%;
+  max-width: 40%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -490,6 +557,13 @@
 /* ---------------------------------------------------------
    4. CUSTOMIZE CAROUSEL POLISH
    --------------------------------------------------------- */
+:root .customize-carousel-view :is(.carousel-center-card, .carousel-side-card):has(
+  .home-grid-layout, .home-dial-layout, .home-minimal-layout
+) {
+  background: transparent;
+  box-shadow: none;
+}
+
 .carousel-card-preview-body {
   flex: 1;
   min-height: 0;
@@ -695,10 +769,12 @@
 /* ---------------------------------------------------------
    5. LIGHT THEME SUPPORT
    --------------------------------------------------------- */
-:root[data-theme="light"] .bento-widget,
-:root[data-theme="light"] .dial-side-card {
-  background: rgba(15, 23, 42, 0.045);
-  border-color: rgba(15, 23, 42, 0.09);
+:root[data-theme="light"] .minimal-week,
+:root[data-theme="light"] .dial-duration-pill,
+:root[data-theme="light"] .dial-side-card { color: #152133; }
+:root[data-theme="light"] .minimal-week [aria-current],
+:root[data-theme="light"] .dial-duration-pill.is-selected { background: #263d57; color: white; }
+:root[data-theme="light"] .bento-widget {
   color: #0f172a;
 }
 
@@ -746,4 +822,38 @@
 :root[data-theme="light"] .bento-media-cover.is-empty {
   background: rgba(15, 23, 42, 0.08);
   color: rgba(15, 23, 42, 0.5);
+}
+
+@container (max-width: 510px) {
+  .bento-widget { gap: 6px; padding-inline: 8px; }
+  .bento-big-num { font-size: 17px; }
+  .dial-duration-pill { min-width: 24px; padding: 0 4px; }
+  .minimal-week { gap: 1px; }
+  .minimal-status-pill { max-width: 33%; }
+}
+
+@keyframes home-surface-enter {
+  from { opacity: 0; transform: translateY(5px) scale(.986); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.home-view, .carousel-center-card) :is(.bento-widget, .dial-side-card, .minimal-footer) {
+    animation: home-surface-enter 300ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+  :is(.home-view, .carousel-center-card) :is(.bento-focus, .dial-side-card:last-child) { animation-delay: 35ms; }
+  :is(.home-view, .carousel-center-card) .bento-bedo { animation-delay: 60ms; }
+  :is(.home-view, .carousel-center-card) .bento-schedule { animation-delay: 85ms; }
+  :is(.smart-ring-svg, .bento-focus-ring-svg) circle:last-child {
+    transition: stroke-dashoffset 380ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .minimal-week, .smart-ring-pill-btn { transition: background 160ms, transform 160ms; }
+  .minimal-week:active, .smart-ring-pill-btn:active { transform: scale(.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.home-grid-layout, .home-dial-layout, .home-minimal-layout) * {
+    transition: none;
+    animation: none;
+  }
 }

@@ -629,8 +629,8 @@ TOOL_DECLARATIONS = [
         "name": "local_rag_query",
         "description": (
             "Kullanıcının Masaüstü, Belgeler veya İndirilenler klasörlerindeki yerel PDF, DOCX, Markdown, metin ve kod "
-            "belgeleri içinde hibrit (Dense Vektör + BM25 + Cross-Encoder Reranking) RAG araması yapar; yerel kaynak "
-            "yetersizse otomatik web yedeklemesiyle doğrulanmış kaynaklı yanıt döner."
+            "belgeleri içinde arama yapar. Belirli bir belgeye veya yalnızca yerel kaynaklara ilişkin "
+            "sorularda kullan. Web araması yapmaz."
         ),
         "parameters": {
             "type": "OBJECT",

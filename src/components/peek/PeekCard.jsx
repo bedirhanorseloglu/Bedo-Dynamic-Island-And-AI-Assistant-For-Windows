@@ -1,267 +1,120 @@
 import React from 'react';
+import { ArrowRightLeft, Check, Clock, Coins, Copy, Equal, Link2, Play, Ruler, Timer } from 'lucide-react';
 import {
-  ArrowRightLeft,
-  Check,
-  Clock,
-  Copy,
-  Link2,
-  Play,
-  Timer,
-} from 'lucide-react';
-import {
-  buildMinimalSubtitle,
-  computePeekDimensions,
-  isIconOnlyAction,
-  isTurkishLang,
-  parseTitleSegments,
+  buildMinimalSubtitle, computePeekDimensions, isIconOnlyAction, isTurkishLang, parseTitleSegments,
 } from '../../peek/peekLayout.mjs';
+import LinkPeek from './LinkPeek.jsx';
 import './peek-card.css';
 
 export { computePeekDimensions };
 
-const CURRENCY_GLYPHS = {
-  USD: '$',
-  EUR: '€',
-  GBP: '£',
-  TRY: '₺',
-  JPY: '¥',
-  CHF: 'Fr',
-};
+const icons = { currency: ArrowRightLeft, gold: Coins, unit: Ruler, time: Clock, duration: Timer, url: Link2 };
 
-const PEEK_KIND_ACCENTS = {
-  math: '167, 139, 250',
-  currency: '52, 211, 153',
-  gold: '245, 196, 81',
-  unit: '56, 189, 248',
-  time: '96, 165, 250',
-  duration: '192, 132, 252',
-  url: '45, 212, 191',
-};
-
-function renderAnchor(data, isColor, accentHex) {
-  const kind = String(data.kind || 'math');
-
-  if (isColor) {
-    return (
-      <span
-        className="peek-color-orb"
-        style={{ backgroundColor: accentHex }}
-        title={accentHex}
-        aria-hidden="true"
-      />
-    );
-  }
-
-  if (kind === 'currency') {
-    const code = String(data.meta?.sourceCode || '').toUpperCase();
-    const glyph = CURRENCY_GLYPHS[code] || code.slice(0, 2) || '¤';
-    return (
-      <span className="peek-orb-anchor is-currency" aria-hidden="true">
-        {glyph}
-      </span>
-    );
-  }
-
-  if (kind === 'gold') {
-    return (
-      <span className="peek-orb-anchor is-gold" aria-hidden="true">
-        Au
-      </span>
-    );
-  }
-
-  if (kind === 'math') {
-    return (
-      <span className="peek-orb-anchor is-math" aria-hidden="true">
-        =
-      </span>
-    );
-  }
-
-  if (kind === 'unit') {
-    return (
-      <span className="peek-orb-anchor is-unit" aria-hidden="true">
-        <ArrowRightLeft size={13.5} strokeWidth={2.1} />
-      </span>
-    );
-  }
-
-  if (kind === 'time') {
-    return (
-      <span className="peek-orb-anchor is-time" aria-hidden="true">
-        <Clock size={13.5} strokeWidth={2.1} />
-      </span>
-    );
-  }
-
-  if (kind === 'duration') {
-    return (
-      <span className="peek-orb-anchor is-duration" aria-hidden="true">
-        <Timer size={13.5} strokeWidth={2.1} />
-      </span>
-    );
-  }
-
-  if (kind === 'url') {
-    return (
-      <span className="peek-orb-anchor is-url" aria-hidden="true">
-        <Link2 size={13.5} strokeWidth={2.1} />
-      </span>
-    );
-  }
-
+function PeekSymbol({ data }) {
+  const Icon = icons[data.kind] || Equal;
   return (
-    <span className="peek-orb-anchor" aria-hidden="true">
-      •
+    <span className="peek-symbol" aria-hidden="true">
+      <svg className="peek-countdown" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="17" pathLength="1" />
+      </svg>
+      {data.kind === 'color'
+        ? <span className="peek-swatch" style={{ backgroundColor: data.accentHex || data.title }} />
+        : <Icon size={18} strokeWidth={1.9} />}
     </span>
   );
 }
 
-export default function PeekCard({
-  data,
-  lang = 'tr',
-  totalMs = 4500,
-  isPaused = false,
-  copiedActionId = null,
-  onHoverChange,
-  onAction,
-  onDismiss,
-}) {
-  if (!data) {
-    return null;
-  }
+function PeekDivider() {
+  return <span className="peek-divider" aria-hidden="true" />;
+}
 
-  const isTr = isTurkishLang(lang);
-  const kind = String(data.kind || 'math');
-  const isColor = kind === 'color';
-  const actions = Array.isArray(data.actions) ? data.actions.slice(0, 3) : [];
-  const safeTotalMs = Number.isFinite(Number(totalMs)) && Number(totalMs) > 0 ? Number(totalMs) : 4500;
-  const accentRgb = isColor
-    ? data.accentRgb || '10, 132, 255'
-    : PEEK_KIND_ACCENTS[kind] || '110, 142, 185';
-  const accentHex = isColor ? data.accentHex || '#0A84FF' : '#ffffff';
-
-  const cardStyle = {
-    '--peek-total-ms': `${safeTotalMs}ms`,
-    '--peek-card-rgb': accentRgb,
-    '--peek-card-hex': accentHex,
-  };
-
-  const countdownKey = `${data.id || kind}-${data.triggerTimestamp || data.nonce || safeTotalMs}`;
-  const subtitle = buildMinimalSubtitle(data, isTr);
-  const segments = parseTitleSegments(data.title, kind, isTr);
-  const isMulti = segments.length > 1;
-  const useSegmented = actions.length > 1;
-
+function PeekValue({ data, isTr, subtitle }) {
+  if (data.kind === 'url') return <LinkPeek data={data} summary={subtitle} />;
+  const parts = parseTitleSegments(data.title, data.kind, isTr);
+  const primaryFirst = data.kind === 'color' || data.kind === 'duration';
   return (
-    <div
-      className={`peek-card is-kind-${kind} ${isColor ? 'is-color-kind' : ''} ${isPaused ? 'is-paused' : ''}`}
-      style={cardStyle}
-      role="region"
-      aria-label={data.title || 'Contextual Peek'}
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        onDismiss?.();
-      }}
-    >
-      <div className="peek-specular-top" aria-hidden="true" />
-      {isColor ? <div className="peek-color-bloom" aria-hidden="true" /> : null}
-
-      <div className="peek-card-anchor">
-        {renderAnchor(data, isColor, accentHex)}
-      </div>
-
-      <div className="peek-card-body">
-        <div className={`peek-card-title ${isMulti ? 'is-multi' : ''}`} title={data.title}>
-          {segments.map((seg, idx) => (
-            <React.Fragment key={idx}>
-              {idx > 0 ? <span className="peek-title-sep" aria-hidden="true">·</span> : null}
-              <span className="peek-title-segment">
-                {seg.prefix ? <span className="peek-title-prefix">{seg.prefix}</span> : null}
-                <span className="peek-title-head">{seg.head}</span>
-                {seg.decimal ? <span className="peek-title-decimal">{seg.decimal}</span> : null}
-                {seg.tail ? <span className="peek-title-unit">{seg.tail}</span> : null}
-              </span>
+    <div className={primaryFirst ? 'peek-body primary-first' : 'peek-body'}>
+      {subtitle && (
+        <div className="peek-detail" title={subtitle.replaceAll(' · ', ', ')}>
+          {subtitle.split(' · ').map((text, index) => (
+            <React.Fragment key={index}>
+              {index > 0 && <PeekDivider />}
+              {text}
             </React.Fragment>
           ))}
         </div>
-        {subtitle ? (
-          <div className="peek-card-subtitle" title={subtitle}>
-            {subtitle}
-          </div>
-        ) : null}
+      )}
+      <div className={parts.length > 1 ? 'peek-result dual' : 'peek-result'} title={data.title?.replaceAll(' · ', ', ')}>
+        {parts.map(({ prefix, head, decimal, tail }, index) => (
+          <React.Fragment key={index}>
+            {index > 0 && <PeekDivider />}
+            {prefix && <span className="peek-unit">{prefix}</span>}
+            {head}{decimal}
+            {tail && <span className="peek-unit"> {tail}</span>}
+          </React.Fragment>
+        ))}
       </div>
+    </div>
+  );
+}
 
-      {actions.length > 0 ? (
-        <div className={`peek-card-actions ${useSegmented ? 'is-segmented' : ''}`}>
-          {actions.map((action) => {
-            const isCopied = Boolean(copiedActionId && copiedActionId === action.id);
-            const isFocusAction = action.id === 'start-focus';
-            const iconOnly = isIconOnlyAction(action, actions.length);
-            const label = isTr
-              ? action.labelTr || action.labelEn || 'Kopyala'
-              : action.labelEn || action.labelTr || 'Copy';
-            const tooltip = isTr
-              ? action.tooltipTr || label
-              : action.tooltipEn || label;
+function PeekActions({ actions, copiedActionId, data, isTr, onAction }) {
+  const done = isTr ? 'Kopyalandı' : 'Copied';
+  const copy = isTr ? 'Kopyala' : 'Copy';
+  return (
+    <div className="peek-actions">
+      {actions.map(action => {
+        const copied = copiedActionId === action.id;
+        const focus = action.id === 'start-focus';
+        const iconOnly = isIconOnlyAction(action, actions.length) && data.kind !== 'url';
+        const label = (isTr ? action.labelTr : action.labelEn) || action.label || copy;
+        const tooltip = (isTr ? action.tooltipTr : action.tooltipEn)
+          || (actions.length > 1 ? (isTr ? label + ' kopyala' : 'Copy ' + label) : label);
+        return (
+          <button key={action.id} type="button" data-copied={copied}
+            aria-label={tooltip} title={copied ? done : tooltip}
+            onMouseDown={event => event.stopPropagation()}
+            onClick={event => {
+              event.stopPropagation();
+              onAction?.(action, data);
+            }}>
+            <span className="peek-action-content">
+              {focus && <Play size={10} fill="currentColor" />}
+              {iconOnly ? <Copy size={15} /> : data.kind === 'url' ? copy : label}
+            </span>
+            {copied && <Check className="peek-check" size={16} strokeWidth={2.5} />}
+          </button>
+        );
+      })}
+      <span role="status" className="peek-status">{copiedActionId ? done : ''}</span>
+    </div>
+  );
+}
 
-            if (iconOnly) {
-              return (
-                <button
-                  key={action.id}
-                  type="button"
-                  className={`peek-copy-orb ${isCopied ? 'is-copied' : ''}`}
-                  title={isCopied ? (isTr ? 'Kopyalandı' : 'Copied') : tooltip}
-                  aria-label={tooltip}
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onAction?.(action, data);
-                  }}
-                >
-                  {isCopied ? (
-                    <Check size={14} strokeWidth={2.5} />
-                  ) : (
-                    <Copy size={13} strokeWidth={1.95} />
-                  )}
-                </button>
-              );
-            }
+export default function PeekCard({
+  data, lang = 'tr', totalMs = 4500, isPaused = false, copiedActionId = null,
+  onHoverChange, onAction, onDismiss,
+}) {
+  if (!data) return null;
+  const isTr = isTurkishLang(lang);
+  const subtitle = buildMinimalSubtitle(data, isTr);
+  const actions = Array.isArray(data.actions) ? data.actions.slice(0, 3) : [];
+  const duration = Number(totalMs);
+  const key = [data.id || data.title, data.triggerTimestamp || data.nonce].join('-');
 
-            return (
-              <button
-                key={action.id}
-                type="button"
-                className={`peek-seg-btn ${isFocusAction ? 'is-primary' : ''} ${isCopied ? 'is-copied' : ''}`}
-                title={
-                  action.value && tooltip !== label
-                    ? `${tooltip} (${action.value})`
-                    : action.value || tooltip
-                }
-                aria-label={tooltip}
-                onMouseDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onAction?.(action, data);
-                }}
-              >
-                {isCopied ? (
-                  <Check size={11} strokeWidth={2.6} />
-                ) : isFocusAction ? (
-                  <Play size={10} strokeWidth={2.5} fill="currentColor" />
-                ) : null}
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      <div className="peek-whisper-track" aria-hidden="true">
-        <div key={countdownKey} className="peek-whisper-bar" />
-      </div>
+  return (
+    <div className={`peek-card is-kind-${data.kind}${isPaused ? ' is-paused' : ''}`}
+      style={{ '--peek-total-ms': `${Number.isFinite(duration) && duration > 0 ? duration : 4500}ms` }}
+      role="region" aria-label={data.title?.replaceAll(' · ', ', ')}
+      onMouseEnter={() => onHoverChange?.(true)}
+      onMouseLeave={() => onHoverChange?.(false)}
+      onContextMenu={event => {
+        event.preventDefault();
+        onDismiss?.();
+      }}>
+      <PeekSymbol key={'symbol-' + key} data={data} />
+      <PeekValue key={key} data={data} subtitle={subtitle} isTr={isTr} />
+      {actions.length > 0 && <PeekActions {...{ actions, copiedActionId, data, isTr, onAction }} />}
     </div>
   );
 }

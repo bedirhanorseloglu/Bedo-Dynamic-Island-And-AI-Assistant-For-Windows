@@ -40,29 +40,26 @@ test('parseLocalizedNumber handles Turkish, US, integer grouping, and invalid in
   assert.equal(parseLocalizedNumber(NaN), null);
 });
 
-test('createFxService fetches primary sources (exchangerate.fun + truncgil v4) on cold cache and caches for 1 hour', async () => {
+test('createFxService fetches primary sources (tcmb.gov.tr + truncgil v4) on cold cache and caches for 5 minutes', async () => {
   const { dir, cacheFilePath } = makeTempCachePath();
   let now = new Date('2026-12-20T14:00:00').getTime();
   let fetchCalls = 0;
 
   const fetchImpl = async (url) => {
     fetchCalls += 1;
-    if (url.includes('exchangerate.fun')) {
-      return jsonResponse({
-        base: 'TRY',
-        rates: {
-          TRY: 1,
-          USD: 1 / 35.12,
-          EUR: 1 / 36.85,
-          GBP: 1 / 44.10,
-        },
-      });
+    if (url.includes('tcmb.gov.tr')) {
+      return { ok: true, text: async () => '<Tarih_Date Tarih="20.12.2026">' +
+        '<Currency CurrencyCode="USD"><Unit>1</Unit><ForexSelling>35.12</ForexSelling></Currency>' +
+        '<Currency CurrencyCode="EUR"><Unit>1</Unit><ForexSelling>36.85</ForexSelling></Currency>' +
+        '<Currency CurrencyCode="JPY"><Unit>100</Unit><ForexSelling>21.42</ForexSelling></Currency></Tarih_Date>' };
     }
     if (url.includes('truncgil.com/v4/today.json')) {
       return jsonResponse({
+        Update_Date: '2026-12-20 12:00:00',
         GRA: { Selling: '3045.50', Buying: '3030.00' },
         CEYREKALTIN: { Selling: 4980, Buying: 4900 },
         YARIMALTIN: { Selling: 9960, Buying: 9800 },
+        CUMHURIYETALTINI: { Selling: 20000 },
         TAMALTIN: { Selling: 19920, Buying: 19600 },
         ONS: { Selling: 2650, Buying: 2648 },
       });
@@ -79,6 +76,7 @@ test('createFxService fetches primary sources (exchangerate.fun + truncgil v4) o
 
     const first = await svc.getFxRates();
     assert.ok(first);
+    assert.ok(Math.abs(first.ratesToTry.JPY - 0.2142) < 1e-10);
     assert.equal(first.base, 'TRY');
     assert.notEqual(first.stale, true);
     assert.match(first.updatedAtLabel, /^\d{2}:\d{2}$/);
@@ -92,18 +90,18 @@ test('createFxService fetches primary sources (exchangerate.fun + truncgil v4) o
     const callsAfterFirst = fetchCalls;
     assert.ok(callsAfterFirst >= 2);
 
-    // Repeated calls within 1-hour TTL must make ZERO network requests
-    now += 30 * 60 * 1000;
+    // Repeated calls within 5-minute TTL must make ZERO network requests
+    now += 2 * 60 * 1000;
     const second = await svc.getFxRates();
     assert.ok(second);
     assert.equal(fetchCalls, callsAfterFirst);
 
-    now += 29 * 60 * 1000;
+    now += 2 * 60 * 1000;
     const third = await svc.getFxRates();
     assert.ok(third);
     assert.equal(fetchCalls, callsAfterFirst);
 
-    // Once TTL (60m) expires, next getFxRates() refreshes automatically
+    // Once TTL (5m) expires, next getFxRates() refreshes automatically
     now += 2 * 60 * 1000;
     const fourth = await svc.getFxRates();
     assert.ok(fourth);
@@ -121,12 +119,12 @@ test('createFxService supports truncgil v3 Turkish schema and deduplicates concu
 
   const fetchImpl = async (url) => {
     await new Promise((r) => setTimeout(r, 15));
-    if (url.includes('exchangerate.fun')) {
+    if (url.includes('tcmb.gov.tr')) {
       exchangeCalls += 1;
-      return jsonResponse({
-        base: 'TRY',
-        rates: { TRY: 1, USD: 1 / 35.0, EUR: 1 / 37.0 },
-      });
+      return { ok: true, text: async () => '<Tarih_Date Tarih="20.12.2026">' +
+        '<Currency CurrencyCode="USD"><Unit>1</Unit><ForexSelling>35.12</ForexSelling></Currency>' +
+        '<Currency CurrencyCode="EUR"><Unit>1</Unit><ForexSelling>36.85</ForexSelling></Currency>' +
+        '<Currency CurrencyCode="JPY"><Unit>100</Unit><ForexSelling>21.42</ForexSelling></Currency></Tarih_Date>' };
     }
     if (url.includes('truncgil.com/v4/today.json')) {
       return jsonResponse({}, 503);
@@ -134,6 +132,7 @@ test('createFxService supports truncgil v3 Turkish schema and deduplicates concu
     if (url.includes('truncgil.com/today.json')) {
       truncgilCalls += 1;
       return jsonResponse({
+        Update_Date: '2026-12-20 12:00:00',
         'gram-altin': { Satış: '3.045,50', Alış: '3.020,00' },
         'ceyrek-altin': { Satış: '4.980,00', Alış: '4.910,00' },
         'yarim-altin': { Satış: '9.960,00', Alış: '9.820,00' },
@@ -162,23 +161,23 @@ test('createFxService supports truncgil v3 Turkish schema and deduplicates concu
   }
 });
 
-test('createFxService falls back to frankfurter.dev when exchangerate.fun fails or returns invalid base, and open.er-api.com when frankfurter fails', async () => {
+test('createFxService falls back to frankfurter.dev when tcmb.gov.tr fails or returns invalid base, and open.er-api.com when frankfurter fails', async () => {
   const { dir, cacheFilePath } = makeTempCachePath();
   let now = new Date('2026-12-20T16:00:00').getTime();
   let scenario = 'invalid-base-use-frankfurter';
 
   const fetchImpl = async (url) => {
-    if (url.includes('exchangerate.fun')) {
+    if (url.includes('tcmb.gov.tr')) {
       if (scenario === 'invalid-base-use-frankfurter') {
         // Invalid base must be rejected rather than inverted
         return jsonResponse({ base: 'EUR', rates: { TRY: 36.85, USD: 1.05 } });
       }
-      throw new Error('exchangerate.fun down');
+      throw new Error('tcmb.gov.tr down');
     }
     if (url.includes('api.frankfurter.dev')) {
       if (scenario === 'invalid-base-use-frankfurter') {
         return jsonResponse({
-          base: 'TRY',
+          date: '2026-12-20', base: 'TRY',
           rates: { USD: 1 / 35.25, EUR: 1 / 36.90 },
         });
       }
@@ -186,7 +185,7 @@ test('createFxService falls back to frankfurter.dev when exchangerate.fun fails 
     }
     if (url.includes('open.er-api.com/v6/latest/USD')) {
       return jsonResponse({
-        result: 'success',
+        time_last_update_unix: now / 1000, result: 'success',
         base_code: 'USD',
         rates: { USD: 1, TRY: 35.5, EUR: 0.95 },
       });
@@ -244,9 +243,9 @@ test('createFxService returns stale disk cache with stale: true on total failure
     fs.writeFileSync(
       staleCache,
       JSON.stringify({
-        fetchedAt: now - 3 * 60 * 60 * 1000,
+        schema: 2, fetchedAt: now - 3 * 60 * 60 * 1000,
         updatedAtLabel: '15:00',
-        source: 'exchangerate.fun+truncgil',
+        source: 'tcmb.gov.tr+truncgil',
         base: 'TRY',
         ratesToTry: { TRY: 1, USD: 35.12 },
         goldToTry: { GRAM_ALTIN: 3045.5 },
@@ -268,4 +267,19 @@ test('createFxService returns stale disk cache with stale: true on total failure
     fs.rmSync(emptyDir, { recursive: true, force: true });
     fs.rmSync(staleDir, { recursive: true, force: true });
   }
+});
+
+test('stale retail feed falls back to a verified XAU/USD quote, never a coin estimate', async () => {
+  let now = Date.parse('2026-12-20T15:00:00Z');
+  const service = createFxService({ nowFn: () => now, fetchImpl: async url => {
+    if (url.includes('truncgil')) return jsonResponse({ Update_Date: '2026-11-01 12:00:00', GRA: { Selling: 1 } });
+    if (url.includes('gold-api')) return jsonResponse({ symbol: 'XAU', currency: 'USD', price: 3000, updatedAt: new Date(now).toISOString() });
+    if (url.includes('frankfurter')) return jsonResponse({ date: '2026-12-20', base: 'TRY', rates: { USD: '0.025', EUR: '0.020' } });
+    return jsonResponse({}, 500);
+  } });
+  const result = await service.getFxRates();
+  assert.deepEqual(result.goldToTry, { ONS_USD: 3000 });
+  assert.equal(result.ratesToTry.USD, 40);
+  now += 31000;
+  assert.equal((await service.getFxRates()).fetchedAt, now);
 });

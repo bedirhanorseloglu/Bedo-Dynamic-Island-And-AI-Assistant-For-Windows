@@ -1,0 +1,23 @@
+.robo-eyes-wrap .agent-activity {
+  position: absolute;
+  right: -12px;
+  top: 50%;
+  margin-top: -5px;
+  z-index: 5;
+  color: var(--twocode-robo-glow, #a9c8ff);
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .robo-eyes-wrap .agent-activity {
+  color: #1758b8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-activity {
+    animation: agent-activity-pulse 1.4s ease-in-out 2;
+  }
+}
+
+@keyframes agent-activity-pulse {
+  50% { opacity: .55; transform: translateX(1px); }
+}

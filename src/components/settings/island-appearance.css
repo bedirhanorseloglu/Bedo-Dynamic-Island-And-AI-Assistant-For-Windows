@@ -1,0 +1,86 @@
+.island-appearance {
+  --ia-ink: #f5f7fc;
+  --ia-muted: #b7bfcc;
+  --ia-line: #ffffff18;
+  --ia-fill: #ffffff0a;
+  --ia-active: #ffffff20;
+  color: var(--ia-ink);
+  gap: 16px;
+  container: island-settings / inline-size;
+}
+:root[data-theme="light"] .island-appearance {
+  --ia-ink: #122138;
+  --ia-muted: #47576b;
+  --ia-line: #0c1f3e1c;
+  --ia-fill: #1635570b;
+  --ia-active: #fffd;
+}
+.island-review {
+  border-radius: 21px;
+  overflow: hidden;
+  border: 1px solid var(--ia-line);
+  background: var(--ia-fill);
+}
+.island-review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.island-window {
+  height: 88px;
+  overflow: hidden;
+  border-top: 1px solid var(--ia-line);
+}
+.island-window.is-open, .island-sample { height: clamp(200px, 45cqi, 346px); }
+.island-sample .ris-stage { min-height: 0; border-radius: 0; }
+.island-sample .ris-scale-anchor { flex-shrink: 0; }
+.island-sample .ris-topbar-battery { color: var(--ia-ink); }
+.island-choices {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  gap: 2px;
+  background: var(--ia-fill);
+  border: 1px solid var(--ia-line);
+  border-radius: 13px;
+}
+.island-choices button {
+  border-radius: 10px;
+  border: 1px solid transparent;
+  color: var(--ia-muted);
+  background: transparent;
+  font: 550 12px var(--font-family-ui);
+  padding: 6px 12px;
+  cursor: pointer;
+  flex: 1 0 auto;
+}
+.island-choices button:hover { color: var(--ia-ink); background: var(--ia-fill); }
+.island-choices button[aria-pressed=true] {
+  color: var(--ia-ink);
+  background: var(--ia-active);
+  border-color: var(--ia-line);
+  box-shadow: 0 2px 5px #0001;
+}
+.island-choices button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.island-appearance > .island-choices button { padding-block: 9px; font-size: 13px; }
+.island-options .slider-with-val { font-variant-numeric: tabular-nums; }
+@container island-settings (max-width: 570px) {
+  .island-options .settings-row:has(.island-choices, .slider-with-val, .bedo-theme-segmented) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-block: 12px;
+  }
+  .island-options .island-choices { width: 100%; }
+  .island-choices button { padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .island-window { transition: height 280ms cubic-bezier(.22,1,.36,1); }
+  .island-choices button { transition: background 160ms ease, color 160ms ease; }
+  .island-options { animation: island-options-in 190ms ease-out; }
+}
+@keyframes island-options-in {
+  from { opacity: 0; transform: translateY(4px); }
+}

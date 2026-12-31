@@ -228,14 +228,9 @@
   content: '✦';
 }
 
-.robo-eyes-wrap.reaction-notification .robo-eye,
 .robo-eyes-wrap.reaction-agent-approval .robo-eye {
   --robo-eye-color: #ffd479;
   animation: roboReactionAlert 460ms ease-out 1;
-}
-
-.robo-eyes-wrap.reaction-notification .robo-mood-spark::before {
-  content: '!';
 }
 
 .robo-eyes-wrap.reaction-agent-approval .robo-mood-spark::before {
@@ -1068,9 +1063,9 @@
   flex: 1 1 auto;
   min-height: 0;
   padding: 13px 16px;
-  border-color: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, calc(.12 * var(--glass-density, 1)));
   border-radius: 16px;
-  background: linear-gradient(145deg, rgba(19, 19, 23, .94), rgba(10, 10, 12, .96));
+  background: linear-gradient(145deg, rgba(19, 19, 23, calc(.94 * var(--glass-density, 1))), rgba(10, 10, 12, calc(.96 * var(--glass-density, 1))));
 }
 
 .notch-morph-shell.state-expanded.mode-robo .robo-answer-header {
@@ -1360,24 +1355,24 @@
   --shell-border-tint: var(--notif-accent-rgb, 110, 142, 185);
   background:
     radial-gradient(ellipse 86% 52% at 50% 110%,
-      rgba(var(--notif-accent-rgb, 110, 142, 185), 0.24) 0%,
-      rgba(var(--notif-accent-rgb, 110, 142, 185), 0.08) 48%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.24 * var(--glass-density, 1))) 0%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.08 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, 0.44);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 5px rgba(var(--notif-accent-rgb, 110, 142, 185), 0.2),
-    0 12px 28px rgba(0, 0, 0, 0.30);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
+    inset 0 -1px 5px rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.2 * var(--glass-density, 1))),
+    0 12px 28px rgba(0, 0, 0, calc(0.30 * var(--glass-density, 1)));
 }
 
 .notch-morph-shell.state-notif-toast:hover {
   border: none;
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 7px rgba(var(--notif-accent-rgb, 110, 142, 185), 0.3),
-    0 12px 30px rgba(0, 0, 0, 0.34);
+    inset 0 -1px 0 rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1))),
+    inset 0 -1px 7px rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.3 * var(--glass-density, 1))),
+    0 12px 30px rgba(0, 0, 0, calc(0.34 * var(--glass-density, 1)));
 }
 
 .layer-notif-toast {
@@ -1610,15 +1605,15 @@
   align-items: center;
   justify-content: center;
   padding: 5px 11px;
-  background: rgba(18, 18, 24, 0.86);
-  backdrop-filter: blur(10px) saturate(130%);
-  -webkit-backdrop-filter: blur(10px) saturate(130%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(18, 18, 24, calc(0.86 * var(--glass-density, 1)));
+  backdrop-filter: blur(calc(10px * var(--glass-density, 1))) saturate(130%);
+  -webkit-backdrop-filter: blur(calc(10px * var(--glass-density, 1))) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, calc(0.13 * var(--glass-density, 1)));
   border-radius: 8.5px;
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.6),
-    0 3px 10px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    0 12px 32px rgba(0, 0, 0, calc(0.6 * var(--glass-density, 1))),
+    0 3px 10px rgba(0, 0, 0, calc(0.35 * var(--glass-density, 1))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.22 * var(--glass-density, 1)));
   color: #f5f5f7;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   font-size: 11.5px;
@@ -1638,7 +1633,7 @@
   transform: translateX(-50%);
   border-width: 4.5px 4.5px 0 4.5px;
   border-style: solid;
-  border-color: rgba(22, 22, 28, 0.9) transparent transparent transparent;
+  border-color: rgba(22, 22, 28, calc(0.9 * var(--glass-density, 1))) transparent transparent transparent;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
 }
 
@@ -1650,7 +1645,7 @@
   transform: translateX(-50%);
   border-width: 0 4.5px 4.5px 4.5px;
   border-style: solid;
-  border-color: transparent transparent rgba(22, 22, 28, 0.9) transparent;
+  border-color: transparent transparent rgba(22, 22, 28, calc(0.9 * var(--glass-density, 1))) transparent;
   filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.2));
 }
 
@@ -1912,200 +1907,8 @@
 
 
 /* =========================================================================
-   PERFORMANCE MONITOR TAB (Task Manager Style - Minimal & Animated)
-   ========================================================================= */
-.perf-tab-view {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 0;
-}
-
-.perf-grid {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.perf-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 2px;
-  padding: 8px 12px 7px;
-  /* Concentric with expanded shell (24px outer radius - 10px bottom inset = 14px) */
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.perf-card:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.perf-card.is-clickable {
-  cursor: pointer;
-}
-
-.perf-card.is-clickable:active {
-  transform: scale(0.985);
-}
-
-.perf-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 1px;
-}
-
-.perf-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.perf-cpu .perf-label  { color: #7dd3fc; }
-.perf-ram .perf-label  { color: #c4b5fd; }
-.perf-gpu .perf-label  { color: #f9a8d4; }
-.perf-dgpu .perf-label { color: #fdba74; }
-.perf-dgpu.is-eco .perf-label { color: rgba(255, 255, 255, 0.45); }
-.perf-dgpu.is-eco .perf-value { color: rgba(255, 255, 255, 0.48); font-size: 15px; }
-
-.perf-sub {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.56);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-.perf-temp.is-temp-warm {
-  color: #fbbf24;
-  font-weight: 600;
-}
-
-.perf-temp.is-temp-hot {
-  color: #fb7185;
-  font-weight: 600;
-}
-
-.perf-value {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.1;
-  color: #ffffff;
-  margin-bottom: 2px;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-.perf-net-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #ecfdf5;
-  margin: 4px 0 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-.perf-net-icon {
-  color: #34d399;
-  flex-shrink: 0;
-}
-
-.perf-net-sep {
-  color: rgba(255, 255, 255, 0.35);
-}
-
-.perf-sparkline-wrap {
-  position: relative;
-  width: 100%;
-  height: 28px;
-  padding-right: 3px;
-}
-
-.perf-sparkline-wrap.is-muted {
-  opacity: 0.42;
-}
-
-.perf-sparkline {
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: visible;
-}
-
-.perf-spark-guide {
-  stroke: rgba(255, 255, 255, 0.08);
-}
-
-.perf-live-dot {
-  position: absolute;
-  right: 0;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  transform: translate(0, -50%);
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, currentColor 24%, transparent),
-              0 0 8px color-mix(in srgb, currentColor 65%, transparent);
-  pointer-events: none;
-  transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-
-/* =========================================================================
    MINIMAL ANIMATED APPLICATION NOTIFICATION TOAST
    ========================================================================= */
-.layer-notif-toast.is-visible .notif-toast-hero {
-  animation: notifHeroPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.layer-notif-toast.is-visible .notif-kinetic-title {
-  animation: notifTextSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
-}
-
-.layer-notif-toast.is-visible .notif-kinetic-sub {
-  animation: notifTextSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.09s both;
-}
-
-.notif-toast-sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
-  transform: translateX(-100%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.layer-notif-toast.is-visible .notif-toast-sheen {
-  animation: notifEntrySheen 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.08s 1 forwards;
-}
-
-@keyframes notifEntrySheen {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(120%);
-  }
-}
-
 .notif-kinetic-body {
   position: relative;
   z-index: 1;
@@ -2149,28 +1952,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-@keyframes notifHeroPop {
-  from {
-    opacity: 0;
-    transform: scale(0.76);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes notifTextSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 /* =========================================================================

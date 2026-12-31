@@ -1,0 +1,79 @@
+.sc-page .ag-heading small {
+  margin-left: 7px;
+  color: var(--ag-muted);
+  font-size: 13px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.sc-page .ag-heading button:disabled { cursor: default; }
+.sc-item, .sc-preference, .sc-tools, .sc-picker form, .sc-feedback, .sc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-item, .sc-preference { padding: 0 16px; min-height: 52px; }
+.sc-item + .sc-item, .sc-preference + .sc-preference { border-top: 1px solid var(--ag-line); }
+.sc-preference, .sc-tools { justify-content: space-between; }
+.sc-page :is(.sc-item,.sc-tools,.sc-presets,form,.sc-feedback) button, .sc-page .sc-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 530;
+  padding: 8px;
+  border: 0;
+  border-radius: 11px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.sc-page .sc-item button { color: var(--ag-muted); }
+.sc-page .sc-item .sc-launch { flex: 1; min-width: 0; gap: 12px; justify-content: start; padding: 11px 0; color: inherit; }
+.sc-page strong { font-size: 14px; font-weight: 550; }
+.sc-launch strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-launch > svg:last-child { opacity: .45; flex: none; }
+.sc-page .sc-empty {
+  width: 100%; padding: 32px 12px; gap: 12px; flex-direction: column;
+  border: 1px dashed color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 20px; background: var(--ag-fill);
+}
+.sc-item:hover, .sc-page .sc-empty:hover, .sc-page .sc-item button:not(.sc-launch):enabled:hover,
+.sc-page .sc-tools button:hover, .sc-page .sc-presets button:enabled:hover { background: var(--ag-fill); }
+.sc-page .sc-item .sc-remove:hover { color: #ff625a; }
+.sc-page :is(.sc-item,.sc-presets,form) button:disabled { opacity: .32; cursor: default; }
+.sc-page .sc-feedback { margin: 10px 5px; color: var(--ag-muted); font-size: 13px; overflow-wrap: anywhere; }
+.sc-page .sc-feedback button { background: var(--ag-fill); flex: none; }
+.sc-picker { padding: 15px; margin-bottom: 14px; }
+.sc-tools, .sc-picker form { flex-wrap: wrap; }
+.sc-tabs { background: var(--ag-line); padding: 3px; gap: 2px; border-radius: 14px; }
+.sc-page .sc-tools button { padding: 7px 11px; }
+.sc-page .sc-tools button[aria-pressed=true] { background: #ffffff25; box-shadow: 0 1px 4px #0002; }
+:root[data-theme=light] .sc-tools button[aria-pressed=true] { background: white; }
+.sc-presets { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); margin: 14px 0; }
+.sc-page .sc-presets button { flex-direction: column; position: relative; font-size: 12px; padding: 11px 0; }
+.sc-presets button > svg:last-child:not(:first-child) { position: absolute; top: 6px; right: 10%; }
+.sc-picker form input {
+  min-width: 100px; flex: 1; padding: 10px 12px; border-radius: 12px;
+  background: var(--ag-fill); border: 1px solid var(--ag-line); color: inherit; font-size: 13px;
+}
+.sc-picker form input::placeholder { color: var(--ag-muted); }
+.sc-picker form input:nth-child(2) { flex: 2; }
+.sc-page form button { background: var(--ag-line); padding-inline: 14px; }
+.sc-picker p { font-size: 13px; margin: 9px 0 0; color: var(--ag-muted); }
+.sc-page .sc-picker .ai-lg-card { background: none; padding: 0; box-shadow: none; border: 0; margin-top: 16px; backdrop-filter: none; }
+.sc-picker .apps-lg-installed-scroll { max-height: min(34vh,290px); }
+.sc-picker .apps-lg-installed-grid { grid-template-columns: repeat(auto-fit,minmax(min(174px,100%),1fr)); }
+.sc-picker .apps-lg-installed-tools { flex: 1; }
+.sc-picker .apps-lg-installed-search { flex: 1; min-width: 0; }
+@container (max-width: 500px) {
+  .sc-presets { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .sc-item { gap: 1px; padding: 0 8px; }
+  .sc-page .sc-tools button { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sc-picker, .sc-feedback { animation: sc-appear .2s ease-out; }
+  .sc-item, .sc-page button:not(.settings-switch) { transition: background .18s ease, color .18s ease; }
+  @keyframes sc-appear { from { opacity: 0; transform: translateY(-4px); } }
+}

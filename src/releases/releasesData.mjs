@@ -1,24 +1,9 @@
 /**
  * Single source of truth for Bedo "What's New" release showcases.
- * Keep copy ultra-concise (Apple style: 2-5 word title, 1 short sentence).
+ * Apple keynote / product-page voice: warm, crisp, human, zero semicolons,
+ * and separate scannable `howTo` steps whenever a highlight covers multiple features.
  *
- * Supported visual presets:
- * - 'live-lyrics-tab-jump'
- * - 'control-center-clock-apps'
- * - 'notes-canvas-peek'
- * - 'native-memory-efficiency'
- * - 'operator-agent'
- * - 'contextual-peek'
- * - 'music-studio-layouts'
- * - 'wardrobe-modes'
- * - 'liquid-glass-light'
- * - 'zero-fps-efficiency'
- * - 'island-yield'
- * - 'island-only-banners'
- * - 'chat-studio'
- * - 'ambient-hud'
- * - 'game-turbo'
- * - 'agent-bridge'
+ * See previewCatalog.mjs for the supported visual presets.
  */
 export const RELEASES = [
   {
@@ -34,13 +19,18 @@ export const RELEASES = [
           en: 'Live Lyrics & Instant Tab Jump',
         },
         subtitle: {
-          tr: 'Müzikte eşzamanlı şarkı sözleri, pürüzsüz kapak geçişleri ve tek tıkla çalan tarayıcı sekmesine geçiş.',
-          en: 'Time-synced lyrics, fluid cover transitions, and one-tap jumps straight to the playing browser tab.',
+          tr: 'Şarkı sözleri ritme tam oturur, albüm kapağı akışkan geçer, çalan sekme tek dokunuş uzağındadır.',
+          en: 'Lyrics move in step with the music, cover art flows effortlessly, and the playing tab is one tap away.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'İncele', en: 'Explore' },
+        howTo: {
+          tr: [
+            'Müzik çalarken Ada’da Müzik sekmesini açın, sözler şarkıyla birlikte aksın.',
+            'Kapak görseline veya kaynak etiketine dokunarak doğrudan çalan tarayıcı sekmesine geçin.',
+          ],
+          en: [
+            'Open the Music tab in the Island while a song plays to follow lyrics in real time.',
+            'Tap the cover art or source badge to jump straight to the playing browser tab.',
+          ],
         },
       },
       {
@@ -51,13 +41,20 @@ export const RELEASES = [
           en: 'Control Center, Clock & All Apps',
         },
         subtitle: {
-          tr: 'Yeni Denetim Merkezi, Windows ses/parlaklık pop-up gizleyici, saat özelleştirici ve Tüm Uygulamalar menüsü.',
-          en: 'New Control Center, clean HUD without Windows pop-ups, Clock studio, and All Apps launcher.',
+          tr: 'Hızlı denetimler, kişiselleştirilebilir saat ve tüm uygulamalarınız artık tek çatı altında.',
+          en: 'Quick controls, a customizable clock, and every app you use, brought together in one place.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'Ayarla', en: 'Configure' },
+        howTo: {
+          tr: [
+            'Üst çubuktaki Denetim Merkezi simgesiyle ses, parlaklık ve sistem araçlarına anında ulaşın.',
+            'Ana Ekran’daki saate tıklayarak yazı tipini, boyutunu ve rengini kendinize göre ayarlayın.',
+            'Alt çubuktaki + simgesiyle Tüm Uygulamalar menüsünü açıp aradığınız programı tek tıkla başlatın.',
+          ],
+          en: [
+            'Tap Control Center in the top bar for instant access to volume, brightness, and system toggles.',
+            'Click the Home clock to personalize its font, size, and color.',
+            'Tap + in the dock to open All Apps and launch anything in one click.',
+          ],
         },
       },
       {
@@ -68,13 +65,20 @@ export const RELEASES = [
           en: 'Notes Canvas, Depth Stack & Peek',
         },
         subtitle: {
-          tr: 'Yapay zekâ destekli Liquid Glass Notlar, Bedo’dan açılan derinlikli bildirim yığını ve yenilenen Peek kartları.',
-          en: 'AI-powered Liquid Glass Notes, Bedo-origin depth notification stack, and redesigned Contextual Peek.',
+          tr: 'Düşünceleriniz için ferah bir not alanı, Bedo’nun altından süzülen bildirimler ve yenilenen Peek.',
+          en: 'A calm canvas for your thoughts, layered alerts flowing from Bedo, and a sharper Peek.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'Keşfet', en: 'Discover' },
+        howTo: {
+          tr: [
+            'Alt çubuktan Notlar sekmesini açın, yazın, görsel veya dosya bırakıp yapay zekâ ile özetleyin.',
+            'Gelen bildirimler Bedo’nun altından derinlikli yığın halinde açılır, tek dokunuşla genişler.',
+            'Metin veya sayı seçtiğinizde yenilenen Peek kartı sonucu anında Ada’da gösterir.',
+          ],
+          en: [
+            'Open Notes from the dock to write, drop images or files, and summarize with AI.',
+            'Incoming notifications stack with depth right beneath Bedo and expand in one tap.',
+            'Highlight text or values anywhere to see instant results on the redesigned Peek card.',
+          ],
         },
       },
       {
@@ -85,13 +89,20 @@ export const RELEASES = [
           en: 'Compact Focus & Lighter Engine',
         },
         subtitle: {
-          tr: 'Yeni yerel izleyici, çok daha düşük bellek kullanımı, kompakt Odak çubuğu ve rafine takvim deneyimi.',
-          en: 'New native engine, dramatically lower memory use, compact Focus bar, and refined Calendar.',
+          tr: 'Göz yormayan kompakt odak çubuğu, yenilenen takvim ve arka planda çok daha hafif bir Bedo.',
+          en: 'A distraction-free compact Focus bar, a calmer Calendar, and a remarkably lighter Bedo.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'gameopt',
-          label: { tr: 'Gör', en: 'View' },
+        howTo: {
+          tr: [
+            'Odak sekmesinde zamanlayıcıyı başlatıp Ada’yı kapatın, kalan süre kompakt çubukta sessizce aksın.',
+            'Alt çubuktan Takvim sekmesine geçerek günün planını sade bir görünümde takip edin.',
+            'Daha düşük bellek kullanımı hiçbir ayar gerektirmeden arka planda otomatik çalışır.',
+          ],
+          en: [
+            'Start a Focus timer and collapse the Island to keep your countdown quietly visible.',
+            'Open Calendar from the dock for a clean, effortless view of your day.',
+            'Lower memory usage works automatically in the background with nothing to configure.',
+          ],
         },
       },
     ],
@@ -105,17 +116,22 @@ export const RELEASES = [
         id: 'operator-agent',
         preset: 'operator-agent',
         title: {
-          tr: 'Bedo Operator ve Hibrit RAG',
-          en: 'Bedo Operator & Hybrid RAG',
+          tr: 'Bedo Operator ve Akıllı Araştırma',
+          en: 'Bedo Operator & Smart Research',
         },
         subtitle: {
-          tr: 'Ekranda adımları canlı yürüten otonom masaüstü ajanı, anlık yönlendirme ve yeni nesil yerel + web RAG motoru.',
-          en: 'Autonomous desktop agent with live screen cursor, mid-task steering, and next-gen local + web RAG.',
+          tr: 'Ekrandaki işleri sizinle birlikte adım adım yürüten Bedo ve anında kaynak bulan yeni hafıza.',
+          en: 'Bedo works right alongside you on screen, backed by instant local and web knowledge.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'bedochat',
-          label: { tr: 'Aç', en: 'Open' },
+        howTo: {
+          tr: [
+            'Ada’da Bedo sekmesini açıp yapmasını istediğiniz görevi yazın veya sesle söyleyin.',
+            'Bedo adımları canlı olarak uygularken dilediğiniz anda araya girip yönlendirin.',
+          ],
+          en: [
+            'Open the Bedo tab in the Island and type or speak what you want done.',
+            'Steer Bedo mid-task anytime as it completes each step live on screen.',
+          ],
         },
       },
       {
@@ -126,13 +142,20 @@ export const RELEASES = [
           en: 'Contextual Peek & Gestures',
         },
         subtitle: {
-          tr: 'Seçilen döviz, altın, birim, renk, saat ve linkler anında Ada’da; sağ tıkla tek hamlede gizleme ve mini çubuk.',
-          en: 'Instant Island cards for selected FX, gold, units, colors, time, and URLs — plus right-click tuck and mini-bar.',
+          tr: 'Seçtiğiniz döviz, altın, birim, renk ve bağlantılar anında Ada’da belirir.',
+          en: 'Currencies, gold, units, colors, and links appear in the Island the moment you highlight them.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'Ayarla', en: 'Configure' },
+        howTo: {
+          tr: [
+            'Herhangi bir uygulamada döviz (ör. $100), gram altın, birim, renk kodu veya bağlantı seçin.',
+            'Çeviri ve önizleme kartı başka hiçbir şeye basmadan anında Ada’da açılır.',
+            'Ada’ya sağ tıklayarak tek hamlede kenara gizleyebilir veya mini çubuğa geçebilirsiniz.',
+          ],
+          en: [
+            'Highlight any currency (e.g. $100), unit, color code, or link in any app.',
+            'The live conversion or preview card appears instantly in the Island.',
+            'Right-click the Island anytime to tuck it away or switch to the mini bar.',
+          ],
         },
       },
       {
@@ -143,13 +166,20 @@ export const RELEASES = [
           en: 'Music, Mirror, Focus & Layouts',
         },
         subtitle: {
-          tr: 'Ortam ışıklı Apple Music, halka ışıklı Mirror Studio, hassas Odak cetveli ve 4 farklı Ana Ekran düzeni.',
-          en: 'Ambient-glow Apple Music, Ring Light Mirror Studio, tactile Focus ruler, and 4 Home Layouts.',
+          tr: 'Ortam ışıklı Müzik, halka ışıklı Ayna, hassas Odak cetveli ve 4 farklı Ana Ekran düzeni.',
+          en: 'Ambient-glow Music, Ring Light Mirror, a tactile Focus ruler, and four Home layouts.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'İncele', en: 'Explore' },
+        howTo: {
+          tr: [
+            'Alt çubuktan Müzik sekmesine geçip albüm kapağıyla uyumlanan ortam ışığını deneyimleyin.',
+            'Ayna sekmesinde halka ışığını açarak toplantı öncesi tek tıkla kendinizi kontrol edin.',
+            'Odak sekmesinde hassas cetveli sürükleyerek süreyi tam istediğiniz dakikaya ayarlayın.',
+          ],
+          en: [
+            'Open Music from the dock to enjoy ambient lighting tuned to your album art.',
+            'Switch to Mirror and toggle the ring light for a quick check before calls.',
+            'Drag the precision ruler in Focus to dial in your exact session length.',
+          ],
         },
       },
       {
@@ -160,13 +190,23 @@ export const RELEASES = [
           en: 'Wardrobe, Holidays & Smart Modes',
         },
         subtitle: {
-          tr: '1:1 yeniden tasarlanan Gardırop, ülkenize özel bayram kıyafetleri, Odak/Toplantı/Oyun modları ve ekran uyumlu ölçekleme.',
-          en: 'Redesigned 1:1 Wardrobe with country holiday outfits, Focus/Meeting/Game modes, and screen-aware Island scaling.',
+          tr: 'Yenilenen Gardırop, ülkenize özel bayram kıyafetleri ve anlık Odak, Toplantı, Oyun modları.',
+          en: 'A redesigned Wardrobe with local holiday outfits, plus Focus, Meeting, and Game modes.',
+        },
+        howTo: {
+          tr: [
+            'Gardırop’tan Bedo’ya yeni kıyafetler deneyin veya ülkenize özel bayram görünümünü açın.',
+            'Ada’nın üst çubuğundaki mod simgesinden tek dokunuşla Odak, Toplantı veya Oyun moduna geçin.',
+          ],
+          en: [
+            'Try new outfits in Wardrobe or turn on automatic holiday styles for your country.',
+            'Tap the mode button in the Island top bar to switch between Focus, Meeting, and Game.',
+          ],
         },
         action: {
           type: 'navigate',
           tab: 'wardrobe',
-          label: { tr: 'Dene', en: 'Try it' },
+          label: { tr: 'Gardırobu Aç', en: 'Open Wardrobe' },
         },
       },
     ],
@@ -184,30 +224,43 @@ export const RELEASES = [
           en: 'Liquid Glass Light Theme',
         },
         subtitle: {
-          tr: 'Ayarlanabilir saydamlıkla hem Ada hem Ayarlar için berrak açık görünüm.',
-          en: 'A translucent light look with adjustable opacity for Island and Settings.',
+          tr: 'Ayarlanabilir saydamlıkla hem Ada hem Ayarlar için berrak, ferah bir açık görünüm.',
+          en: 'A crisp, translucent light look with adjustable opacity for both Island and Settings.',
+        },
+        howTo: {
+          tr: [
+            'Sol alttaki güneş/ay düğmesiyle Açık ve Koyu tema arasında anında geçiş yapın.',
+            'Saydamlık düzeyini Ayarlar > Genel bölümünden çalışma ortamınıza göre ince ayarlayın.',
+          ],
+          en: [
+            'Tap the sun or moon button at the bottom left to switch between Light and Dark themes.',
+            'Fine-tune glass opacity anytime under Settings > General.',
+          ],
         },
         action: {
           type: 'navigate',
           tab: 'general',
-          label: { tr: 'Dene', en: 'Try it' },
+          label: { tr: 'Genel Ayarlar', en: 'General Settings' },
         },
       },
       {
         id: 'zero-fps-efficiency',
         preset: 'zero-fps-efficiency',
         title: {
-          tr: '0-FPS Boşta Verimlilik',
-          en: 'Zero-FPS Idle Efficiency',
+          tr: 'Sıfır Tüketimli Boşta Verimlilik',
+          en: 'Zero-Idle Efficiency',
         },
         subtitle: {
-          tr: 'iGPU önceliği, uyuyan harici GPU ve sessiz arka planla daha uzun pil.',
-          en: 'iGPU preference, sleeping dGPU, and zero idle redraws for longer battery.',
+          tr: 'Siz dokunmadığınızda tamamen sessizleşen akıllı grafik yönetimiyle daha uzun pil ömrü.',
+          en: 'Smart graphics efficiency that rests completely when idle for noticeably longer battery life.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'gameopt',
-          label: { tr: 'İncele', en: 'View' },
+        howTo: {
+          tr: [
+            'Hiçbir ayar gerektirmez. Bedo boştayken otomatik olarak uykuya geçer ve pilinizi korur.',
+          ],
+          en: [
+            'Nothing to set up. Bedo automatically rests when idle to preserve your battery.',
+          ],
         },
       },
       {
@@ -218,13 +271,16 @@ export const RELEASES = [
           en: 'Smart Tab Yield',
         },
         subtitle: {
-          tr: 'Tarayıcı sekmelerine yaklaşırken Ada zarifçe çekilir; tıklamalar kesintisiz geçer.',
-          en: 'The Island yields as you reach for browser tabs, letting clicks pass straight through.',
+          tr: 'Tarayıcı sekmelerine yaklaşırken Ada zarifçe kenara çekilir, tıklamalarınız kesintisiz geçer.',
+          en: 'The Island glides aside as you reach for browser tabs so every click lands effortlessly.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'Ayarla', en: 'Configure' },
+        howTo: {
+          tr: [
+            'Tarayıcıda üst sekmelere doğru ilerlemeniz yeterli. Ada imlecinizi fark edip otomatik yol verir.',
+          ],
+          en: [
+            'Simply move your cursor toward your browser tabs. The Island senses it and glides out of the way.',
+          ],
         },
       },
     ],
@@ -242,13 +298,23 @@ export const RELEASES = [
           en: 'Island-Only Alerts',
         },
         subtitle: {
-          tr: 'Windows bildirim başlıklarını tek dokunuşla gizleyin; çakışma olmasın.',
-          en: 'Hide duplicate Windows notification banners in one tap.',
+          tr: 'Çift bildirim karmaşasına son. Tüm uyarılar yalnızca Ada’da sade biçimde görünür.',
+          en: 'No more duplicate pop-ups. Every alert arrives cleanly in the Island alone.',
+        },
+        howTo: {
+          tr: [
+            'Bildirim Ayarları’ndan Windows bildirim başlıklarını gizlemeyi açın.',
+            'Artık gelen tüm bildirimler yalnızca Ada’da zarifçe görünür.',
+          ],
+          en: [
+            'Turn on hiding Windows banners in Notification Settings.',
+            'From then on, all incoming alerts appear cleanly in the Island alone.',
+          ],
         },
         action: {
           type: 'navigate',
           tab: 'notifications',
-          label: { tr: 'Ayarla', en: 'Configure' },
+          label: { tr: 'Bildirim Ayarları', en: 'Notification Settings' },
         },
       },
       {
@@ -259,13 +325,18 @@ export const RELEASES = [
           en: 'Chat Studio & Memory',
         },
         subtitle: {
-          tr: 'Çoklu oturum, canlı web araştırması ve sizi hatırlayan hafıza.',
-          en: 'Multi-session threads, live web research, and lasting memory.',
+          tr: 'Çoklu sohbet oturumları, canlı web araştırması ve sizi gerçekten tanıyan bir hafıza.',
+          en: 'Multiple conversation threads, live web research, and memory that truly remembers you.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'bedochat',
-          label: { tr: 'Aç', en: 'Open' },
+        howTo: {
+          tr: [
+            'Ada’da Bedo sekmesini açıp yeni bir sohbet başlatın veya eski konuşmalarınıza geri dönün.',
+            'Paylaştığınız tercihler ve bilgiler sonraki sohbetlerde otomatik hatırlanır.',
+          ],
+          en: [
+            'Open the Bedo tab in the Island to start a new thread or return to earlier chats.',
+            'Preferences and details you share are remembered naturally across conversations.',
+          ],
         },
       },
       {
@@ -276,13 +347,18 @@ export const RELEASES = [
           en: 'Live Battery ETA & Ambient HUD',
         },
         subtitle: {
-          tr: 'Kalan kullanım tahmini ve çalan müziğin rengine bürünen ses çubuğu.',
-          en: 'Remaining battery estimate and music-tinted volume HUD.',
+          tr: 'Kalan pil süresi tahmini ve çalan müziğin rengine bürünen zarif ses ve parlaklık çubuğu.',
+          en: 'Remaining battery time at a glance and a volume bar tinted to the music you are playing.',
         },
-        action: {
-          type: 'navigate',
-          tab: 'island',
-          label: { tr: 'İncele', en: 'View' },
+        howTo: {
+          tr: [
+            'Klavyeden ses veya parlaklık tuşlarına basın, müziğinize uyumlu HUD anında belirsin.',
+            'Ada’daki pil göstergesine bakarak kalan kullanım sürenizi anlık takip edin.',
+          ],
+          en: [
+            'Press your volume or brightness keys to see the music-tinted HUD appear.',
+            'Glance at the battery indicator in the Island to see your estimated time remaining.',
+          ],
         },
       },
     ],
@@ -300,13 +376,23 @@ export const RELEASES = [
           en: 'Smart Game Mode',
         },
         subtitle: {
-          tr: 'Tam ekranda sıfır FPS kaybı, çıkınca anında dönüş.',
-          en: 'Zero FPS drop in fullscreen, instant restore on exit.',
+          tr: 'Tam ekranda oyuna sıfır müdahale, oyundan çıktığınızda Ada’ya anında dönüş.',
+          en: 'Zero interruption in fullscreen games, and an instant return the moment you exit.',
+        },
+        howTo: {
+          tr: [
+            'Tam ekran bir oyun açtığınızda otomatik devreye girer.',
+            'Hangi detayların gizleneceğini Oyun Optimizasyonu sayfasından dilediğiniz gibi seçin.',
+          ],
+          en: [
+            'Activates automatically whenever you launch a fullscreen game.',
+            'Choose what stays quiet or hidden in Game Optimization.',
+          ],
         },
         action: {
           type: 'navigate',
           tab: 'gameopt',
-          label: { tr: 'İncele', en: 'View' },
+          label: { tr: 'Oyun Optimizasyonu', en: 'Game Optimization' },
         },
       },
       {
@@ -317,13 +403,23 @@ export const RELEASES = [
           en: 'Live Agent Bridge',
         },
         subtitle: {
-          tr: 'Claude, Codex ve Antigravity durumları doğrudan Ada’da.',
-          en: 'Claude, Codex, and Antigravity status right in the Island.',
+          tr: 'Claude, Codex ve Antigravity görevlerinin canlı akışı doğrudan Ada’da.',
+          en: 'Follow live progress from Claude, Codex, and Antigravity right in the Island.',
+        },
+        howTo: {
+          tr: [
+            'Ajan Bağlantıları sayfasından kullandığınız yapay zekâ araçlarını bağlayın.',
+            'Çalışan görevlerin ilerlemesini pencere değiştirmeden doğrudan Ada’dan izleyin.',
+          ],
+          en: [
+            'Connect your coding tools from the Agent Connections page.',
+            'Track running tasks directly in the Island without switching windows.',
+          ],
         },
         action: {
           type: 'navigate',
           tab: 'connections',
-          label: { tr: 'Bağla', en: 'Connect' },
+          label: { tr: 'Ajan Bağlantıları', en: 'Agent Connections' },
         },
       },
     ],

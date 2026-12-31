@@ -231,7 +231,7 @@ test('CSS and React integration guard against hidden-layer RAF and pseudo-elemen
     'BedoStage must only receive documentVisible=true when islandMode is expanded'
   );
   assert.ok(
-    stageSrc.includes("documentVisible && (auraMode === 'speaking' || auraMode === 'thinking')"),
-    'BedoStage motion repeat:Infinity must be gated on documentVisible'
+    !/repeat:\s*Infinity/.test(stageSrc) && /<BedoVoiceFace\b[^>]*active=\{documentVisible\}/.test(stageSrc),
+    'BedoStage must gate the voice face on visibility and avoid perpetual orb movement'
   );
 });

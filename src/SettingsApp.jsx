@@ -1,11 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import RealAppIcon from './RealAppIcon';
-import {
-  MAX_DOCK_SHORTCUTS,
-  clampDockShortcuts,
-} from './dock/dockShortcutsPolicy.mjs';
-import NotificationText from './NotificationText';
+import SettingsClock from './components/settings/SettingsClock.jsx';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import Welcome from './components/onboarding/Welcome';
+import SettingsHome from './components/settings/SettingsHome';
+import PersonalizationPage from './components/wardrobe/PersonalizationPage';
 import RoboMarkdown from './RoboMarkdown';
 import {
   Home,
@@ -18,7 +15,6 @@ import {
   ListFilter,
   LayoutGrid,
   Bot,
-  Shirt,
   User,
   SlidersHorizontal,
   Bell,
@@ -28,10 +24,6 @@ import {
   Heart,
   Sun,
   Check,
-  Calendar,
-  Flame,
-  ChevronRight,
-  Hand,
   ExternalLink,
   Play,
   Search,
@@ -59,8 +51,9 @@ import {
   Zap,
 } from 'lucide-react';
 import './settings.css';
+import { useSettingsMotion } from './components/settings/useSettingsMotion';
 import './components/settings-stability/settings-compositor-stability.css';
-import { playRoboSound, playNotifSound } from './sounds';
+import { playNotifSound } from './sounds';
 import {
   applyTypographyTokens,
   CLOCK_FONT_OPTIONS,
@@ -78,13 +71,12 @@ import { LanguageProvider, createTranslator, getLocale, languageLabel, normalize
 import { RELEASES } from './releases/releasesData.mjs';
 import { hasUnseenRelease, resolveActiveRelease } from './releases/releaseState.mjs';
 import WhatsNewModal, { WhatsNewPage } from './components/whats-new/WhatsNewModal';
+import SidebarBrandHeader from './components/settings-brand/SidebarBrandHeader';
+import SidebarFooterCard from './components/settings-brand/SidebarFooterCard';
 import { applyThemeToDocument, readStoredTheme } from './theme/theme';
-import { resolveIslandPreviewFill, resolveShellBgOpacity } from './theme/themeState.mjs';
+import { normalizeSeeThrough, resolveGlassStyle } from './theme/themeState.mjs';
 import WardrobeView from './components/wardrobe/WardrobeView.jsx';
-import { BedoWardrobeAvatar } from './components/wardrobe/OutfitVector.jsx';
-import { resolveEffectiveOutfit } from './wardrobe/holidayCatalog.mjs';
-import ThemeSelector, { SidebarThemeToggleButton } from './components/theme/ThemeSelector';
-import BedoLogoMark from './components/BedoLogoMark';
+import { SidebarThemeToggleButton } from './components/theme/ThemeSelector';
 import GameOptimizationPage from './components/settings/GameOptimizationPage';
 import AppsPage from './components/settings/AppsPage';
 import BedoChatPage from './components/settings/BedoChatPage';
@@ -96,12 +88,10 @@ import NotificationsPage from './components/settings/NotificationsPage';
 import TypographyPage from './components/settings/TypographyPage';
 import GeneralPage from './components/settings/GeneralPage';
 import {
-  ProviderSymbol,
   DEFAULT_SETTINGS,
   PAGE_HEADERS,
   NOTIFICATION_ITEMS,
   BODY_COLOR_HEX,
-  RoboCrownAvatar,
 } from './components/settings/SettingsShared';
 
 export default function SettingsApp() {
@@ -113,6 +103,7 @@ export default function SettingsApp() {
     } catch {}
     return 'home';
   });
+  const pageMotionRefs = useSettingsMotion(activePage);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(1);
@@ -128,7 +119,6 @@ export default function SettingsApp() {
   });
   const [now, setNow] = useState(new Date());
   const [fgCustomDraft, setFgCustomDraft] = useState('');
-  const [fgSavedFeedback, setFgSavedFeedback] = useState(false);
   const [fgStats, setFgStats] = useState(() => {
     try {
       const todayKey = new Date().toISOString().slice(0, 10);
@@ -145,7 +135,6 @@ export default function SettingsApp() {
 
   const [installedApps, setInstalledApps] = useState([]);
   const [installedAppsLoading, setInstalledAppsLoading] = useState(false);
-  const [installedAppsQuery, setInstalledAppsQuery] = useState('');
   const [fgAppQuery, setFgAppQuery] = useState('');
   const [pythonBootstrap, setPythonBootstrap] = useState({ state: 'idle', detail: '' });
   const [gameModeLive, setGameModeLive] = useState(false);
@@ -196,24 +185,19 @@ export default function SettingsApp() {
   const [ghelperMessage, setGhelperMessage] = useState('');
 
   // Inputs for Apps page
-  const [newAppName, setNewAppName] = useState('');
-  const [newAppUrl, setNewAppUrl] = useState('');
   const [activitySearch, setActivitySearch] = useState('');
   const [pageSearch, setPageSearch] = useState('');
-  const [roboNameDraft, setRoboNameDraft] = useState('Robo');
+  useEffect(() => { setPageSearch(''); }, [activePage]);
+  const [roboNameDraft, setRoboNameDraft] = useState('Bedo');
   const [selectedNotifItem, setSelectedNotifItem] = useState('Claude is done');
   const [accountEmail, setAccountEmail] = useState('');
   const [accountPass, setAccountPass] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
-  const [showKeyClaude, setShowKeyClaude] = useState(false);
-  const [showKeyCodex, setShowKeyCodex] = useState(false);
-  const [showKeyGemini, setShowKeyGemini] = useState(false);
   const [keyVerify, setKeyVerify] = useState({});
   const [bedoChatHistory, setBedoChatHistory] = useState([]);
   const [selectedChatSessionId, setSelectedChatSessionId] = useState(null);
   const [isNewChatDraft, setIsNewChatDraft] = useState(false);
-  const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatHistorySearch, setChatHistorySearch] = useState('');
   const [chatHistoryFilter, setChatHistoryFilter] = useState('all');
   const [chatComposerText, setChatComposerText] = useState('');
@@ -271,11 +255,6 @@ export default function SettingsApp() {
   const [appVersion, setAppVersion] = useState('');
   const [whatsNewModalRelease, setWhatsNewModalRelease] = useState(null);
   const autoOpenedWhatsNewRef = useRef(false);
-  const [previewingVoice, setPreviewingVoice] = useState('');
-  const [voicePreviewError, setVoicePreviewError] = useState('');
-  const [activeTestEmotion, setActiveTestEmotion] = useState('');
-  const voiceAudioRef = useRef(null);
-  const voicePreviewCacheRef = useRef(new Map());
 
   useEffect(() => {
     const tick = () => {
@@ -342,7 +321,7 @@ export default function SettingsApp() {
         const normalized = { ...saved, language: languageLabel(saved.language || 'en') };
         setSettings((prev) => ({ ...prev, ...normalized }));
         try { localStorage.setItem('twocode_lang', normalizeLanguage(normalized.language)); } catch {}
-        if (saved.roboName) setRoboNameDraft(saved.roboName);
+        if (saved.roboName) setRoboNameDraft(saved.roboName === 'Robo' ? 'Bedo' : saved.roboName);
       }
       setSettingsLoaded(true);
     }).catch(() => setSettingsLoaded(true));
@@ -350,7 +329,16 @@ export default function SettingsApp() {
     const unsubSettings = window.twocode.onSettingsUpdated?.((updated) => {
       if (updated && typeof updated === 'object') {
         const normalized = updated.language ? { ...updated, language: languageLabel(updated.language) } : updated;
-        setSettings((prev) => ({ ...prev, ...normalized }));
+        setSettings((prev) => {
+          let changed = false;
+          for (const key of Object.keys(normalized)) {
+            if (prev[key] !== normalized[key]) {
+              changed = true;
+              break;
+            }
+          }
+          return changed ? { ...prev, ...normalized } : prev;
+        });
         if (normalized.language) {
           try { localStorage.setItem('twocode_lang', normalizeLanguage(normalized.language)); } catch {}
         }
@@ -582,24 +570,29 @@ export default function SettingsApp() {
   const connectAgentTools = async () => {
     setAgentIntegrationBusy(true);
     setAgentIntegrationMessage('');
-    const result = await window.twocode?.connectAgentIntegrations?.();
-    if (result?.ok) {
-      const st = result.status || {};
-      setAgentIntegration(st);
-      const anyInstalled = Boolean(st.codexInstalled || st.antigravityInstalled || st.claudeInstalled);
-      if (!anyInstalled) {
-        setAgentIntegrationMessage(
-          langCode === 'tr'
-            ? 'Bu bilgisayarda kurulu Codex, Antigravity veya Claude Code bulunamadı.'
-            : 'No installed Codex, Antigravity, or Claude Code found on this PC.'
-        );
+    try {
+      const result = await window.twocode?.connectAgentIntegrations?.();
+      if (result?.ok) {
+        const st = result.status || {};
+        setAgentIntegration(st);
+        const anyInstalled = Boolean(st.codexInstalled || st.antigravityInstalled || st.claudeInstalled);
+        if (!anyInstalled) {
+          setAgentIntegrationMessage(
+            langCode === 'tr'
+              ? 'Bu bilgisayarda kurulu Codex, Antigravity veya Claude Code bulunamadı.'
+              : 'No installed Codex, Antigravity, or Claude Code found on this PC.'
+          );
+        } else {
+          setAgentIntegrationMessage(t('settings.agents.installSuccess'));
+        }
       } else {
-        setAgentIntegrationMessage(t('settings.agents.installSuccess'));
+        setAgentIntegrationMessage(result?.error || t('settings.agents.installError'));
       }
-    } else {
-      setAgentIntegrationMessage(result?.error || t('settings.agents.installError'));
+    } catch {
+      setAgentIntegrationMessage(t('settings.agents.installError'));
+    } finally {
+      setAgentIntegrationBusy(false);
     }
-    setAgentIntegrationBusy(false);
   };
 
   const testAgentTool = async (agent) => {
@@ -700,18 +693,6 @@ export default function SettingsApp() {
     }
   };
 
-  const formatTimeHHMM = (d) => {
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
-  };
-
-  const formatDateTop = (d) => {
-    const wd = d.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '').toUpperCase();
-    const mo = d.toLocaleDateString(locale, { month: 'short' }).replace('.', '').toUpperCase();
-    return `${wd} ${String(d.getDate()).padStart(2, '0')} ${mo}`;
-  };
-
   const greetingTimeOfDay = useMemo(() => {
     const h = now.getHours();
     if (h < 6 || h >= 22) return t('settings.greeting.night');
@@ -720,127 +701,6 @@ export default function SettingsApp() {
     return t('settings.greeting.evening');
   }, [now, t]);
 
-  const handleAddApp = async () => {
-    const current = settings.apps || [];
-    if (current.length >= MAX_DOCK_SHORTCUTS) return;
-    const name = newAppName.trim();
-    const url = newAppUrl.trim();
-    if (!name || !url) return;
-    const isLocal = /^[a-zA-Z]:\\/i.test(url) || /\.(exe|lnk)$/i.test(url);
-    const formattedUrl =
-      isLocal || /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    const lower = name.toLowerCase();
-
-    let type = 'app';
-    let iconUrl = '';
-
-    if (isLocal) {
-      type = 'native-app';
-      try {
-        const nativeIco = await window.twocode?.getFileIcon?.(formattedUrl);
-        if (nativeIco) iconUrl = nativeIco;
-      } catch {}
-    } else if (lower.includes('youtube') || formattedUrl.includes('youtube.com')) {
-      type = 'youtube';
-    } else if (lower.includes('gemini') || formattedUrl.includes('gemini.google')) {
-      type = 'gemini';
-    } else if (lower.includes('git') || formattedUrl.includes('github.com')) {
-      type = 'github';
-    } else if (lower.includes('spotify') || formattedUrl.includes('spotify.com')) {
-      type = 'spotify';
-    } else if (lower.includes('whatsapp') || formattedUrl.includes('whatsapp.com')) {
-      type = 'whatsapp';
-    } else if (lower.includes('google') || formattedUrl.includes('google.com')) {
-      type = 'google';
-    } else {
-      type = 'custom';
-      try {
-        const domain = new URL(formattedUrl).hostname;
-        iconUrl = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
-      } catch {}
-    }
-
-    const nextApps = clampDockShortcuts([
-      ...current,
-      {
-        id: 'app_' + Date.now(),
-        name,
-        url: formattedUrl,
-        path: isLocal ? formattedUrl : '',
-        type,
-        iconUrl,
-      },
-    ]);
-    updateSetting({ apps: nextApps });
-    setNewAppName('');
-    setNewAppUrl('');
-  };
-
-  const handleChooseProgram = async () => {
-    const current = settings.apps || [];
-    if (current.length >= MAX_DOCK_SHORTCUTS) return;
-    const pickedPath = await window.twocode?.pickProgramFile?.();
-    if (pickedPath) {
-      const base = pickedPath.split(/[/\\]/).pop().replace(/\.(exe|lnk)$/i, '');
-      setNewAppName(base);
-      setNewAppUrl(pickedPath);
-      // Immediately extract icon and add
-      try {
-        const nativeIco = await window.twocode?.getFileIcon?.(pickedPath);
-        const nextApps = clampDockShortcuts([
-          ...current,
-          {
-            id: 'app_' + Date.now(),
-            name: base,
-            url: pickedPath,
-            path: pickedPath,
-            type: 'native-app',
-            iconUrl: nativeIco || '',
-          },
-        ]);
-        updateSetting({ apps: nextApps });
-        setNewAppName('');
-        setNewAppUrl('');
-      } catch {}
-    }
-  };
-
-  const handleRemoveApp = (id) => {
-    const nextApps = (settings.apps || []).filter((a) => a.id !== id);
-    updateSetting({ apps: nextApps });
-  };
-
-  const handleMoveApp = (index, delta) => {
-    const list = [...(settings.apps || [])];
-    const target = index + delta;
-    if (target < 0 || target >= list.length) return;
-    [list[index], list[target]] = [list[target], list[index]];
-    updateSetting({ apps: list });
-  };
-
-  const handleAddPresetApp = (preset) => {
-    const current = settings.apps || [];
-    if (current.length >= MAX_DOCK_SHORTCUTS) return;
-    if (current.some((a) => a.url === preset.url || a.name.toLowerCase() === preset.name.toLowerCase())) return;
-    updateSetting({
-      apps: clampDockShortcuts([
-        ...current,
-        {
-          id: `app_${Date.now()}_${preset.type}`,
-          name: preset.name,
-          url: preset.url,
-          path: '',
-          type: preset.type,
-          iconUrl: preset.iconUrl || '',
-        },
-      ]),
-    });
-  };
-
-  const triggerEmotionOnIsland = (emotion) => {
-    playRoboSound(emotion, settings.soundEffects !== false);
-    window.twocode?.triggerIslandEmotion?.(emotion);
-  };
 
   const triggerTestNotificationOnIsland = () => {
     playNotifSound(settings.notifSound || 'Ding', settings.soundEffects !== false);
@@ -857,28 +717,10 @@ export default function SettingsApp() {
     hasSearch: Boolean(PAGE_HEADERS[activePage]?.hasSearch),
   };
 
-  const filteredActivities = useMemo(() => {
-    const all = [
-      ...(aiHistory.antigravityJobs || []),
-      ...(aiHistory.geminiJobs || []),
-      ...(aiHistory.codexJobs || []),
-      ...(aiHistory.claudeJobs || []),
-    ];
-    if (!activitySearch.trim()) return all;
-    const q = activitySearch.toLowerCase();
-    return all.filter((item) => (item.title || '').toLowerCase().includes(q));
-  }, [aiHistory, activitySearch]);
+  const settingsSeeThrough = normalizeSeeThrough(settings.islandSeeThrough);
 
-  const recentAgentJobs = useMemo(() => [
-    ...(aiHistory.antigravityJobs || []),
-    ...(aiHistory.codexJobs || []),
-  ].sort((a, b) => String(b.time || '').localeCompare(String(a.time || ''))).slice(0, 4), [aiHistory]);
-
-  const settingsSeeThrough = Math.min(80, Math.max(0, Number(settings.islandSeeThrough ?? 4)));
-  const settingsBgOpacity = resolveShellBgOpacity(settings.theme, settingsSeeThrough).toFixed(2);
-
-  useEffect(() => {
-    applyThemeToDocument(settings.theme);
+  useLayoutEffect(() => {
+    applyThemeToDocument(settings.theme, { animate: true });
   }, [settings.theme]);
 
   useEffect(() => {
@@ -916,27 +758,34 @@ export default function SettingsApp() {
     <LanguageProvider language={settings.language}>
     <div
       className={`twocode-settings-window ${settingsSeeThrough > 0 ? 'is-see-through' : ''}`}
-      style={{ '--island-bg-opacity': settingsBgOpacity }}
+      style={resolveGlassStyle(settings.theme, settingsSeeThrough)}
     >
       {/* ============================================================
           LEFT SIDEBAR NAVIGATION
           ============================================================ */}
       <aside className="settings-sidebar">
-        <div className="sidebar-brand-row">
-          <div className="brand-logo-wrap">
-            <div className="brand-robo-icon">
-              <BedoLogoMark size={32} variant="brand" />
-              <i className="brand-gear-badge">⚙</i>
-            </div>
-            <div className="brand-text-col">
-              <strong>Bedo</strong>
-              <span>{t('settings.subtitle')}</span>
-            </div>
-          </div>
-          <span className="beta-pill">v{appVersion || '1.0'}</span>
-        </div>
+        <SidebarBrandHeader
+          subtitle={t('settings.subtitle')}
+          appVersion={appVersion}
+          fallbackVersion={RELEASES[0]?.version || '1.0'}
+          roboAppearance={settings}
+          hasUnreadRelease={hasUnseenRelease({
+            currentVersion: appVersion,
+            lastSeenReleaseVersion: settings.lastSeenReleaseVersion,
+            onboardingCompleted: settings.onboardingCompleted,
+          })}
+          onClickBrand={() => setActivePage('home')}
+          onClickVersion={() => {
+            setActivePage('news');
+            const activeRel = resolveActiveRelease(appVersion);
+            if (activeRel && settings.lastSeenReleaseVersion !== activeRel.version) {
+              updateSetting({ lastSeenReleaseVersion: activeRel.version });
+            }
+          }}
+          versionTooltip={t('settings.nav.news')}
+        />
 
-        <div className="sidebar-scroll-nav">
+        <div className="sidebar-scroll-nav" ref={pageMotionRefs.nav}>
           <div className="nav-section-group">
             <span className="nav-section-label">{t('settings.navGroup.twocode')}</span>
             {[
@@ -960,6 +809,7 @@ export default function SettingsApp() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={activePage === item.id ? 'page' : undefined}
                   className={`sidebar-nav-btn ${activePage === item.id ? 'active' : ''}`}
                   onClick={() => {
                     setActivePage(item.id);
@@ -990,6 +840,7 @@ export default function SettingsApp() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={activePage === item.id ? 'page' : undefined}
                   className={`sidebar-nav-btn ${activePage === item.id ? 'active' : ''}`}
                   onClick={() => setActivePage(item.id)}
                 >
@@ -1015,6 +866,7 @@ export default function SettingsApp() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={activePage === item.id ? 'page' : undefined}
                   className={`sidebar-nav-btn ${activePage === item.id ? 'active' : ''}`}
                   onClick={() => setActivePage(item.id)}
                 >
@@ -1026,29 +878,13 @@ export default function SettingsApp() {
           </div>
         </div>
 
-        <div className="sidebar-footer-robo" onClick={() => setActivePage('robo')}>
-          <div className="mini-robo-crown-box">
-            <RoboCrownAvatar
-              outfit={resolveEffectiveOutfit(
-                settings.outfit,
-                Boolean(settings.seasonalOutfits),
-                settings.countryCode || 'AUTO'
-              )}
-              size={34}
-              eyeHex={settings.eyeColorHex || '#ffffff'}
-              bodyColor={settings.bodyColor || 'Night'}
-            />
-          </div>
-          <div className="mini-robo-meta">
-            <strong>Bedo</strong>
-            <span>{t('settings.tasksDone', { count: aiHistory.jobsToday || 2 })}</span>
-          </div>
-          <SidebarThemeToggleButton
-            theme={settings.theme}
-            langCode={langCode}
-            onToggle={(nextTheme) => updateSetting({ theme: nextTheme })}
-          />
-        </div>
+        <SidebarFooterCard
+          settings={settings}
+          langCode={langCode}
+          isActive={activePage === 'robo'}
+          onOpenRobo={() => setActivePage('robo')}
+          onToggleTheme={(nextTheme) => updateSetting({ theme: nextTheme })}
+        />
       </aside>
 
       {/* ============================================================
@@ -1090,39 +926,7 @@ export default function SettingsApp() {
             </button>
           </div>
 
-          {/* Center Top Notch Preview inside the Hero Banner */}
-          <div
-            className="hero-notch-preview clock-notch-preview"
-            style={{ '--hero-eye-color': settings.eyeColorHex || '#ffffff' }}
-          >
-            {liveMedia && liveMedia.hasSession && liveMedia.isPlaying ? (
-              <>
-                <div className="hero-media-top-pill">
-                  {liveMedia.thumbnail && (
-                    <img src={liveMedia.thumbnail} alt="" className="hero-preview-thumb" />
-                  )}
-                  <span className="hero-preview-song">{liveMedia.title}</span>
-                  <div className="hero-preview-eq">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                </div>
-                <div className="hero-notch-clock">{formatTimeHHMM(now)}</div>
-              </>
-            ) : (
-              <>
-                <div className="hero-notch-eyes" aria-hidden="true">
-                  <i />
-                  <i />
-                </div>
-                <div className="hero-notch-clock">{formatTimeHHMM(now)}</div>
-                <span className="hero-notch-date">{formatDateTop(now)}</span>
-              </>
-            )}
-          </div>
+          <SettingsClock now={now} locale={locale} settings={settings} media={liveMedia} />
 
           {/* Page Title & Subtitle at Bottom of Banner */}
           <div className="hero-banner-bottom">
@@ -1137,6 +941,13 @@ export default function SettingsApp() {
                 <input
                   type="text"
                   placeholder={t('settings.searchPlaceholder')}
+                  aria-label={t('settings.searchPlaceholder')}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape' && pageSearch) {
+                      e.stopPropagation();
+                      setPageSearch('');
+                    }
+                  }}
                   value={pageSearch}
                   onChange={(e) => setPageSearch(e.target.value)}
                 />
@@ -1145,223 +956,16 @@ export default function SettingsApp() {
           </div>
         </header>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activePage}
-            className="settings-page-motion"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.85 }}
-          >
+        <div key={activePage} ref={pageMotionRefs.content} className="settings-page-motion">
         {/* ============================================================
             PAGE 1: HOME (Liquid Glass Bento Redesign)
             ============================================================ */}
         {activePage === 'home' && (
-          <div className="settings-page-body home-lg-page">
-            {/* Hero Welcome + Agent Pills */}
-            <motion.section
-              className="home-lg-hero"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-            >
-              <div className="home-lg-hero-glow" aria-hidden="true" />
-              <div className="home-lg-hero-copy">
-                <h2 className="home-lg-greeting">
-                  {settings.userName?.trim()
-                    ? `${greetingTimeOfDay}, ${settings.userName.trim()}`
-                    : greetingTimeOfDay}
-                </h2>
-                <p className="home-lg-sub">
-                  {t('settings.home.sub')}
-                </p>
-              </div>
-              <div className="home-lg-agents">
-                <button type="button" className="home-lg-agent-pill" onClick={() => setActivePage('connections')}>
-                  <span className="ai-badge-icon claude">
-                    <ProviderSymbol provider="claude" size={15} />
-                  </span>
-                  <strong>Claude Code</strong>
-                  <span className="home-lg-agent-state">{t('settings.home.idle')}</span>
-                </button>
-                <button type="button" className="home-lg-agent-pill" onClick={() => setActivePage('connections')}>
-                  <span className="ai-badge-icon codex">
-                    <ProviderSymbol provider="codex" size={15} />
-                  </span>
-                  <strong>Codex</strong>
-                  <span className="home-lg-agent-state">{t('settings.home.idle')}</span>
-                </button>
-                <button type="button" className="home-lg-agent-pill is-live" onClick={() => setActivePage('connections')}>
-                  <span className="ai-badge-icon gemini">
-                    <RealAppIcon sc={{ id: 'settings-pill-gemini', type: 'gemini' }} size={14} />
-                  </span>
-                  <strong>Gemini</strong>
-                  <span className="home-lg-agent-state is-active">{t('settings.home.active')}</span>
-                </button>
-                <button type="button" className="home-lg-agent-pill is-live" onClick={() => setActivePage('connections')}>
-                  <span className="ai-badge-icon antigravity">
-                    <ProviderSymbol provider="antigravity" size={14} />
-                  </span>
-                  <strong>Antigravity</strong>
-                  <span className="home-lg-agent-state is-active">{t('settings.home.active')}</span>
-                </button>
-              </div>
-            </motion.section>
-
-            {/* 3-Column Liquid Glass Metrics */}
-            <div className="home-lg-stats">
-              <div className="home-lg-stat-card">
-                <div className="stat-icon-sq green">
-                  <Check size={16} strokeWidth={2.5} />
-                </div>
-                <div className="home-lg-stat-meta">
-                  <strong>{aiHistory.jobsToday || 0}</strong>
-                  <span>{t('settings.home.tasksDone')}</span>
-                </div>
-              </div>
-
-              <div className="home-lg-stat-card">
-                <div className="stat-icon-sq blue">
-                  <Calendar size={16} />
-                </div>
-                <div className="home-lg-stat-meta">
-                  <strong>{aiHistory.jobsToday || 0}</strong>
-                  <span>{t('settings.home.today')}</span>
-                </div>
-              </div>
-
-              <div className="home-lg-stat-card">
-                <div className="stat-icon-sq amber">
-                  <Flame size={16} />
-                </div>
-                <div className="home-lg-stat-meta">
-                  <strong>1</strong>
-                  <span>{t('settings.home.daysStreak')}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2-Column Bento: Activity + Quick Links */}
-            <div className="home-lg-bento">
-              <div className="home-lg-activity-col">
-                <div className="home-lg-activity-head">
-                  <h3>{t('settings.home.activity')}</h3>
-                  <div className="home-lg-search-wrap">
-                    <Search size={13} aria-hidden="true" />
-                    <input
-                      type="text"
-                      className="home-lg-search-input"
-                      placeholder={t('settings.home.searchActivity')}
-                      value={activitySearch}
-                      onChange={(e) => setActivitySearch(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="home-lg-glass-card home-lg-activity-card">
-                  <span className="home-lg-day-label">{t('common.today')}</span>
-                  <div className="home-lg-activity-list">
-                    {filteredActivities.slice(0, 8).map((job, idx) => {
-                      const agent = (job.agent || '').toLowerCase();
-                      const badgeClass = agent.includes('claude')
-                        ? 'claude'
-                        : agent.includes('gemini')
-                        ? 'gemini'
-                        : agent.includes('antigravity')
-                        ? 'antigravity'
-                        : 'codex';
-                      const agentLabel = job.agent || (badgeClass === 'claude' ? 'Claude Code' : badgeClass === 'gemini' ? 'Gemini CLI' : badgeClass === 'antigravity' ? 'Antigravity' : 'Codex');
-                      return (
-                        <button
-                          key={job.id || idx}
-                          type="button"
-                          className="home-lg-activity-row"
-                          onClick={() => window.twocode?.focusAgentWindow?.({
-                            agent: agentLabel,
-                            file: job.file || '',
-                            title: job.title || '',
-                            conversationId: job.conversationId || job.threadId || '',
-                          })}
-                        >
-                          <span className={`ai-badge-icon ${badgeClass}`}>
-                            {badgeClass === 'gemini' ? (
-                              <RealAppIcon sc={{ id: `activity-gemini-${idx}`, type: 'gemini' }} size={14} />
-                            ) : (
-                              <ProviderSymbol provider={badgeClass} size={14} />
-                            )}
-                          </span>
-                          <div className="home-lg-activity-center">
-                            <strong>{job.title}</strong>
-                            <span>
-                              {job.time} — {agentLabel} ({idx === 0 ? '2 s' : '1 s'})
-                            </span>
-                          </div>
-                          <span className="home-lg-done-pill">{t('settings.home.done')}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="home-lg-side-col">
-                <div className="home-lg-glass-card home-lg-links-card">
-                  <button
-                    type="button"
-                    className="home-lg-link-row"
-                    onClick={() => setActivePage('wardrobe')}
-                  >
-                    <div className="ql-left">
-                      <span className="ql-icon pink">
-                        <Shirt size={15} />
-                      </span>
-                      <strong>{t('settings.nav.wardrobe')}</strong>
-                    </div>
-                    <ChevronRight size={15} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="home-lg-link-row"
-                    onClick={() => setActivePage('connections')}
-                  >
-                    <div className="ql-left">
-                      <span className="ql-icon green">
-                        <Plug size={15} />
-                      </span>
-                      <strong>{t('settings.nav.connections')}</strong>
-                    </div>
-                    <ChevronRight size={15} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="home-lg-link-row"
-                    onClick={() => setActivePage('general')}
-                  >
-                    <div className="ql-left">
-                      <span className="ql-icon blue">
-                        <SlidersHorizontal size={15} />
-                      </span>
-                      <strong>{t('settings.nav.general')}</strong>
-                    </div>
-                    <ChevronRight size={15} />
-                  </button>
-                </div>
-
-                <div className="home-lg-glass-card home-lg-tip-card">
-                  <div className="tip-header">
-                    <Hand size={15} />
-                    <strong>{t('settings.home.tipTitle')}</strong>
-                  </div>
-                  <p>
-                    {t('settings.home.tipBody')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <SettingsHome
+            settings={settings} history={aiHistory} integration={agentIntegration}
+            now={now} greeting={greetingTimeOfDay} query={activitySearch}
+            setQuery={setActivitySearch} navigate={setActivePage} t={t} langCode={langCode}
+          />
         )}
 
         {/* ============================================================
@@ -1373,26 +977,15 @@ export default function SettingsApp() {
             updateSetting={updateSetting}
             langCode={langCode}
             t={t}
-            accountEmail={accountEmail}
-            setAccountEmail={setAccountEmail}
-            isConnectingGoogle={isConnectingGoogle}
-            setIsConnectingGoogle={setIsConnectingGoogle}
             agentIntegration={agentIntegration}
             agentIntegrationBusy={agentIntegrationBusy}
             agentIntegrationMessage={agentIntegrationMessage}
             aiHistory={aiHistory}
-            recentAgentJobs={recentAgentJobs}
             chooseAntigravityIde={chooseAntigravityIde}
             connectAgentTools={connectAgentTools}
             keyVerify={keyVerify}
             setKeyVerify={setKeyVerify}
             verifyProviderKey={verifyProviderKey}
-            showKeyClaude={showKeyClaude}
-            setShowKeyClaude={setShowKeyClaude}
-            showKeyCodex={showKeyCodex}
-            setShowKeyCodex={setShowKeyCodex}
-            showKeyGemini={showKeyGemini}
-            setShowKeyGemini={setShowKeyGemini}
           />
         )}
 
@@ -1410,20 +1003,11 @@ export default function SettingsApp() {
             bedoChatHistory={bedoChatHistory}
             bedoStatus={bedoStatus}
             setBedoStatus={setBedoStatus}
-            previewingVoice={previewingVoice}
-            setPreviewingVoice={setPreviewingVoice}
             pythonBootstrap={pythonBootstrap}
             setActivePage={setActivePage}
-            showKeyClaude={showKeyClaude}
-            setShowKeyClaude={setShowKeyClaude}
-            showKeyCodex={showKeyCodex}
-            setShowKeyCodex={setShowKeyCodex}
-            showKeyGemini={showKeyGemini}
-            setShowKeyGemini={setShowKeyGemini}
-            voiceAudioRef={voiceAudioRef}
-            voicePreviewCacheRef={voicePreviewCacheRef}
-            voicePreviewError={voicePreviewError}
-            setVoicePreviewError={setVoicePreviewError}
+            keyVerify={keyVerify}
+            setKeyVerify={setKeyVerify}
+            verifyProviderKey={verifyProviderKey}
           />
         )}
 
@@ -1449,8 +1033,6 @@ export default function SettingsApp() {
             chatProviderChoice={chatProviderChoice}
             setChatProviderChoice={setChatProviderChoice}
             chatResearchState={chatResearchState}
-            chatSearchOpen={chatSearchOpen}
-            setChatSearchOpen={setChatSearchOpen}
             chatSendError={chatSendError}
             setChatSendError={setChatSendError}
             chatSending={chatSending}
@@ -1479,216 +1061,26 @@ export default function SettingsApp() {
             settings={settings}
             updateSetting={updateSetting}
             langCode={langCode}
-            t={t}
-            handleAddApp={handleAddApp}
-            handleAddPresetApp={handleAddPresetApp}
-            handleChooseProgram={handleChooseProgram}
-            handleMoveApp={handleMoveApp}
-            handleRemoveApp={handleRemoveApp}
             installedApps={installedApps}
             installedAppsLoading={installedAppsLoading}
-            installedAppsQuery={installedAppsQuery}
-            setInstalledAppsQuery={setInstalledAppsQuery}
             loadInstalledApps={loadInstalledApps}
-            newAppName={newAppName}
-            setNewAppName={setNewAppName}
-            newAppUrl={newAppUrl}
-            setNewAppUrl={setNewAppUrl}
           />
         )}
 
         {/* ============================================================
             PAGE 5: ROBO (Liquid Glass & Glassmorphism)
             ============================================================ */}
-        {activePage === 'robo' && (() => {
-          const eyeColorOptions = [
-            { name: 'White', label: langCode === 'tr' ? 'Beyaz' : 'White', hex: '#ffffff' },
-            { name: 'Sky', label: langCode === 'tr' ? 'Mavi' : 'Sky', hex: '#38bdf8' },
-            { name: 'Mint', label: langCode === 'tr' ? 'Nane' : 'Mint', hex: '#34d399' },
-            { name: 'Violet', label: langCode === 'tr' ? 'Mor' : 'Violet', hex: '#a78bfa' },
-            { name: 'Rose', label: langCode === 'tr' ? 'Pembe' : 'Rose', hex: '#f472b6' },
-            { name: 'Amber', label: langCode === 'tr' ? 'Kehribar' : 'Amber', hex: '#fbbf24' },
-          ];
-          const emotionOptions = [
-            { label: langCode === 'tr' ? '😊 Mutlu' : '😊 Happy', mood: 'happy' },
-            { label: langCode === 'tr' ? '😍 Aşık' : '😍 In love', mood: 'inlove' },
-            { label: langCode === 'tr' ? '🧐 Meraklı' : '🧐 Curious', mood: 'curious' },
-            { label: langCode === 'tr' ? '🤨 Odaklı' : '🤨 Focused', mood: 'focus-arc' },
-            { label: langCode === 'tr' ? '😉 Göz kırp' : '😉 Wink', mood: 'wink' },
-            { label: langCode === 'tr' ? '😢 Üzgün' : '😢 Sad', mood: 'sad' },
-            { label: langCode === 'tr' ? '😵 Baş dönmesi' : '😵 Dizzy', mood: 'dizzy' },
-            { label: langCode === 'tr' ? '😴 Uykulu' : '😴 Sleepy', mood: 'dnd-sleep' },
-            { label: langCode === 'tr' ? '💭 Düşünüyor' : '💭 Thinking', mood: 'thinking' },
-          ];
-
-          return (
-            <div className="settings-page-body robo-lg-page">
-              {/* Liquid Glass Hero */}
-              <section className="robo-lg-hero">
-                <div className="robo-lg-hero-glow" aria-hidden="true" />
-                <div className="robo-lg-avatar-wrap">
-                  <RoboCrownAvatar
-                    outfit={resolveEffectiveOutfit(
-                      settings.outfit,
-                      Boolean(settings.seasonalOutfits),
-                      settings.countryCode || 'AUTO'
-                    )}
-                    size={96}
-                    eyeHex={settings.eyeColorHex || '#ffffff'}
-                    bodyColor={settings.bodyColor || 'Night'}
-                  />
-                </div>
-                <div className="ai-lg-hero-copy">
-                  <span className="robo-lg-eyebrow">
-                    {langCode === 'tr' ? 'BEDO KARAKTERİ' : 'BEDO CHARACTER'}
-                  </span>
-                  <h2>
-                    Bedo <span>{langCode === 'tr' ? '& İfadeler' : '& Expressions'}</span>
-                  </h2>
-                  <p>
-                    {langCode === 'tr'
-                      ? 'Adadaki göz rengini, ses efektlerini, göz kırpma davranışını ve canlı ifadeleri buradan kontrol edin.'
-                      : 'Control Bedo’s eye colour, sound effects, blinking behaviour, and live island expressions.'}
-                  </p>
-                </div>
-                <div className="ai-lg-hero-action">
-                  <button
-                    type="button"
-                    className="agents-lg-connect-btn"
-                    onClick={() => setActivePage('wardrobe')}
-                  >
-                    <Shirt size={14} />
-                    <span>{langCode === 'tr' ? 'Gardırobu Aç' : 'Open Wardrobe'}</span>
-                  </button>
-                </div>
-              </section>
-
-              {/* Eye Color & Visibility */}
-              <section className="ai-lg-card">
-                <div className="settings-row">
-                  <div className="row-text-col">
-                    <strong>{langCode === 'tr' ? 'Göz Rengi' : 'Eye Colour'}</strong>
-                    <span>
-                      {langCode === 'tr'
-                        ? 'Adadaki Bedo gözlerinin parlama rengini seçin.'
-                        : 'Pick the glow colour for Bedo’s eyes in the island.'}
-                    </span>
-                  </div>
-                  <div className="robo-lg-swatches">
-                    {eyeColorOptions.map((opt) => {
-                      const selected = (settings.eyeColorHex || '#ffffff').toLowerCase() === opt.hex.toLowerCase();
-                      return (
-                        <button
-                          key={opt.name}
-                          type="button"
-                          className={`robo-lg-swatch ${selected ? 'is-selected' : ''}`}
-                          style={{ background: opt.hex }}
-                          title={opt.label}
-                          onClick={() => updateSetting({ eyeColorHex: opt.hex, eyeColorName: opt.name })}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="settings-row no-border">
-                  <div className="row-text-col">
-                    <strong>{langCode === 'tr' ? 'Adada Gözleri Göster' : 'Show Eyes in Island'}</strong>
-                    <span>
-                      {langCode === 'tr'
-                        ? 'Ada beklemedeyken Bedo’nun gözlerini üst çubukta gösterir.'
-                        : 'Shows Bedo’s eyes in the island when idle.'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={`settings-switch ${settings.roboEyesVisible !== false ? 'on' : ''}`}
-                    onClick={() => updateSetting({ roboEyesVisible: settings.roboEyesVisible === false })}
-                  >
-                    <i />
-                  </button>
-                </div>
-              </section>
-
-              {/* Behaviour & Sound */}
-              <section className="ai-lg-card">
-                <div className="settings-row">
-                  <div className="row-text-col">
-                    <strong>{langCode === 'tr' ? 'Göz Kırpma' : 'Blinking'}</strong>
-                    <span>
-                      {langCode === 'tr'
-                        ? 'Bedo’nun doğal aralıklarla göz kırpmasını sağlar.'
-                        : 'Makes Bedo blink naturally at intervals.'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={`settings-switch ${settings.blinkingEnabled !== false ? 'on' : ''}`}
-                    onClick={() => updateSetting({ blinkingEnabled: settings.blinkingEnabled === false })}
-                  >
-                    <i />
-                  </button>
-                </div>
-
-                <div className="settings-row no-border">
-                  <div className="row-text-col">
-                    <strong>{langCode === 'tr' ? 'Bedo Ses Efektleri' : 'Bedo Sound Effects'}</strong>
-                    <span>
-                      {langCode === 'tr'
-                        ? 'Tıklama, bildirim ve ifade tepkilerinde yumuşak ses efektleri çalar.'
-                        : 'Plays subtle sound effects for taps, notifications, and reactions.'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={`settings-switch ${settings.soundEffects !== false ? 'on' : ''}`}
-                    onClick={() => updateSetting({ soundEffects: settings.soundEffects === false })}
-                  >
-                    <i />
-                  </button>
-                </div>
-              </section>
-
-              {/* Live Expression Test */}
-              <section className="ai-lg-card">
-                <div className="robo-lg-emotions-head">
-                  <div className="row-text-col">
-                    <strong>{langCode === 'tr' ? 'Canlı İfade Testi' : 'Live Expression Test'}</strong>
-                    <span>
-                      {langCode === 'tr'
-                        ? 'Adadaki Bedo’nun tepkisini anlık görmek için bir ifadeye tıklayın.'
-                        : 'Click an expression to preview Bedo’s reaction live on the island.'}
-                    </span>
-                  </div>
-                </div>
-                <div className="robo-lg-emotions-grid">
-                  {emotionOptions.map((em) => (
-                    <button
-                      key={em.mood}
-                      type="button"
-                      className={`robo-lg-emotion-btn ${activeTestEmotion === em.mood ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setActiveTestEmotion(em.mood);
-                        triggerEmotionOnIsland(em.mood);
-                        setTimeout(() => {
-                          setActiveTestEmotion((curr) => (curr === em.mood ? '' : curr));
-                        }, 3200);
-                      }}
-                    >
-                      <NotificationText text={em.label} />
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </div>
-          );
-        })()}
+        {activePage === 'robo' && (
+          <PersonalizationPage settings={settings} updateSetting={updateSetting} langCode={langCode}
+            onWardrobe={() => setActivePage('wardrobe')} />
+        )}
 
         {/* ============================================================
             PAGE 6: WARDROBE (Liquid Glass & Glassmorphism)
             ============================================================ */}
         {activePage === 'wardrobe' && (
           <WardrobeView
+            onBack={() => setActivePage('robo')}
             settings={settings}
             updateSetting={updateSetting}
             langCode={langCode}
@@ -1700,6 +1092,7 @@ export default function SettingsApp() {
             ============================================================ */}
         {activePage === 'general' && (
           <GeneralPage
+            query={pageSearch}
             settings={settings}
             updateSetting={updateSetting}
             langCode={langCode}
@@ -1711,6 +1104,7 @@ export default function SettingsApp() {
 
         {activePage === 'typography' && (
           <TypographyPage
+            settings={settings}
             langCode={langCode}
             textFontIndex={textFontIndex}
             numberFontIndex={numberFontIndex}
@@ -1749,6 +1143,7 @@ export default function SettingsApp() {
             ============================================================ */}
         {activePage === 'island' && (
           <IslandAppearancePage
+            numberFontIndex={numberFontIndex}
             settings={settings}
             updateSetting={updateSetting}
             langCode={langCode}
@@ -1769,8 +1164,6 @@ export default function SettingsApp() {
             setFgAppQuery={setFgAppQuery}
             fgCustomDraft={fgCustomDraft}
             setFgCustomDraft={setFgCustomDraft}
-            fgSavedFeedback={fgSavedFeedback}
-            setFgSavedFeedback={setFgSavedFeedback}
             fgStats={fgStats}
             setFgStats={setFgStats}
             installedApps={installedApps}
@@ -1802,8 +1195,7 @@ export default function SettingsApp() {
         {/* ============================================================
             PAGE 12: END
             ============================================================ */}
-          </motion.div>
-        </AnimatePresence>
+        </div>
       </div>
 
       <WhatsNewModal
@@ -1823,235 +1215,10 @@ export default function SettingsApp() {
         }}
       />
 
-      <AnimatePresence>
       {settingsLoaded && (showOnboarding || settings.onboardingCompleted === false) && (
-        <motion.div
-          key="welcome-backdrop"
-          className="bedo-welcome-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Bedo Welcome"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-        >
-          <motion.div
-            className="bedo-welcome-card"
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 12 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 30, mass: 0.9 }}
-          >
-            <div className="bedo-welcome-steps">
-              {[1, 2, 3].map((step) => (
-                <span key={step} className={`bedo-welcome-pip ${onboardingStep === step ? 'is-active' : onboardingStep > step ? 'is-done' : ''}`} />
-              ))}
-            </div>
-
-            <AnimatePresence mode="wait">
-            {onboardingStep === 1 && (
-              <motion.div
-                key="welcome-step-1"
-                className="bedo-welcome-body"
-                initial={{ opacity: 0, x: 18 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -18 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              >
-                <div className="bedo-welcome-orb">
-                  <span />
-                  <span />
-                </div>
-                <h2>{langCode === 'tr' ? 'Bedo’ya Hoş Geldiniz' : 'Welcome to Bedo'}</h2>
-                <p>
-                  {langCode === 'tr'
-                    ? 'Windows için akıllı Dynamic Island ve sesli yapay zekâ asistanınız. Başlamak için dilinizi ve adınızı seçin.'
-                    : 'Your intelligent Dynamic Island and voice AI assistant for Windows. Choose your language and name to begin.'}
-                </p>
-
-                <div className="bedo-welcome-fields">
-                  <div className="bedo-welcome-field">
-                    <label>{langCode === 'tr' ? 'Dil / Language' : 'Language'}</label>
-                    <div className="seg-btn-group bedo-welcome-seg">
-                      {[
-                        { value: 'Turkish', code: 'tr', label: 'Türkçe' },
-                        { value: 'English', code: 'en', label: 'English' },
-                      ].map((lng) => (
-                        <button
-                          key={lng.value}
-                          type="button"
-                          className={`seg-choice-btn ${langCode === lng.code ? 'active' : ''}`}
-                          onClick={() => updateSetting({ language: lng.value })}
-                        >
-                          {lng.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="bedo-welcome-field">
-                    <label>{t('settings.general.themeTitle')}</label>
-                    <ThemeSelector
-                      theme={settings.theme}
-                      langCode={langCode}
-                      onChange={(nextTheme) => updateSetting({ theme: nextTheme })}
-                    />
-                  </div>
-                  <div className="bedo-welcome-field">
-                    <label>{langCode === 'tr' ? 'Adınız' : 'Your Name'}</label>
-                    <input
-                      type="text"
-                      className="settings-input full"
-                      placeholder={langCode === 'tr' ? 'Örn. Ahmet' : 'e.g. Alex'}
-                      value={settings.userName || ''}
-                      onChange={(e) => updateSetting({ userName: e.target.value })}
-                    />
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {onboardingStep === 2 && (
-              <motion.div
-                key="welcome-step-2"
-                className="bedo-welcome-body"
-                initial={{ opacity: 0, x: 18 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -18 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              >
-                <h2>{langCode === 'tr' ? 'Bedo Ses ve API Kurulumu' : 'Voice & API Setup'}</h2>
-                <p>
-                  {langCode === 'tr'
-                    ? 'Sesli asistan için Google Gemini API anahtarınızı ve Bedo’nun ses tonunu seçebilirsiniz.'
-                    : 'Enter your Google Gemini API key for voice AI and pick Bedo’s voice.'}
-                </p>
-
-                <div className="bedo-welcome-fields">
-                  <div className="bedo-welcome-field">
-                    <label>
-                      {langCode === 'tr' ? 'Gemini API Anahtarı (İsteğe Bağlı)' : 'Gemini API Key (Optional)'}
-                    </label>
-                    <input
-                      type="password"
-                      className="settings-input full"
-                      placeholder="AIzaSy..."
-                      value={settings.geminiApiKey || ''}
-                      onChange={(e) => updateSetting({ geminiApiKey: e.target.value })}
-                    />
-                  </div>
-                  <div className="bedo-welcome-field">
-                    <label>{langCode === 'tr' ? 'Bedo Sesi' : 'Bedo Voice'}</label>
-                    <div className="seg-btn-group">
-                      {['Charon', 'Fenrir', 'Puck', 'Aoede', 'Zephyr'].map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          className={`seg-choice-btn ${(settings.bedoVoice || 'Charon') === v ? 'active' : ''}`}
-                          onClick={() => updateSetting({ bedoVoice: v })}
-                        >
-                          {v}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="bedo-welcome-switch-row">
-                    <span>{langCode === 'tr' ? 'Windows ile başlat' : 'Start with Windows'}</span>
-                    <button
-                      type="button"
-                      className={`settings-switch ${settings.startWithWindows !== false ? 'on' : ''}`}
-                      onClick={() => updateSetting({ startWithWindows: settings.startWithWindows === false })}
-                    >
-                      <i />
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {onboardingStep === 3 && (
-              <motion.div
-                key="welcome-step-3"
-                className="bedo-welcome-body"
-                initial={{ opacity: 0, scale: 0.94 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.94 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-              >
-                <div className="bedo-welcome-check">
-                  <Check size={26} strokeWidth={2.5} />
-                </div>
-                <h2>{langCode === 'tr' ? 'Her Şey Hazır!' : 'All Set!'}</h2>
-                <p>
-                  {langCode === 'tr'
-                    ? 'Ekranın üstündeki Dynamic Island’a dokunun veya istediğiniz an "Bedo" diyerek asistanınızı uyandırın.'
-                    : 'Tap the Dynamic Island at the top of your screen or say "Bedo" anytime to wake your assistant.'}
-                </p>
-                <div className="bedo-welcome-shortcuts">
-                  <div className="bedo-welcome-shortcut-card">
-                    <strong>Ctrl+Alt+T</strong>
-                    <span>{langCode === 'tr' ? 'Adayı Aç / Kapat' : 'Toggle Island'}</span>
-                  </div>
-                  <div className="bedo-welcome-shortcut-card">
-                    <strong>Ctrl+Alt+Space</strong>
-                    <span>{langCode === 'tr' ? 'Bedo ile Konuş' : 'Talk to Bedo'}</span>
-                  </div>
-                  <div className="bedo-welcome-shortcut-card">
-                    <strong>{langCode === 'tr' ? 'Akıllı Odak' : 'Smart Focus'}</strong>
-                    <span>{langCode === 'tr' ? 'Sayaç & Koruma' : 'Timer & Guard'}</span>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-            </AnimatePresence>
-
-            <div className="bedo-welcome-footer">
-              {onboardingStep > 1 ? (
-                <button
-                  type="button"
-                  className="dark-pill-btn"
-                  onClick={() => setOnboardingStep((s) => Math.max(1, s - 1))}
-                >
-                  {langCode === 'tr' ? 'Geri' : 'Back'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="dark-pill-btn"
-                  onClick={() => {
-                    updateSetting({ onboardingCompleted: true });
-                    setShowOnboarding(false);
-                  }}
-                >
-                  {langCode === 'tr' ? 'Atla' : 'Skip'}
-                </button>
-              )}
-
-              {onboardingStep < 3 ? (
-                <button
-                  type="button"
-                  className="white-pill-btn"
-                  onClick={() => setOnboardingStep((s) => Math.min(3, s + 1))}
-                >
-                  {langCode === 'tr' ? 'Devam Et' : 'Continue'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="white-pill-btn"
-                  onClick={() => {
-                    updateSetting({ onboardingCompleted: true });
-                    setShowOnboarding(false);
-                  }}
-                >
-                  {langCode === 'tr' ? 'Bedo’yu Başlat' : 'Start Bedo'}
-                </button>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
+        <Welcome settings={settings} langCode={langCode} updateSetting={updateSetting}
+          step={onboardingStep} setStep={setOnboardingStep} onClose={() => setShowOnboarding(false)} />
       )}
-      </AnimatePresence>
     </div>
     </LanguageProvider>
   );

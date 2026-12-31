@@ -1,14 +1,10 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import NotificationText from '../NotificationText';
-
-const FRONT_SLOT_SPRING = {
-  type: 'spring',
-  stiffness: 420,
-  damping: 32,
-  mass: 0.85,
-};
+import { toastExitMotion, toastSlotMotion } from '../notifications/toastMotion.mjs';
+import './notifications/toast-motion.css';
+import './notifications/toast-surface.css';
 
 export default function NotifToastContent({
   avatarNode,
@@ -16,6 +12,7 @@ export default function NotifToastContent({
   trailingNode = null,
   trailingPreviewNodes = [],
   notifKey = undefined,
+  transitionKind = 'arrive',
   stackCount = 1,
   onCycleStack = null,
   onDismiss = null,
@@ -32,25 +29,19 @@ export default function NotifToastContent({
   const showControls = Boolean(trailingNode || stackCount > 1 || onDismiss);
   const previewIcons = Array.isArray(trailingPreviewNodes) ? trailingPreviewNodes.slice(0, 2) : [];
 
+  const reducedMotion = useReducedMotion();
+
   return (
     <>
       <div className="notif-toast-ambient" aria-hidden="true" />
-      <div className="notif-toast-sheen" aria-hidden="true" />
 
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false} custom={transitionKind === 'dismiss-front'}>
         <motion.div
           key={notifKey || presentation.title || 'notif-front'}
           className="notif-kinetic-slot"
-          initial={{ opacity: 0, y: -16, scale: 0.95, filter: 'blur(3px)' }}
-          animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-          exit={{
-            opacity: 0,
-            y: 18,
-            scale: 0.92,
-            filter: 'blur(2px)',
-            transition: { duration: 0.2, ease: [0.32, 0, 0.2, 1] },
-          }}
-          transition={FRONT_SLOT_SPRING}
+          {...toastSlotMotion(transitionKind, reducedMotion)}
+          variants={{ leave: dismissed => toastExitMotion(dismissed, reducedMotion) }}
+          exit="leave"
         >
           <div className="notif-toast-hero">{avatarNode}</div>
 
@@ -76,7 +67,13 @@ export default function NotifToastContent({
               className="notif-trailing-peek-pill"
               title={cycleLabel}
               aria-label={cycleLabel}
+              onPointerDown={(event) => event.stopPropagation()}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
               onClick={(event) => {
+                event.preventDefault();
                 event.stopPropagation();
                 onCycleStack?.();
               }}
@@ -94,7 +91,7 @@ export default function NotifToastContent({
                   ))}
                 </span>
               )}
-              <span className="notif-peek-count">+{stackCount - 1}</span>
+              <span key={stackCount} className="notif-peek-count">+{stackCount - 1}</span>
             </button>
           )}
           {onDismiss && (
@@ -103,7 +100,13 @@ export default function NotifToastContent({
               className="notif-dismiss-orb"
               aria-label={dismissLabel}
               title={dismissLabel}
+              onPointerDown={(event) => event.stopPropagation()}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
               onClick={(event) => {
+                event.preventDefault();
                 event.stopPropagation();
                 onDismiss();
               }}

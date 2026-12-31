@@ -1,0 +1,58 @@
+.bedo-wake-mini-spinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  border-top-color: #7dd3fc;
+  border-right-color: rgba(165, 180, 252, 0.72);
+  animation: bedoWakeOrbit 0.95s linear infinite;
+}
+
+@keyframes bedoWakeOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bedo-wake-mini-spinner.is-paused { animation-play-state: paused; }
+
+.bedo-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink, #f3f5fa);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -.012em;
+}
+:root[data-theme="light"] .bedo-progress { color: #273246; }
+.bedo-progress-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent, #acdfff);
+}
+:root[data-theme="light"] .bedo-progress-marks { color: #126ba6; }
+.bedo-progress[data-retry="true"] .bedo-progress-marks { color: currentColor; }
+.bedo-progress-marks i {
+  width: 4px;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+  transition: width .24s ease, opacity .24s ease;
+}
+.bedo-progress-marks [data-step="current"] { width: 11px; }
+.bedo-progress-marks [data-step="next"] { opacity: .24; }
+.bedo-progress-marks [data-step="done"] { opacity: .68; }
+.bedo-progress[data-motion="true"] [data-step="busy"] {
+  animation: bedoProgressPulse 1.35s ease-in-out infinite;
+}
+@keyframes bedoProgressPulse {
+  0%, 70%, 100% { opacity: .42; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bedo-progress-marks i { transition: none; animation: none; }
+}

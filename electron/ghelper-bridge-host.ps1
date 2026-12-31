@@ -35,21 +35,21 @@ using System.Threading;
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IAudioEndpointVolume {
     int _Vtbl0(); int _Vtbl1(); int _Vtbl2(); int _Vtbl3(); int _Vtbl4(); int _Vtbl5(); int _Vtbl6(); int _Vtbl7(); int _Vtbl8(); int _Vtbl9();
-    int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);
-    int GetMute(out bool pbMute);
+    int _Vtbl10(); int _Vtbl11();
+    [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
 }
 
 [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDevice {
-    int Activate(ref Guid id, int clsCtx, int activationParams, out IAudioEndpointVolume aev);
+    [PreserveSig] int Activate(ref Guid id, int clsCtx, IntPtr activationParams, out IAudioEndpointVolume aev);
     int OpenPropertyStore(int stgmAccess, out IntPtr ppProperties);
-    int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
+    [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
 }
 
 [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDeviceEnumerator {
     int _Vtbl0();
-    int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
+    [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
 }
 
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -66,6 +66,7 @@ public static class GHelperOsdBridge {
   [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int count);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder text, int count);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int command);
@@ -138,7 +139,7 @@ public static class GHelperOsdBridge {
           if (cachedMicEndpoint == null || devId == null || devId != cachedMicDeviceId) {
             InvalidateMicEndpoint();
             Guid epvId = typeof(IAudioEndpointVolume).GUID;
-            dev.Activate(ref epvId, 23, 0, out cachedMicEndpoint);
+            dev.Activate(ref epvId, 23, IntPtr.Zero, out cachedMicEndpoint);
             if (cachedMicEndpoint == null) return false;
             cachedMicDeviceId = devId;
           }
@@ -162,27 +163,62 @@ public static class GHelperOsdBridge {
     return false;
   }
 
-  static bool IsGHelperProcess(uint processId) {
-    if (processId == 0) return false;
-    bool cached;
-    if (processCache.TryGetValue(processId, out cached)) return cached;
-    bool isGHelper = false;
+  static string OwnerName(uint processId) {
     IntPtr hProc = OpenProcess(0x1000, false, processId);
     if (hProc != IntPtr.Zero) {
       try {
         StringBuilder sb = new StringBuilder(512);
         uint size = (uint)sb.Capacity;
         if (QueryFullProcessImageName(hProc, 0, sb, ref size)) {
-          string name = Path.GetFileNameWithoutExtension(sb.ToString());
-          isGHelper = string.Equals(name, "GHelper", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "G-Helper", StringComparison.OrdinalIgnoreCase);
+          return Path.GetFileNameWithoutExtension(sb.ToString());
         }
       } catch {} finally {
         CloseHandle(hProc);
       }
     }
+    return "";
+  }
+
+  static bool IsGHelperProcess(uint processId) {
+    if (processId == 0) return false;
+    bool cached;
+    if (processCache.TryGetValue(processId, out cached)) return cached;
+    string name = OwnerName(processId);
+    bool isGHelper = string.Equals(name, "GHelper", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "G-Helper", StringComparison.OrdinalIgnoreCase);
     if (processCache.Count > 512) processCache.Clear();
     processCache[processId] = isGHelper;
     return isGHelper;
+  }
+
+  // ASUS uses the same window for several hotkeys. Match the last key
+  // before hiding the current popup, without changing its persistent styles.
+  static class AsusMicOverlay {
+    static readonly string LogPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GHelper", "log.txt");
+
+    static bool RecentMicKey() {
+      if (Math.Abs((DateTime.UtcNow - File.GetLastWriteTimeUtc(LogPath)).TotalMilliseconds) > 600) return false;
+      using (var file = File.Open(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+        file.Position = Math.Max(0, file.Length - 1024);
+        using (var reader = new StreamReader(file)) {
+          var lines = reader.ReadToEnd().Split('\n');
+          for (int i = lines.Length - 1; i >= 0; --i) {
+            int pos = lines[i].LastIndexOf("Key: ", StringComparison.OrdinalIgnoreCase);
+            if (pos >= 0) return lines[i].Substring(pos + 5).Trim() == "124";
+          }
+        }
+      }
+      return false;
+    }
+
+    internal static void Check(IntPtr hwnd, uint pid) {
+      var name = new StringBuilder(64);
+      GetClassName(hwnd, name, name.Capacity);
+      if (name.ToString() != "CNewOsd") return;
+      GetWindowText(hwnd, name, name.Capacity);
+      if (name.ToString() != "ATKOSD2" || !string.Equals(OwnerName(pid), "AsusOSD", StringComparison.OrdinalIgnoreCase)) return;
+      if (!RecentMicKey()) return;
+      ShowWindow(hwnd, 0);
+    }
   }
 
   static bool IsToastGeometry(IntPtr hwnd, out int outWidth, out int outHeight) {
@@ -222,7 +258,10 @@ public static class GHelperOsdBridge {
       if (hwnd == IntPtr.Zero || objectId != 0) return;
       uint processId;
       GetWindowThreadProcessId(hwnd, out processId);
-      if (!IsGHelperProcess(processId)) return;
+      if (!IsGHelperProcess(processId)) {
+        if (TwoCodeActive && eventType == EVENT_OBJECT_SHOW) AsusMicOverlay.Check(hwnd, processId);
+        return;
+      }
       StringBuilder caption = new StringBuilder(64);
       GetWindowText(hwnd, caption, caption.Capacity);
       if (caption.ToString() != OsdCaption) return;
