@@ -29,6 +29,7 @@ const { buildNotchShapeRects: buildNotchShapeRectsCore } = require('./notch-shap
 const { createWarmSpeechWorker } = require('./speech-worker.cjs');
 const { createWebRagEngine } = require('./web-rag-engine.cjs');
 const { createLlmClient } = require('./llm-client.cjs');
+const { clipboardPreview, resizeWithin, imageKey } = require('./clipboard-preview.cjs');
 const { createAiHistoryLoader } = require('./ai-history-loader.cjs');
 const { loadWindowRenderer, createDistAutoReloader } = require('./renderer-loader.cjs');
 const {
@@ -3250,7 +3251,7 @@ function scheduleNextMediaPoll(customDelay) {
 }
 
 function stopBackgroundPolling() {
-  if (agentHistoryPollTimer) clearInterval(agentHistoryPollTimer);
+  if (agentHistoryPollTimer) clearTimeout(agentHistoryPollTimer);
   if (mediaPollTimeout) clearTimeout(mediaPollTimeout);
   if (clipboardPollTimer) clearInterval(clipboardPollTimer);
   agentHistoryPollTimer = null;
@@ -3265,27 +3266,31 @@ function startBackgroundPolling() {
     isMediaPlaying: Boolean(lastMediaState && lastMediaState.hasSession && lastMediaState.isPlaying),
   });
   if (!agentHistoryPollTimer) {
-    setTimeout(() => {
-      try { loadLocalAiHistory(); } catch {}
-    }, 900);
-    agentHistoryPollTimer = setInterval(() => loadLocalAiHistory(), pollCadence.agentHistoryDelayMs);
+    const poll = async () => {
+      const current = agentHistoryPollTimer;
+      try { await loadLocalAiHistory(); } catch {}
+      if (current === agentHistoryPollTimer) {
+        agentHistoryPollTimer = setTimeout(poll, pollCadence.agentHistoryDelayMs);
+      }
+    };
+    agentHistoryPollTimer = setTimeout(poll, 900);
   }
   scheduleNextMediaPoll(100);
   if (!clipboardPollTimer) {
-    try { lastClipboardText = clipboard.readText() || ''; } catch {}
+    try { lastClipboardText = clipboardPreview(clipboard.readText()); } catch {}
     let lastClipboardPngSig = '';
     clipboardPollTimer = setInterval(() => {
       try {
         const formats = clipboard.availableFormats();
         if (formats.some((f) => f.startsWith('text/'))) {
-          const txt = clipboard.readText();
-          if (txt && txt.trim() && txt !== lastClipboardText) {
+          const txt = clipboardPreview(clipboard.readText());
+          if (txt && txt !== lastClipboardText && txt.trim()) {
             lastClipboardText = txt;
             clipboardHistory = [
               {
                 id: Date.now(),
                 kind: 'text',
-                text: txt.slice(0, 400),
+                text: txt,
                 time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
               },
               ...clipboardHistory.filter((item) => item.kind !== 'text' || item.text !== txt),
@@ -3309,16 +3314,10 @@ function startBackgroundPolling() {
           const img = clipboard.readImage();
           if (img && !img.isEmpty()) {
             const size = img.getSize();
-            // Compute a tiny 24px fingerprint instead of allocating a full-res RGBA bitmap every poll.
-            const tinyBmp = img.resize({ width: 24, quality: 'good' }).toBitmap();
-            const imgKey = `${size.width}x${size.height}:${tinyBmp.toString('base64')}`;
+            const imgKey = imageKey(img, size);
             if (imgKey !== lastClipboardImageKey) {
               lastClipboardImageKey = imgKey;
-              const maxDim = 320;
-              const scale = Math.min(1, maxDim / Math.max(size.width || 1, size.height || 1));
-              const resized = scale < 1
-                ? img.resize({ width: Math.max(1, Math.round(size.width * scale)), quality: 'good' })
-                : img;
+              const resized = resizeWithin(img, size, 320);
               const jpegBuf = resized.toJPEG(82);
               const thumb = jpegBuf && jpegBuf.length > 0
                 ? `data:image/jpeg;base64,${jpegBuf.toString('base64')}`
@@ -4627,7 +4626,7 @@ ipcMain.handle('get-media-status', async () => {
 });
 
 ipcMain.handle('copy-text', (_event, text) => {
-  lastClipboardText = text || '';
+  lastClipboardText = clipboardPreview(text);
   peekWatcher?.markSelfCopy(text || '');
   clipboard.writeText(text || '');
   return true;
@@ -4639,14 +4638,13 @@ ipcMain.handle('copy-clip', (_event, clip = {}) => {
       const img = nativeImage.createFromDataURL(clip.thumb);
       if (img && !img.isEmpty()) {
         const size = img.getSize();
-        const bmp = img.toBitmap();
-        lastClipboardImageKey = `${size.width}x${size.height}:${bmp.subarray(0, 256).toString('base64')}`;
+        lastClipboardImageKey = imageKey(img, size);
         clipboard.writeImage(img);
         return true;
       }
     }
     if (typeof clip.text === 'string' && clip.text) {
-      lastClipboardText = clip.text;
+      lastClipboardText = clipboardPreview(clip.text);
       peekWatcher?.markSelfCopy(clip.text);
       clipboard.writeText(clip.text);
       return true;
@@ -4710,7 +4708,7 @@ ipcMain.handle('copy-note-attachment', (_event, payload = {}) => {
     }
     const textVal = (typeof payload.path === 'string' && payload.path) || payload.name || '';
     if (textVal) {
-      lastClipboardText = textVal;
+      lastClipboardText = clipboardPreview(textVal);
       clipboard.writeText(textVal);
       return true;
     }
@@ -7173,6 +7171,15 @@ ipcMain.handle('notes:transform', async (_event, payload = {}) => {
   });
 });
 
+const whatsappAssist = require('./whatsapp-assist.cjs');
+ipcMain.on('whatsapp:result', (event, {token, result}) => {
+  if (event.sender !== mainWindow?.webContents || !/^[a-f0-9]{32}$/.test(token)) return;
+  const allowed =
+    !userSettings.doNotDisturb && userSettings.notifShowText !== 'Hide';
+  bedoService?.sendCommand({cmd: 'whatsapp_result', token,
+    result: allowed ? result : 'WhatsApp sesli erişimi kapalı. Bildirimler ayarlarını kontrol et.'});
+});
+ipcMain.handle('whatsapp:assist', (_event, payload) => whatsappAssist(payload, userSettings, resolveGeminiModels));
 ipcMain.handle('ask-robo', async (_event, payload = {}) => {
   const { question, provider, mode, sessionId: requestedSessionId } = payload || {};
   const q = (question || '').trim();

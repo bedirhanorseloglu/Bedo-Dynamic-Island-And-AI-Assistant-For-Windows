@@ -341,6 +341,7 @@ class JarvisLive:
     # İçerik üreten araçlar (RAG, web, hafıza, ekran analizi): sonuç metni normal bilgi taşır;
     # "hata/bulunamadı/bağlantı" gibi kelimeler geçse bile bu GERÇEK bir araç hatası değildir.
     _CONTENT_TOOLS = frozenset({
+        "whatsapp_notifications",
         "rag_query", "local_rag_query", "web_search_answer", "search_memory",
         "analyze_screen", "get_youtube_channel_report", "get_weather",
         "get_calendar_events", "get_reminders", "sys_info",
@@ -456,7 +457,8 @@ class JarvisLive:
     async def _execute_tool(self, fc) -> types.FunctionResponse:
         name = fc.name
         args = dict(fc.args or {})
-        print(f"[JARVIS] 🔧 {name} {args}")
+        private_tool = "whatsapp" in name
+        print(f"[JARVIS] 🔧 {name}" if private_tool else f"[JARVIS] 🔧 {name} {args}")
         self.ui.set_state("THINKING")
 
         loop   = asyncio.get_event_loop()
@@ -664,6 +666,11 @@ class JarvisLive:
                 )
                 result = r or "Ekran analizi tamamlandi."
 
+            elif name == "whatsapp_notifications":
+                result = await self.ui.whatsapp_requests.query(
+                    self.ui.emit, args.get("action"), args.get("contact")
+                )
+
             elif name == "send_whatsapp_message":
                 from actions.whatsapp import send_whatsapp_message
                 r = await loop.run_in_executor(
@@ -834,7 +841,8 @@ class JarvisLive:
         if not tool_failed:
             self.ui.set_state("LISTENING")
 
-        print(f"[JARVIS] 📤 {name} → {str(result)[:80]}")
+        if not private_tool:
+            print(f"[JARVIS] 📤 {name} → {str(result)[:80]}")
         return types.FunctionResponse(
             id=fc.id, name=name,
             response={"result": result}

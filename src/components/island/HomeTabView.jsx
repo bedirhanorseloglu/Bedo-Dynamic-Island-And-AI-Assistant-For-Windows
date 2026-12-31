@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
 import { ChevronRight, Music, Pause, Play, Timer } from 'lucide-react';
 import GridHomeLayout from '../home-layouts/GridHomeLayout.jsx';
 import { resolveBedoStatusLabel } from '../../home-layouts/homeLayoutState.mjs';
@@ -11,7 +11,7 @@ import { CLOCK_DEFAULT_PREFERENCES } from '../clock/clockCustomizerState.mjs';
 import { DEFAULT_CLOCK_SIZE_PERCENT } from '../clock/clockScale.mjs';
 import { playRoboSound } from '../../sounds';
 import './home-motion.css';
-const ClockCustomizerPanel = lazy(() => import('../clock/ClockCustomizerPanel.jsx'));
+import ClockCustomizerPanel from '../clock/ClockCustomizerPanel.jsx';
 
 export default function HomeTabView({ activeTab, agendaItems, appContext, bedoMicLevel, bedoStatus, clock24Hour, clockColor, clockDisplay, clockFontIndex, clockSizePercent, currentLayoutId, currentMedia, documentVisible, effectiveClockColor, focusMinutes, formatTimerBig, handleLaunchMusicService, handleOpenMediaSource, handlePlayPause, handleSelectTextFont, isCustomizingClock, islandMode, islandSettings, langCode, lastBedoWakeAtRef, musicAccent, notesList, now, pythonBootstrapStatus, roboMood, roboReaction, setActiveTab, setClock24Hour, setClockColor, setClockFontIndex, setClockSizePercent, setFocusMinutes, setIsCustomizingClock, setIslandOverlay, setRoboMood, setSelectedAiProvider, setShowMusicServicePicker, setTimerRunning, setTimerSeconds, setUserPickedClockColor, showMusicServicePicker, t, textFontIndex, timerRunning, timerSeconds, triggerRoboReaction, userPickedClockColor }) {
   return (
@@ -113,7 +113,6 @@ export default function HomeTabView({ activeTab, agendaItems, appContext, bedoMi
                         />
 
                         {isCustomizingClock ? (
-                          <Suspense fallback={null}>
                           <ClockCustomizerPanel
                             clockFontIndex={clockFontIndex}
                             onSelectFont={setClockFontIndex}
@@ -149,7 +148,6 @@ export default function HomeTabView({ activeTab, agendaItems, appContext, bedoMi
                             onDone={() => setIsCustomizingClock(false)}
                             t={t}
                           />
-                          </Suspense>
                         ) : (
                           <>
                             <HomeLiveAndContextStrip

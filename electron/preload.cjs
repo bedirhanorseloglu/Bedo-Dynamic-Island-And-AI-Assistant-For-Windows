@@ -237,6 +237,8 @@ contextBridge.exposeInMainWorld('twocode', {
     return () => ipcRenderer.removeListener('google-data-update', listener);
   },
   askRobo: (payload) => ipcRenderer.invoke('ask-robo', payload),
+  whatsappResult: payload => ipcRenderer.send('whatsapp:result', payload),
+  whatsappAssist: (payload) => ipcRenderer.invoke('whatsapp:assist', payload),
   bedoStart: (opts) => ipcRenderer.invoke('bedo:start', opts),
   bedoStop: () => ipcRenderer.invoke('bedo:stop'),
   bedoGetStatus: () => ipcRenderer.invoke('bedo:status'),

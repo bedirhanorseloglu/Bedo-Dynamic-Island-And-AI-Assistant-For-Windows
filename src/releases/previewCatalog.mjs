@@ -4,6 +4,22 @@ function scene(component, ...steps) {
 }
 
 export const previewCatalog = {
+  'wa-summary': scene('WaSummaryScene', ['Sor', 'Ask'], ['Özet', 'Summary']),
+  'wa-draft': scene('WaDraftScene', ['Sor', 'Ask'], ['Taslak', 'Draft']),
+  'wa-self': scene('WaSelfScene', ['İste', 'Ask'], ['Not', 'Note']),
+  'wa-groups': scene('WaGroupsScene', ['Kapalı', 'Off'], ['Açık', 'On']),
+  'wa-private': scene('WaPrivateScene', ['Kapalı', 'Off'], ['Gizle', 'Hide']),
+  'wa-compact': scene('WaCompactScene', ['Kapalı', 'Off'], ['Açık', 'On']),
+  'wa-priority': scene('WaPriorityScene', ['Liste', 'List'], ['Ekle', 'Add']),
+  'wa-muted': scene('WaMutedScene', ['Liste', 'List'], ['Sessize al', 'Mute']),
+  'rest-slots': scene('RestSlotsScene', ['Ada', 'Island'], ['Pil', 'Battery']),
+  'clock-style': scene('ClockStyleScene', ['Saat', 'Clock'], ['Stil', 'Style']),
+  'focus-pause': scene('FocusPauseScene', ['Bekle', 'Pause'], ['Karar ver', 'Decide']),
+  'game-hide': scene('GameHideScene', ['Masaüstü', 'Desktop'], ['Oyun', 'Game']),
+  'alert-stack': scene('AlertStackScene', ['Bildirim', 'Alert'], ['Yığın', 'Stack']),
+  'quick-volume': scene('QuickVolumeScene', ['Ses', 'Volume'], ['Yükselt', 'Turn up']),
+  'apps-view': scene('AppsViewScene', ['Ada', 'Island'], ['Uygulamalar', 'Apps']),
+  'chat-return': scene('ChatReturnScene', ['Soru', 'Question'], ['Yanıt', 'Answer']),
   'live-lyrics-tab-jump': scene('LiveLyricsTabJumpScene',
     ['Sözler', 'Lyrics'], ['Sonraki satır', 'Next line'], ['Kapağa dokun', 'Tap cover'], ['Diğer parça', 'Other track']),
   'control-center-clock-apps': scene('ControlCenterClockAppsScene',

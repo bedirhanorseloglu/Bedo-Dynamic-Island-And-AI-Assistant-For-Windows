@@ -95,12 +95,12 @@ function createPeekWatcher(options = {}) {
 
   function markSelfCopy(text) {
     const normalizedText = normalizePeekText(text);
-    if (!normalizedText) {
+    if (normalizedText.length > 1024 || !isCandidatePeekText(normalizedText)) {
       lastSelfCopy = null;
       return;
     }
     lastSelfCopy = {
-      normalizedText,
+      normalizedText: Buffer.from(normalizedText, 'utf16le').toString('utf16le'),
       expiresAt: nowFn() + selfCopyTtlMs,
     };
   }

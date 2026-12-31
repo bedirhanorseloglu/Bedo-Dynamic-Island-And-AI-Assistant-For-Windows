@@ -123,7 +123,7 @@ function sleep(ms) {
 }
 
 app.disableHardwareAcceleration();
-if (rawArgs.includes('--readme')) app.commandLine.appendSwitch('force-device-scale-factor', '1');
+app.commandLine.appendSwitch('force-device-scale-factor', '1');
 
 app.whenReady().then(async () => {
   let server = null;
@@ -275,7 +275,7 @@ app.whenReady().then(async () => {
     try { server?.close(); } catch {}
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
   }
-  app.exit(0);
+  setImmediate(() => app.quit());
 }).catch((err) => {
   console.error('[capture-release-gif] FAILED:', err);
   app.exit(1);

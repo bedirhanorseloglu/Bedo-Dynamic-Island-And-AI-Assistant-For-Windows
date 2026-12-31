@@ -409,14 +409,27 @@ TOOL_DECLARATIONS = [
         }
     },
     {
+        "name": "whatsapp_notifications",
+        "description": "WhatsApp bildirimlerini okuma, özetleme veya yanıt önerisi. Mesaj göndermez. Kişi belirtilirse yalnızca tam adını ver.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "action": {"type": "STRING", "enum": ["read", "summary", "draft"]},
+                "contact": {"type": "STRING", "description": "Varsa kişi veya grup adı, ekleri çıkar."}
+            },
+            "required": ["action"]
+        }
+    },
+    {
         "name": "send_whatsapp_message",
         "description": (
             "WhatsApp Desktop veya WhatsApp Web üzerinden mesaj taslağı açar veya mesajı gönderir. "
             "Kişi adı veya telefon numarasıyla çalışabilir. "
+            "Kendime yaz isteklerinde numara istemeden recipient_name='kendime' ve send_now=false ile aracı çağır. "
             "Telefon numarası verilmemişse kişi adını önce kayıtlı WhatsApp kişileri ve içe aktarılan telefon rehberinde ara. "
-            "Kullanıcı 'gönder', 'yolla', 'ile', 'hemen gönder' gibi açık bir gönderme niyeti söylüyorsa "
+            "Kullanıcı 'gönder', 'yolla', 'hemen gönder' gibi açık bir gönderme niyeti söylüyorsa "
             "ekstra onay istemeden send_now=true kullan. "
-            "Yalnızca 'hazırla', 'taslak aç', 'yaz ama gönderme' diyorsa send_now=false kullan."
+            "'Yaz', 'hazırla', 'taslak aç', 'yaz ama gönderme' için send_now=false kullan."
         ),
         "parameters": {
             "type": "OBJECT",

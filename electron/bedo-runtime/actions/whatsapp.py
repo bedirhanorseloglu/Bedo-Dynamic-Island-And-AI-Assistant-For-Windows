@@ -265,6 +265,23 @@ def _type_and_send(message: str, load_delay: float) -> tuple[bool, str]:
         return False, str(exc)
 
 
+_SELF_NAMES = {"kendime", "kendim", "ben", "bana", "kendi numarama", "myself", "me", "self"}
+
+
+def _self_draft(message: str, target: str) -> str:
+    text = urllib.parse.urlencode({"text": message.strip()}, quote_via=urllib.parse.quote)
+    if target != "web":
+        try:
+            os.startfile(f"whatsapp://send?{text}")
+            return "WhatsApp’ta kendi sohbetini seç. Mesaj henüz gönderilmedi."
+        except OSError:
+            if target == "desktop":
+                return "WhatsApp Desktop açılamadı. Mesaj gönderilmedi."
+    if webbrowser.open(f"https://web.whatsapp.com/send?{text}"):
+        return "WhatsApp Web’de kendi sohbetini seç. Mesaj henüz gönderilmedi."
+    return "WhatsApp açılamadı. Mesaj gönderilmedi."
+
+
 def send_whatsapp_message(
     message: str,
     phone_number: str = "",
@@ -279,6 +296,24 @@ def send_whatsapp_message(
     if app_target not in {"auto", "desktop", "web"}:
         app_target = "auto"
 
+    resolved_name = recipient_name.strip() if recipient_name else ""
+    if _normalize_lookup(resolved_name) in _SELF_NAMES:
+        # Never guess the user's number from a partial contact match.
+        numbers = set()
+        for entry in _load_contacts().values():
+            if not isinstance(entry, dict):
+                continue
+            names = [entry.get("display_name"), *(entry.get("aliases") or [])]
+            if any(_normalize_lookup(name) in _SELF_NAMES for name in names if isinstance(name, str)):
+                try:
+                    numbers.add(_normalize_phone(str(entry.get("value") or "")))
+                except ValueError:
+                    continue
+        if len(numbers) != 1:
+            return _self_draft(message, app_target)
+        phone_number = numbers.pop()
+        resolved_name = ""
+
     normalized_phone = ""
     if phone_number and phone_number.strip():
         try:
@@ -286,7 +321,6 @@ def send_whatsapp_message(
         except ValueError as exc:
             return str(exc)
 
-    resolved_name = recipient_name.strip() if recipient_name else ""
     contact = _find_contact(resolved_name) if resolved_name else None
 
     if contact and not normalized_phone:

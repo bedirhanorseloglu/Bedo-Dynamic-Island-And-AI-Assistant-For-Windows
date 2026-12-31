@@ -1,3 +1,5 @@
+import { whatsappPolicy, whatsappQuery, isWhatsAppCommand, normalizeWhatsApp } from './whatsapp/assistant.mjs';
+import { useWhatsAppVoice } from './whatsapp/useWhatsAppVoice.js';
 import { guardTerms } from './focus/guardTargets.mjs';
 import GuardPrompt from './components/focus-guard/GuardPrompt';
 import { restingSlot } from './island/restingSlots.mjs';
@@ -63,9 +65,9 @@ import {
 import { resolveRulerMinutesFromRatio } from './focus/focusRuler.mjs';
 import ControlCenterVolumeSlider from './components/volume/ControlCenterVolumeSlider.jsx';
 import ControlCenterMenuPopover from './components/control-menu/ControlCenterMenuPopover.jsx';
-const AllAppsOverlay = lazy(() => import('./components/all-apps/AllAppsOverlay.jsx'));
+import AllAppsOverlay from './components/all-apps/AllAppsOverlay.jsx';
 import { clampVolumePercent, resolveMuteToggle } from './volume/volumeControl.mjs';
-const FocusTabView = lazy(() => import('./components/focus/FocusTabView.jsx'));
+import FocusTabView from './components/focus/FocusTabView.jsx';
 import { previewBounds } from './notifications/previewBounds.mjs';
 import NotificationHistoryPanel from './components/notification-history/NotificationHistoryPanel.jsx';
 import ModesTabView, { getModeIconComponent } from './components/modes/ModesTabView.jsx';
@@ -173,8 +175,8 @@ import {
 import RoboEyes from './RoboEyes';
 import { useAgentActivity } from './components/island/useAgentActivity';
 import { directAgentTask } from './island/agentActivity.mjs';
-const MirrorOverlay = lazy(() => import('./components/MirrorOverlay'));
-const PerfMonitorTab = lazy(() => import('./components/PerfMonitorTab'));
+import MirrorOverlay from './components/MirrorOverlay';
+import PerfMonitorTab from './components/PerfMonitorTab';
 import DropShareTab from './components/DropShareTab.jsx';
 import NotifToastContent from './components/NotifToastContent';
 import NotifDepthStack from './components/notifications/NotifDepthStack.jsx';
@@ -238,7 +240,6 @@ import {
   HomeLiveAndContextStrip,
 } from './components/LiveActivityBar';
 import HeroClock, { CLOCK_FONT_FAMILIES } from './HeroClock';
-const ClockCustomizerPanel = lazy(() => import('./components/clock/ClockCustomizerPanel.jsx'));
 import { CLOCK_DEFAULT_PREFERENCES } from './components/clock/clockCustomizerState.mjs';
 import {
   DEFAULT_CLOCK_SIZE_PERCENT,
@@ -258,7 +259,7 @@ import {
 import NotificationText from './NotificationText';
 import AgendaPeek from './components/calendar/AgendaPeek';
 import { nextAgenda } from '../electron/agenda-schedule.mjs';
-const AgendaCalendar = lazy(() => import('./AgendaCalendar'));
+import AgendaCalendar from './AgendaCalendar';
 import {
   formatCalendarNotificationText,
   isCalendarNotification,
@@ -1760,6 +1761,7 @@ export default function App() {
     islandSettings.gameOptDisableBlur,
   ]);
   const langCode = normalizeLanguage(islandSettings.language);
+  useWhatsAppVoice(notificationHistory, islandSettings, langCode, activeMode);
   const t = useMemo(() => createTranslator(langCode), [langCode]);
   const locale = getLocale(langCode);
 
@@ -3521,7 +3523,8 @@ export default function App() {
     ) {
       return;
     }
-    const hideNotifText = !isFocusDone && liveSettings?.notifShowText === 'Hide';
+    const wa = whatsappPolicy(notif, liveSettings, modeEffectsRef.current?.activeMode, gameModeActiveRef.current);
+    const hideNotifText = wa.private || (!isFocusDone && liveSettings?.notifShowText === 'Hide');
     const notifId = notif.id || `notification_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const notification = {
       id: notifId,
@@ -3532,8 +3535,8 @@ export default function App() {
       accentSecondaryHex: notif.accentSecondaryHex || '',
       accentSecondaryRgb: notif.accentSecondaryRgb || '',
       logo: notif.logo || notif.appLogoUri || '',
-      profileImage: notif.profileImage || notif.avatar || '',
-      sender: notif.sender || '',
+      profileImage: hideNotifText ? '' : notif.profileImage || notif.avatar || '',
+      sender: hideNotifText ? '' : notif.sender || '',
       notificationKind: notif.notificationKind || '',
       focusMinutes: notif.focusMinutes || 0,
       durationLabel: notif.durationLabel || '',
@@ -3559,8 +3562,11 @@ export default function App() {
     }
 
     if (shouldPersistNotification(notification)) {
-      setNotificationHistory((items) => [{ ...notification, timestamp: Date.now(), isRead: false }, ...items.filter((item) => item.id !== notifId)].slice(0, 100));
+      const entry = { ...notification, timestamp: Date.now(), isRead: false };
+      setNotificationHistory((items) => [entry, ...items.filter((item) => item.id !== notifId)].slice(0, 100));
     }
+    if (wa.mute) return;
+    if (wa.compact) notification.body = '';
     if (!notification.logo) {
       resolveCachedAppLogo(notification.app, notification.appId, notification.title).then((dataUri) => {
         if (!dataUri) return;
@@ -3581,7 +3587,7 @@ export default function App() {
       triggerRoboReaction('notification', 4, 900);
     }
 
-    const stayMs = Math.max(3000, (Number(liveSettings.notifDurationSec) || 5) * 1000);
+    const stayMs = Math.max(3000, (Number(liveSettings.notifDurationSec) || 5) * 1000) + (wa.priority ? 3000 : 0);
     // [Bedo Operator]
     if (islandModeRef.current === 'operator-live' || isOperatorActive(operatorStateRef.current)) {
       return;
@@ -4798,12 +4804,36 @@ export default function App() {
       }
     }
     // [Bedo Operator]
+    const waRequest = !explicitMode && whatsappQuery(q, notificationHistory, islandSettings, langCode === 'tr', activeMode);
+    if (waRequest) {
+      setRoboQuestion('');
+      setBedoUserTranscript(q);
+      setRoboReplyProvider(waRequest.text ? 'Bedo' : 'Gemini');
+      setRoboReply(waRequest.text || null);
+      if (!waRequest.text) {
+        setRoboLoading(true);
+        try {
+          const result = await window.twocode.whatsappAssist(waRequest);
+          if (islandSettingsRef.current.waAi &&
+              islandSettingsRef.current.notifShowText !== 'Hide' && modeEffectsRef.current?.activeMode !== 'meeting') {
+            setRoboReply(result);
+          }
+        } catch {
+          setRoboReply(langCode === 'tr' ? 'Gemini yanıt vermedi. API anahtarını ve bağlantını kontrol et.' : 'Check your Gemini API key and connection.');
+        } finally {
+          setRoboLoading(false);
+        }
+      }
+      return;
+    }
+    const waCommand = !explicitMode && selectedAiProvider === 'Bedo' && isWhatsAppCommand(q);
+    if (waCommand) q = normalizeWhatsApp(q);
     const operatorDecision = shouldTriggerOperator({
       text: q,
       agentModeEnabled: Boolean(operatorStateRef.current?.agentModeEnabled),
       hasPendingBuddyImage: Boolean(pendingBuddyImage),
     });
-    if (operatorDecision.trigger) {
+    if (!waCommand && operatorDecision.trigger) {
       const resolvedOpProvider = resolveActiveOpProvider();
       await startOperatorTask({
         goal: q,
@@ -4898,7 +4928,7 @@ export default function App() {
       setRoboLoading(true);
       const isOsDesktopCommand = /\b(aç\b|kapat\b|sesi\b|ses\s+seviye|parlaklık|alarm|hatırlat|zamanlayıcı|ekran\s+görüntüsü|kamerayı|open\s+|launch\s+|close\s+|volume|brightness)/i.test(q);
       const canLazyStartLiveEngine = Boolean(bedoStatus.available && resolveVoiceProvider(islandSettings).ready);
-      const shouldUseLiveVoiceEngine = (bedoStatus.running || canLazyStartLiveEngine) && (!bedoStatus.paused || isOsDesktopCommand);
+      const shouldUseLiveVoiceEngine = (bedoStatus.running || canLazyStartLiveEngine) && (!bedoStatus.paused || isOsDesktopCommand || waCommand);
       if (shouldUseLiveVoiceEngine) {
         if (bedoStatus.paused) {
           await window.twocode?.bedoSetPaused?.(false);
@@ -4915,6 +4945,11 @@ export default function App() {
           );
           setRoboReplyProvider('Bedo');
         }
+        return;
+      }
+      if (waCommand) {
+        setRoboLoading(false);
+        setRoboReply(langCode === 'tr' ? 'WhatsApp işlemleri için Bedo ses sağlayıcısını bağla.' : 'Connect a Bedo voice provider for WhatsApp actions.');
         return;
       }
       // Fallback to text AI chat when Bedo Live voice isn't running (e.g. OpenAI GPT / Claude / Gemini text key)
@@ -6310,7 +6345,6 @@ export default function App() {
               </div>
             </div>
           ) : islandOverlay === 'all-apps' ? (
-            <Suspense fallback={null}>
             <AllAppsOverlay
               shortcuts={shortcuts}
               activeTab={activeTab}
@@ -6361,9 +6395,7 @@ export default function App() {
                 }
               }}
             />
-            </Suspense>
           ) : islandOverlay === 'mirror' ? (
-            <Suspense fallback={null}>
             <MirrorOverlay
               onClose={() => setIslandOverlay(null)}
               soundEnabled={islandSettings.soundEffects !== false}
@@ -6376,7 +6408,6 @@ export default function App() {
                 blinkingEnabled: islandSettings.blinkingEnabled !== false,
               }}
             />
-            </Suspense>
           ) : (
             <>
               {/* MAIN TAB CONTENT AREA */}
@@ -6704,7 +6735,6 @@ export default function App() {
                         5. FOCUS TAB
                         ============================================================ */}
                     {activeTab === 'timer' && (
-                      <Suspense fallback={null}>
                       <FocusTabView
                         timerSeconds={timerSeconds}
                         focusMinutes={focusMinutes}
@@ -6740,7 +6770,6 @@ export default function App() {
                         }}
                         t={t}
                       />
-                      </Suspense>
                     )}
 
                     {/* ============================================================
@@ -6827,7 +6856,6 @@ export default function App() {
                         10. AGENDA TAB
                         ============================================================ */}
                     {activeTab === 'cal' && (
-                      <Suspense fallback={null}>
                       <AgendaCalendar
                         now={now}
                         target={agendaTarget}
@@ -6838,9 +6866,8 @@ export default function App() {
                         onDeleteEvent={handleDeleteAgendaEvent}
                         onToggleEvent={handleToggleAgendaEvent}
                       />
-                      </Suspense>
                     )}
-                    {activeTab === 'perf' && islandMode === 'expanded' && <Suspense fallback={null}><PerfMonitorTab /></Suspense>}
+                    {activeTab === 'perf' && islandMode === 'expanded' && <PerfMonitorTab />}
                     {/* ============================================================
                         11. MAIL TAB
                         ============================================================ */}

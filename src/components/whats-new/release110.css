@@ -1,0 +1,9 @@
+.release-wa { width: 540px; align-self: center; }
+.release-wa .settings-row { border: none; }
+.release-wa .settings-card { background-color: #141821; }
+.release-wa input { width: 165px; }
+.release-slots,.release-slots .island-sample { height: 100%; }
+:root[data-theme=light] .release-wa .settings-card { background-color: #f1f5fce8; }
+:root[data-theme=light] .release-wa .row-text-col :is(strong,span) { color: #192338; }
+
+.release-wa .settings-input { background: #808ca224; color: inherit; padding: 10px; border: 1px solid #8291a655; border-radius: 8px; }

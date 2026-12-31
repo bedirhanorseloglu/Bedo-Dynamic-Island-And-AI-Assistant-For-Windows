@@ -3,12 +3,13 @@ import { MotionConfig, useReducedMotion } from 'motion/react';
 import { RotateCcw } from 'lucide-react';
 import { getPreview } from '../../releases/previewCatalog.mjs';
 import { resolveRoboAppearance } from '../../roboAppearance.mjs';
+import * as update from './Release110Scenes';
 import * as current from './Release1015Scenes';
 import * as legacy from './ReleaseLegacyRealScenes';
 import * as archive from './ReleaseArchiveScenes';
 import './preview-player.css';
 
-const scenes = { ...current, ...legacy, ...archive };
+const scenes = { ...update, ...current, ...legacy, ...archive };
 
 export default function WhatsNewVisualStage(props) {
   return <PreviewPlayer key={props.preset} {...props} />;

@@ -60,7 +60,7 @@ export default function WhatsNewPage({
       <div className="wnp-toolbar">
         {releases.length > 1 ? (
           <ReleasePicker label={isTr ? 'Sürüm' : 'Version'} value={'v' + activeRelease.version}
-            options={releases.map(r => ({ id: r.version, text: 'v' + r.version + ' · ' + formatReleaseDate(r.date, langCode) }))}
+            options={releases.map(r => ({ id: r.version, text: 'v' + r.version + '  ' + formatReleaseDate(r.date, langCode) }))}
             selected={releases.indexOf(activeRelease)}
             onSelect={i => { setSelectedVer(releases[i].version); setActiveIndex(0); }} />
         ) : <strong>v{activeRelease.version}</strong>}

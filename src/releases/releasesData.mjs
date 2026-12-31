@@ -5,7 +5,9 @@
  *
  * See previewCatalog.mjs for the supported visual presets.
  */
+import { release110 } from './release110.mjs';
 export const RELEASES = [
+  release110,
   {
     version: '1.0.15',
     date: '2026-12-27',

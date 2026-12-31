@@ -66,15 +66,15 @@ export function HudScene({ step, langCode }) {
   );
 }
 
-export function ChatScene({ step, appearance, langCode }) {
+export function ChatScene({ step, appearance, langCode, example }) {
   const scrollRef = useRef(null);
   const tr = langCode === 'tr';
-  const question = tr ? 'Toplantı ne zaman?' : 'When is the meeting?';
-  const reply = tr ? 'Yarın saat 14.00’te.' : 'Tomorrow at 2 PM.';
+  const question = example?.question ?? (tr ? 'Toplantı ne zaman?' : 'When is the meeting?');
+  const reply = example?.reply ?? (tr ? 'Yarın saat 14.00’te.' : 'Tomorrow at 2 PM.');
   return (
     <RealIslandShowcaseHost langCode={langCode} designHeight={390} centered>
       <ChatHistoryThread langCode={langCode} locale={tr ? 'tr-TR' : 'en-US'} scrollRef={scrollRef}
-        resolvedRobo={appearance} session={{ title: tr ? 'Toplantı' : 'Meeting' }}
+        resolvedRobo={appearance} session={{ title: example ? 'WhatsApp' : tr ? 'Toplantı' : 'Meeting' }}
         chatSending={!step} pendingUserText={step ? '' : question}
         messages={step ? [{ id: 'meeting', userText: question, assistantText: reply, timestamp: new Date(2026, 0, 1, 9, 41).getTime() }] : []} />
     </RealIslandShowcaseHost>

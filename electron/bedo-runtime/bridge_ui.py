@@ -53,6 +53,8 @@ class BridgeUI:
         self.on_effects_state_change: Callable[[bool], None] | None = None
         self.on_webcam_toggle: Callable[[bool], None] | None = None
         self.on_wake_trigger: Callable[[str], None] | None = None
+        from actions.whatsapp_notifications import NotificationRequests
+        self.whatsapp_requests = NotificationRequests()
         self.island_state: dict[str, Any] = {}
 
     def is_effectively_muted(self) -> bool:
@@ -234,6 +236,10 @@ class BridgeUI:
             return True
 
         action = str(cmd.get("cmd") or cmd.get("type") or "").strip().lower()
+
+        if action == "whatsapp_result":
+            self.whatsapp_requests.resolve(cmd)
+            return True
 
         if action == "ping":
             self.emit("pong", state=self.get_state(), muted=self.muted, paused=self.paused)

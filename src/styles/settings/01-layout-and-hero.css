@@ -1,3 +1,4 @@
+@import './row-controls.css';
 /* =========================================================
    TWOCODE SETTINGS DESKTOP WINDOW STYLES (1:1 REPLICA)
    ========================================================= */
@@ -391,114 +392,6 @@
   display: block;
 }
 
-.settings-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.022) 100%);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 30px rgba(0, 0, 0, 0.22);
-  border-radius: 20px;
-  padding: 4px 18px;
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.settings-row:last-child,
-.settings-row.no-border {
-  border-bottom: none;
-}
-
-.settings-row.align-top {
-  align-items: flex-start;
-}
-
-.row-left-with-icon {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
-}
-
-.row-left-with-icon.align-top {
-  align-items: flex-start;
-}
-
-.row-text-col {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.row-text-col strong {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.row-text-col span {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
-  line-height: 1.4;
-}
-
-.amber-notice-text {
-  font-style: normal;
-  font-size: 12px;
-  color: #f59e0b;
-  margin-top: 4px;
-  line-height: 1.4;
-}
-
-.row-right-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-/* Toggle Switch */
-.settings-switch {
-  width: 40px;
-  height: 22px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  border: none;
-  padding: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  cursor: pointer;
-  transition: background 0.16s ease;
-  flex-shrink: 0;
-}
-
-.settings-switch.on {
-  background: #ffffff;
-  justify-content: flex-end;
-}
-
-.settings-switch i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #060608;
-  display: block;
-}
-
-.settings-switch:not(.on) i {
-  background: #ffffff;
-}
-
 /* Buttons & Badges */
 .white-pill-btn {
   height: 34px;
@@ -625,4 +518,5 @@
   border-color: #ffffff;
   font-weight: 700;
 }
+
 
