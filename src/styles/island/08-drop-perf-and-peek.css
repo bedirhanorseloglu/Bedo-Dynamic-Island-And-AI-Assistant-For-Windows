@@ -1354,9 +1354,9 @@
   border: none;
   --shell-border-tint: var(--notif-accent-rgb, 110, 142, 185);
   background:
-    radial-gradient(ellipse 86% 52% at 50% 110%,
-      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.24 * var(--glass-density, 1))) 0%,
-      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.08 * var(--glass-density, 1))) 48%,
+    radial-gradient(ellipse 78% 34% at 50% 110%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.18 * var(--glass-density, 1))) 0%,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.06 * var(--glass-density, 1))) 48%,
       transparent 76%),
     var(--shell-liquid-sheen),
     var(--shell-liquid-body);
@@ -1947,7 +1947,7 @@
   font-weight: 450;
   line-height: 1.28;
   letter-spacing: -0.008em;
-  color: rgba(255, 255, 255, 0.74);
+  color: rgba(255, 255, 255, 0.88);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

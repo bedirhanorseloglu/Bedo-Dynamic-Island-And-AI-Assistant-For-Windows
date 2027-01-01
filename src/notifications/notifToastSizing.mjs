@@ -199,7 +199,7 @@ export function measuredToastHeight(contentHeight, padding, fallback) {
   return Math.min(NOTIF_TOAST_HOVER_MAX_HEIGHT, Math.ceil(contentHeight + padding));
 }
 export const NOTIF_TITLE_LINE_HEIGHT_PX = 18;
-export const NOTIF_SUB_LINE_HEIGHT_PX = 17;
+export const NOTIF_SUB_LINE_HEIGHT_PX = 18;
 
 /**
  * Estimates how many visual lines `text` will occupy when wrapped inside `maxLineWidth`.
@@ -347,10 +347,10 @@ export function computeNotifToastHeight({
 
   const contentHeight =
     titleLines * NOTIF_TITLE_LINE_HEIGHT_PX +
-    (subLines > 0 ? 4 + subLines * NOTIF_SUB_LINE_HEIGHT_PX : 0);
+    (subLines > 0 ? 5 + subLines * NOTIF_SUB_LINE_HEIGHT_PX : 0);
   const expandedHeight = Math.min(
     NOTIF_TOAST_HOVER_MAX_HEIGHT,
-    Math.max(baseHeight, Math.ceil(contentHeight + 24))
+    Math.max(baseHeight, Math.ceil(contentHeight + 26))
   );
 
   return {

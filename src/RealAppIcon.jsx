@@ -1,3 +1,4 @@
+import ChatGptLogo from './components/ChatGptLogo.jsx';
 import whatsappIcon from './components/drop/whatsapp.png';
 import React, { useState, useEffect } from 'react';
 
@@ -41,6 +42,10 @@ export default function RealAppIcon({ sc, size = 18 }) {
         <path d="M8 8l8 8M16 8l-8 8" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
     );
+  }
+
+  if (type === 'chatgpt' || /^https?:\/\/(?:www\.chatgpt\.com|chatgpt\.com|chat\.openai\.com)(?:[/?#]|$)/.test(url)) {
+    return <ChatGptLogo size={size} />;
   }
 
   // Gemini

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, FilePlus2, MessageCircle, Plus } from 'lucide-react';
+import { Check, FilePlus2, Plus } from 'lucide-react';
 import RealAppIcon from '../../RealAppIcon';
 import InstalledAppsBrowser from '../installed-apps/InstalledAppsBrowser';
 import { canPin, presets, shortcutTarget } from '../../dock/shortcutEditor.mjs';
@@ -58,7 +58,7 @@ export default function ShortcutPicker({ apps, onPin, langCode, installedApps, i
               const pinned = !canPin(apps, app);
               return (
                 <button type="button" key={item.name} disabled={pinned} onClick={() => onPin(app)}>
-                  {item.name === 'ChatGPT' ? <MessageCircle size={21} /> : <RealAppIcon sc={item} size={21} />}
+                  <RealAppIcon sc={item} size={21} />
                   {item.name}
                   {pinned && <Check size={12} />}
                 </button>

@@ -19,7 +19,6 @@ export default function DockShortcutsPill({
   onAddShortcut,
   addTooltip,
 }) {
-  const [hoverAddApp, setHoverAddApp] = useState(false);
   const [draggingShortcutId, setDraggingShortcutId] = useState(null);
   const [dockWidth, setDockWidth] = useState(DOCK_LAYOUT_METRICS.dockInnerWidth);
   const shortcutDragRef = useRef({ id: null, startX: 0, startY: 0, moved: false });
@@ -75,12 +74,6 @@ export default function DockShortcutsPill({
     [shortcuts, availableWidth]
   );
 
-  useEffect(() => {
-    if (!showAddButton && hoverAddApp) {
-      setHoverAddApp(false);
-    }
-  }, [showAddButton, hoverAddApp]);
-
   const pillClassName = [
     'dock-shortcuts-pill',
     draggingShortcutId ? 'is-reordering' : '',
@@ -90,16 +83,19 @@ export default function DockShortcutsPill({
     .join(' ');
 
   return (
-    <div className={pillClassName}>
-      {visibleShortcuts.map((sc) => (
+    <div className={pillClassName} style={{
+      '--dock-slot': `${DOCK_LAYOUT_METRICS.iconSlotWidth}px`,
+      '--dock-inset': `${DOCK_LAYOUT_METRICS.pillChromeWidth / 2 - 1}px`,
+    }}>
+      {visibleShortcuts.map((sc, index) => (
         <button
           key={sc.id}
           type="button"
           draggable={false}
           data-shortcut-id={sc.id}
           className={`shortcut-brand-btn ${draggingShortcutId === sc.id ? 'is-dragging' : ''}`}
-          title={draggingShortcutId ? undefined : sc.name}
-          style={{ WebkitUserDrag: 'none', userSelect: 'none', touchAction: 'none' }}
+          aria-label={sc.name || sc.url || sc.path}
+          style={{ '--slots-after': visibleShortcuts.length - index - 1 + Number(showAddButton) }}
           onDragStart={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -174,26 +170,15 @@ export default function DockShortcutsPill({
             onOpenApp?.(sc);
           }}
         >
-          <span style={{ pointerEvents: 'none', display: 'inline-flex', WebkitUserDrag: 'none' }}>
-            <RealAppIcon sc={sc} size={15} />
+          <span className="dock-shortcut-icon" aria-hidden="true">
+            <RealAppIcon sc={sc} size={16} />
           </span>
         </button>
       ))}
       {showAddButton && (
-        <div
-          className="shortcut-plus-wrap"
-          onMouseEnter={() => setHoverAddApp(true)}
-          onMouseLeave={() => setHoverAddApp(false)}
-        >
-          {hoverAddApp && <div className="dock-add-tooltip">{addTooltip}</div>}
-          <button
-            type="button"
-            className="shortcut-plus-btn"
-            onClick={onAddShortcut}
-          >
-            <Plus size={14} strokeWidth={2.2} />
-          </button>
-        </div>
+        <button type="button" className="shortcut-plus-btn" aria-label={addTooltip} onClick={onAddShortcut}>
+          <Plus size={13} strokeWidth={2.1} aria-hidden="true" />
+        </button>
       )}
     </div>
   );

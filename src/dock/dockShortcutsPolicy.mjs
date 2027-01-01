@@ -9,10 +9,10 @@ export const DOCK_LAYOUT_METRICS = Object.freeze({
   navTabActiveMaxWidth: 104, // 14px icon + 6px gap + 60px worst-case label + 11px * 2 padding + 1px * 2 border
   navTabGap: 2, // .dock-tabs flex gap
   navTabsSafetyMargin: 4, // subpixel font rendering buffer
-  pillChromeWidth: 18, // 8px * 2 padding + 1px * 2 border
-  iconSlotWidth: 16, // fixed .shortcut-brand-btn width
-  iconGap: 6, // .dock-shortcuts-pill flex gap
-  plusBtnWidth: 14, // .shortcut-plus-btn width
+  pillChromeWidth: 14, // 6px inset and 1px border on each side
+  iconSlotWidth: 22,
+  iconGap: 0, // hit targets meet, spacing is inside each button
+  plusBtnWidth: 22,
 });
 
 export function computeDockTabsWorstCaseWidth(metrics = DOCK_LAYOUT_METRICS) {

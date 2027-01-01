@@ -49,9 +49,9 @@
   );
   --shell-liquid-body: linear-gradient(
     180deg,
-    rgba(238, 243, 252, var(--island-bg-opacity, 0.69)) 0%,
-    rgba(226, 234, 247, calc(var(--island-bg-opacity, 0.69) * 0.92)) 46%,
-    rgba(218, 228, 244, calc(var(--island-bg-opacity, 0.69) * 0.95)) 100%
+    rgba(238, 243, 252, calc(var(--island-bg-opacity, 0.69) * var(--shell-fill-factor, 1))) 0%,
+    rgba(226, 234, 247, calc(var(--island-bg-opacity, 0.69) * var(--shell-fill-factor, 1) * 0.92)) 46%,
+    rgba(218, 228, 244, calc(var(--island-bg-opacity, 0.69) * var(--shell-fill-factor, 1) * 0.95)) 100%
   );
   background: var(--shell-liquid-sheen), var(--shell-liquid-body);
   backdrop-filter: blur(calc(28px * var(--glass-density, 1))) saturate(calc(100% + 90% * var(--glass-density, 1))) brightness(1.1);
@@ -698,11 +698,8 @@
 
 /* Live Island Notification Toast */
 :root[data-theme="light"] .notif-toast-ambient {
-  background: radial-gradient(
-    ellipse 92% 90% at 50% 115%,
-    rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.16 * var(--glass-density, 1))) 0%,
-    transparent 72%
-  );
+  --notif-reading-tint: 243, 247, 253;
+  --notif-reading-alpha: calc(0.48 * var(--glass-density, 1));
 }
 
 :root[data-theme="light"] .notif-toast-avatar.is-person-avatar {
@@ -768,7 +765,10 @@
   text-shadow: none;
 }
 
-:root[data-theme="light"] .notif-kinetic-sub,
+:root[data-theme="light"] .notif-kinetic-sub {
+  color: rgba(15, 23, 42, 0.88);
+}
+
 :root[data-theme="light"] .notif-toast-body,
 :root[data-theme="light"] .notif-toast-content span {
   color: rgba(15, 23, 42, 0.72);

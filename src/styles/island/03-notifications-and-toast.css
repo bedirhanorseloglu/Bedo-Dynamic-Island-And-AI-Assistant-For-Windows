@@ -663,10 +663,16 @@
 .notif-toast-ambient {
   position: absolute;
   inset: 0;
+  --notif-reading-tint: 7, 10, 16;
+  --notif-reading-alpha: calc(0.26 * var(--glass-density, 1));
   background:
-    radial-gradient(ellipse 92% 90% at 50% 115%,
-      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.22 * var(--glass-density, 1))) 0%,
-      transparent 72%);
+    radial-gradient(ellipse 64px 58px at 32px 29px,
+      rgba(var(--notif-accent-rgb, 110, 142, 185), calc(0.16 * var(--glass-density, 1))),
+      transparent),
+    linear-gradient(90deg, transparent,
+      rgba(var(--notif-reading-tint), var(--notif-reading-alpha)) 64px,
+      rgba(var(--notif-reading-tint), var(--notif-reading-alpha)) calc(100% - 48px),
+      transparent);
   pointer-events: none;
   z-index: 0;
   opacity: 1;

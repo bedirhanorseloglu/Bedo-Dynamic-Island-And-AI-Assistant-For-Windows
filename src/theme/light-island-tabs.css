@@ -294,8 +294,6 @@
 }
 
 /* --- Bottom Navigation Dock & Tooltips --- */
-:root[data-theme="light"] .dock-shortcuts-pill,
-:root[data-theme="light"] .notch-morph-shell.state-expanded .dock-shortcuts-pill,
 :root[data-theme="light"] .notch-morph-shell.state-expanded .shortcuts-pill {
   background: linear-gradient(
     155deg,
@@ -309,28 +307,8 @@
     0 0 0 0.5px rgba(15, 23, 42, 0.08);
 }
 
-:root[data-theme="light"] .dock-shortcuts-pill.is-reordering {
-  border-color: rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.58);
-}
-
 :root[data-theme="light"] .dock-divider {
   background: rgba(15, 23, 42, 0.14);
-}
-
-:root[data-theme="light"] .shortcut-brand-btn,
-:root[data-theme="light"] .shortcut-plus-btn {
-  color: rgba(15, 23, 42, 0.78);
-}
-
-:root[data-theme="light"] .shortcut-brand-btn:hover,
-:root[data-theme="light"] .shortcut-plus-btn:hover {
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .shortcut-brand-btn.is-dragging {
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 }
 
 :root[data-theme="light"] .dock-liquid-bubble {
@@ -361,7 +339,6 @@
   color: #0f172a;
 }
 
-:root[data-theme="light"] .dock-add-tooltip,
 :root[data-theme="light"] .modern-tooltip-bubble {
   background: linear-gradient(160deg, rgba(250, 252, 255, calc(0.76 * var(--glass-density, 1))) 0%, rgba(236, 242, 252, calc(0.64 * var(--glass-density, 1))) 100%);
   backdrop-filter: blur(calc(20px * var(--glass-density, 1))) saturate(185%);
@@ -372,7 +349,6 @@
   box-shadow: 0 10px 24px rgba(15, 23, 42, calc(0.14 * var(--glass-density, 1))), 0 0 0 0.5px rgba(15, 23, 42, calc(0.1 * var(--glass-density, 1))), inset 0 1px 0 #ffffff;
 }
 
-:root[data-theme="light"] .dock-add-tooltip::after,
 :root[data-theme="light"] .modern-tooltip-portal.is-top .modern-tooltip-bubble::after {
   border-color: rgba(242, 247, 254, calc(0.78 * var(--glass-density, 1))) transparent transparent transparent;
   filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.12));

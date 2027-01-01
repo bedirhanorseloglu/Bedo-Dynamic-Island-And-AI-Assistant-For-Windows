@@ -42,9 +42,9 @@
   );
   --shell-liquid-body: linear-gradient(
     180deg,
-    rgba(5, 7, 11, var(--island-bg-opacity, 0.98)) 0%,
-    rgba(10, 13, 20, var(--island-bg-opacity, 0.96)) 26%,
-    rgba(7, 9, 15, var(--island-bg-opacity, 0.97)) 100%
+    rgba(5, 7, 11, calc(var(--island-bg-opacity, 0.98) * var(--shell-fill-factor, 1))) 0%,
+    rgba(10, 13, 20, calc(var(--island-bg-opacity, 0.96) * var(--shell-fill-factor, 1))) 26%,
+    rgba(7, 9, 15, calc(var(--island-bg-opacity, 0.97) * var(--shell-fill-factor, 1))) 100%
   );
   background: var(--shell-liquid-sheen), var(--shell-liquid-body);
   border: none;
@@ -60,6 +60,15 @@
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     margin-top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Reduce only the glass fill, keeping HUD text and controls fully visible. */
+.notch-morph-shell:where(.state-hud, .state-battery, .state-mini-progress) {
+  --shell-fill-factor: 0.75;
+}
+
+.notch-morph-shell.state-notif-toast {
+  --shell-fill-factor: 0.83;
 }
 
 .notch-morph-shell.is-morphing,

@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import { isFocusCompletionNotification } from '../../focus/focusCompletionPolicy.mjs';
 import { shouldMountCollapsedLayer } from '../../performance/memoryHygiene.mjs';
 import NotifToastContent from '../NotifToastContent';
+import { NOTIF_TOAST_HOVER_MAX_HEIGHT } from '../../notifications/notifToastSizing.mjs';
 import { TransferShortcut } from '../drop/WhatsAppTransfers';
 import { NotifBrandIcon, NotificationAvatar } from '../../notifications/notificationVisuals';
 
@@ -25,13 +26,15 @@ export default function NotifToastLayer({ activeToastBanner, bodyRef, handleCycl
           className={`morph-layer layer-notif-toast ${islandMode === 'notif-toast' ? 'is-visible' : ''} ${isNotifStackHovered ? 'is-paused' : ''} ${isHoverExpanded ? 'is-hover-expanded' : ''} ${notifPresentation.kind === 'audio' || notifPresentation.kind === 'video' ? 'is-call-notification' : ''} ${isFocusCompletionNotification(activeToastBanner) ? 'is-focus-complete' : ''}`}
           role="button"
           tabIndex={0}
-          title={t('topbar.openApp')}
-          style={{ '--notif-stay-ms': `${toastStayMs}ms` }}
+          aria-description={t('topbar.openApp')}
+          style={{ '--notif-stay-ms': `${toastStayMs}ms`, '--notif-max-height': `${NOTIF_TOAST_HOVER_MAX_HEIGHT}px` }}
           onMouseEnter={() => handleToastStackHoverChange(true)}
           onMouseLeave={() => handleToastStackHoverChange(false)}
           onWheel={(event) => {
             if (toastNotifStack.length <= 1) return;
             event.stopPropagation();
+            const body = event.target.closest('.notif-kinetic-body');
+            if (body && body.scrollHeight > body.clientHeight) return;
             handleCycleToastStack(event.deltaY >= 0 ? 1 : -1);
           }}
           onClick={(event) => {

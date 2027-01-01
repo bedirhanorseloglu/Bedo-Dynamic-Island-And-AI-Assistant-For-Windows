@@ -28,6 +28,14 @@ test('MAX_DOCK_SHORTCUTS equals 8 for the standard 584px dock inner width with d
   assert.equal(MAX_DOCK_SHORTCUTS, 8);
 });
 
+test('replacing the add control with the final shortcut keeps the rail stationary', () => {
+  const full = computeDockPillWidth(8);
+  assert.equal(full, 190);
+  assert.equal(computeDockPillWidth(7, { includePlus: true }), full);
+  assert.equal(computeMaxDockShortcuts({ availableWidth: full - 1 }), 7);
+  assert.equal(computeMaxDockShortcuts({ availableWidth: full }), 8);
+});
+
 test('dock width invariants guarantee zero overflow and maximal packing', () => {
   const reservedTabs = computeDockTabsWorstCaseWidth();
   const maxWidthFull =

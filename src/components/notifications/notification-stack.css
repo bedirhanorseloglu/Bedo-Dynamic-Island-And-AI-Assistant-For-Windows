@@ -17,8 +17,7 @@
 
 .layer-notif-toast.is-hover-expanded {
   align-items: flex-start;
-  padding-top: 11px;
-  padding-bottom: 11px;
+  padding-block: 13px;
 }
 
 .layer-notif-toast.is-hover-expanded .notif-kinetic-slot {
@@ -27,6 +26,21 @@
 
 .layer-notif-toast.is-hover-expanded .notif-front-controls {
   margin-top: 2px;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-kinetic-body {
+  justify-content: flex-start;
+  gap: 5px;
+  max-height: calc(var(--notif-max-height, 220px) - 26px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: currentColor transparent;
+}
+
+.layer-notif-toast.is-hover-expanded .notif-kinetic-body > * {
+  flex-shrink: 0;
+  text-wrap-style: pretty;
 }
 
 .layer-notif-toast.is-hover-expanded .notif-kinetic-title {
@@ -43,13 +57,7 @@
   text-overflow: clip;
   word-break: break-word;
   overflow-wrap: anywhere;
-  max-height: 144px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.layer-notif-toast.is-hover-expanded .notif-kinetic-sub::-webkit-scrollbar {
-  display: none;
+  line-height: 18px;
 }
 
 .notif-front-controls {
