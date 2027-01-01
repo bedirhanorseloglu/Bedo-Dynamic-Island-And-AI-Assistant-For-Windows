@@ -19,6 +19,7 @@ export default function OperatorLiveLayer({ bedoStatus, islandMode, islandModeRe
             }
             onSteer={({ text, referenceImageDataUrl }) =>
               steerOperatorTask({
+                taskId: operatorState.taskId,
                 text,
                 referenceImageDataUrl,
                 language: langCode,

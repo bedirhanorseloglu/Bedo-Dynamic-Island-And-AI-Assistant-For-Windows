@@ -14,7 +14,7 @@ import { CLOCK_STORAGE_KEY } from '../../typography';
 
 const evening = new Date(2026, 0, 1, 18, 30);
 
-export default function IslandSample({ settings, expanded, langCode, numberFontIndex }) {
+export default function IslandSample({ settings, expanded, langCode, numberFontIndex, children, topbarExtra }) {
   const [clock24, setClock24] = useState(() => {
     try { return JSON.parse(localStorage.getItem(CLOCK_STORAGE_KEY) || '{}').clock24Hour !== false; }
     catch { return true; }
@@ -72,12 +72,12 @@ export default function IslandSample({ settings, expanded, langCode, numberFontI
     <div className="island-sample" inert>
       <RealIslandShowcaseHost designWidth={expanded ? 716 : 300} designHeight={expanded ? 310 : 80}
         lightBackdrop={light} langCode={langCode}>
-        <RealExpandedIsland {...appearance} shellPreview={shellPreview} countryCode={settings.countryCode}
+        <RealExpandedIsland {...appearance} shellPreview={shellPreview} topbarExtra={topbarExtra} countryCode={settings.countryCode}
           langCode={langCode} isLight={light} blinkingEnabled={false}>
-          <div className="home-view is-layout-classic">
+          {children ?? <div className="home-view is-layout-classic">
             <HeroClock timeStr={clock.time} suffix={clock.suffix} sizePercent={100}
               color={light ? '#152235' : '#ffffff'} fontIndex={numberFontIndex}/>
-          </div>
+          </div>}
         </RealExpandedIsland>
       </RealIslandShowcaseHost>
     </div>

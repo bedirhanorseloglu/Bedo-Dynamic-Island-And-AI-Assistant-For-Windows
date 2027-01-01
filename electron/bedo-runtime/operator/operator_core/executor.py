@@ -159,6 +159,9 @@ class DesktopActionExecutor:
     ) -> ExecutionResult:
         act = str(action.action_type or "").strip().lower()
 
+        if abort_event is not None and abort_event.is_set():
+            return ExecutionResult(ok=False, message="Aborted before execution.")
+
         if act in ("observe_screen", "inspect_uia"):
             return ExecutionResult(ok=True, message="Observed current screen.", strategy=LocateStrategy.DIRECT.value)
 
@@ -175,7 +178,8 @@ class DesktopActionExecutor:
             lower_url = url.lower()
             prev_info = get_foreground_window_info() if sys.platform == "win32" else {}
             if lower_url.startswith("http://") or lower_url.startswith("https://"):
-                webbrowser.open(url)
+                if not webbrowser.open(url):
+                    return ExecutionResult(ok=False, message="Browser failed to open URL.")
                 if inspect.isfunction(webbrowser.open) and getattr(webbrowser.open, "__module__", "") == "webbrowser":
                     self._wait_for_window_ready(prev_info, abort_event)
                 return ExecutionResult(ok=True, message=f"Opened URL: {url}", strategy=LocateStrategy.DIRECT.value)
@@ -264,24 +268,29 @@ class DesktopActionExecutor:
         if act == "type_text":
             if pt is not None:
                 ok_c, err_c = self._click_at(pt.x, pt.y, button="left", clicks=1)
-                if not ok_c and err_c == ERROR_ACCESS_DENIED:
+                if not ok_c:
                     return self._wrap_input_result(False, err_c, "", pt, action, language)
                 if abort_event is not None and abort_event.wait(0.05):
                     return ExecutionResult(ok=False, message="Aborted before typing.")
             else:
                 self._ensure_real_target_focus_and_cursor(move_cursor_off_overlay=False)
             if action.clear_first:
-                self._hotkey(["ctrl", "a"])
-                time.sleep(0.015)
-                self._press_key("backspace")
-                time.sleep(0.015)
+                for operation in (lambda: self._hotkey(["ctrl", "a"]), lambda: self._press_key("backspace")):
+                    if abort_event is not None and abort_event.is_set():
+                        return ExecutionResult(ok=False, message="Aborted before clearing input.")
+                    ok, err = operation()
+                    if not ok:
+                        return self._wrap_input_result(False, err, "", pt, action, language)
+                    time.sleep(0.015)
+            if abort_event is not None and abort_event.is_set():
+                return ExecutionResult(ok=False, message="Aborted before typing.")
             ok, err = self._type_text(action.text)
             if ok and action.press_enter:
                 if abort_event is not None and abort_event.wait(0.03):
                     return ExecutionResult(ok=False, message="Aborted before pressing Enter.")
                 if abort_event is None:
                     time.sleep(0.025)
-                self._press_key("enter")
+                ok, err = self._press_key("enter")
             suffix = " and pressed Enter." if (ok and action.press_enter) else "."
             return self._wrap_input_result(ok, err, f"Typed text into target{suffix}", pt, action, language)
 
@@ -298,12 +307,18 @@ class DesktopActionExecutor:
             ok, err = self._hotkey(parts)
             return self._wrap_input_result(ok, err, f"Applied hotkey {'+'.join(parts)}.", pt, action, language)
 
+        if act not in {"send_message", "send_email", "post_message", "submit_form", "payment_submit",
+                        "checkout", "purchase", "delete_file"}:
+            return ExecutionResult(ok=False, message=f"Unsupported or incomplete action: {act}")
+
         # Gated critical UI actions (e.g., send_message / payment_submit) carrying point or keys
         if pt is not None:
             ok, err = self._click_at(pt.x, pt.y, button="left", clicks=1)
             return self._wrap_input_result(ok, err, f"Executed {act} click at ({pt.x}, {pt.y}).", pt, action, language)
         if action.keys:
             parts = [p.strip().lower() for p in action.keys.replace("-", "+").split("+") if p.strip()]
+            if not parts:
+                return ExecutionResult(ok=False, message="Missing key.")
             ok, err = self._hotkey(parts) if len(parts) > 1 else self._press_key(parts[0])
             return self._wrap_input_result(ok, err, f"Executed {act} key '{action.keys}'.", pt, action, language)
 

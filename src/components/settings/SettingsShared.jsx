@@ -108,6 +108,7 @@ export const DEFAULT_SETTINGS = {
   focusGuardCustom: '',
   focusGuardWaitSec: 5,
   focusGuardLeaveMin: 5,
+  performanceProfile: 'balanced',
   gameOptEnabled: true,
   gameOptHideIsland: true,
   gameOptPauseAnimations: true,
@@ -147,6 +148,7 @@ export const PAGE_HEADERS = {
     subtitle: 'Bedo stops you for a moment when something distracts you',
     hasSearch: true,
   },
+  performance: { title: 'Performance', subtitle: 'Tune background resource usage' },
   gameopt: {
     title: 'Game optimization',
     subtitle: 'Choose how Bedo works while you play',

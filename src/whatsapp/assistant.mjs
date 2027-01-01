@@ -43,6 +43,6 @@ export function notificationRequest({action,contact}, history, settings, tr, mod
   if (voice) return {action, notifications: selected.slice(0, action === 'summary' ? 8 : 1).reverse()
     .map(n => ({title: String(n.title || '').slice(0,128), body:n.body.slice(0,1000)}))};
   if (action === 'read') return {text: [latest.title,latest.body].join('\n')};
-  if (!settings.waAi) return {text: tr ? 'Bildirimler ayarlarında WhatsApp için Gemini’yi aç.' : 'Enable Gemini for WhatsApp in Notifications.'};
+  if (!settings.waAi) return {text: tr ? 'WhatsApp mesajları için Gemini ile özet ve yanıt hazırlama kapalı.' : 'Gemini summaries and replies are off for WhatsApp messages.'};
   return {action, messages: selected.slice(0, action === 'draft' ? 1 : 8).reverse().map(n => [n.title, n.body.slice(0,1000)])};
 }

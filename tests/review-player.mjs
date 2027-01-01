@@ -16,6 +16,20 @@ export async function reviewPlayer(slides, lang, standalone) {
     q('.wnp-nav button:last-child').click();
     await delay(160);
   }
+  if (!standalone && slides.length === 1) {
+    const select = async (selector, match) => {
+      q(selector).click();
+      await wait(() => q('.wnp-options button'), 'Missing menu');
+      const option = [...document.querySelectorAll('.wnp-options button')].find(button => match(button.textContent));
+      if (!option) throw Error('Missing option');
+      option.click();
+      await delay(100);
+    };
+    await select('.wnp-toolbar > div button', text => text.startsWith('v' + slides[0].version + ' '));
+    if (q('.wn-player').dataset.preset !== slides[0].preset) {
+      await select('.wnp-toolbar nav div button', text => text.trim() === slides[0].title);
+    }
+  }
   let checked=0;
   for(const [i,{preset,title,steps}] of slides.entries()){
     await wait(()=>q('.wn-player')?.dataset.preset===preset && q('.wnp-caption h2')?.textContent===title,preset);
@@ -41,6 +55,7 @@ export async function reviewPlayer(slides, lang, standalone) {
     checked++;
     if(i+1<slides.length) q('.wnp-toolbar nav > button:last-child').click();
   }
+  if (slides.length === 1) return checked;
   q('.wnp-toolbar nav > button:first-child').click();
   await wait(()=>q('.wn-player')?.dataset.preset===slides.at(-2).preset,'Previous');
   q('.wnp-toolbar nav > button:last-child').click();

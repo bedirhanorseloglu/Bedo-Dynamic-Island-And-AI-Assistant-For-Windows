@@ -1339,6 +1339,133 @@ class SafeOSActionsAndFastPathTests(unittest.TestCase):
         self.assertEqual(len(rec_exec.actions), 1)
         self.assertEqual(rec_exec.actions[0].keys, "win+d")
 
+    def test_local_shortcuts_never_capture(self):
+        rec, capture = RecordingExecutor(), mock.Mock()
+        planner = OperatorPlanner(executor=rec, capture_fn=capture)
+        for goal, target in [
+            ("Wi-Fi ayarlarını aç", "ms-settings:network-wifi"),
+            ("Open task manager", "taskmgr.exe"),
+            ("Bluetooth ayarlarını aç", "ms-settings:bluetooth"),
+            ("Open display settings", "ms-settings:display"),
+            ("Ses ayarlarını aç", "ms-settings:sound"),
+            ("Paint'i aç", "mspaint.exe"),
+            ("Bildirim ayarlarını aç", "ms-settings:notifications"),
+            ("open paint and type hello", None),
+        ]:
+            events = []
+            rec.actions.clear()
+            planner.run_task("local", goal, events.append, provider="local")
+            self.assertEqual([a.url or a.app for a in rec.actions], [target] if target else [])
+            self.assertEqual(events[-1]["type"], "task_completed" if target else "task_error")
+        capture.assert_not_called()
+
+    def test_false_strings_do_not_submit_or_finish(self):
+        done, _, _, action, valid = DefaultPlannerLLM._parse_plan_dict({
+            "done": "false", "action": {"action_type": "type_text", "clear_first": "false", "press_enter": "false"},
+        })
+        self.assertTrue(valid)
+        self.assertFalse(done or action.press_enter or action.clear_first)
+
+    def test_copy_checks_text_destination_and_directory_merge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            dst = Path(tmp) / "out"
+            src.mkdir()
+            (dst / "src").mkdir(parents=True)
+            (src / "a.txt").write_text("new")
+            (dst / "src" / "a.txt").write_text("old")
+            for source, target in [(src, dst), (src / "a.txt", dst / "src" / "a.txt")]:
+                risk = classify_action(StepAction(action_type="copy_file", path=str(source), text=str(target)))
+                self.assertTrue(risk.requires_approval)
+                self.assertIn(str(target), risk.detail)
+
+    def test_approval_is_single_use_even_for_same_category(self):
+        gate = ApprovalGate()
+        events = []
+
+        def respond(event):
+            events.append(event)
+            args = ("t", event["approval_id"])
+            self.assertTrue(gate.resolve(*args, len(events) == 1))
+            self.assertFalse(gate.resolve(*args, True))
+
+        for path, expected in [("first.txt", True), ("second.txt", False)]:
+            risk = classify_action(StepAction(action_type="delete_file", path=path, detail="same"))
+            self.assertEqual(risk.detail, path)
+            self.assertEqual(gate.request_approval("t", risk, None, respond, AbortController())[0], expected)
+        self.assertEqual(len(events), 2)
+
+    def test_failed_input_does_not_type_or_claim_submission(self):
+        driver = mock.Mock()
+        driver.check_uipi_blocked.return_value = False
+        executor = DesktopActionExecutor(win32_driver=driver, use_pyautogui=False)
+        action = StepAction(action_type="type_text", point=TargetPoint(20, 30), text="hello", press_enter=True)
+        executor._click_at = mock.Mock(return_value=(False, 1))
+        executor._type_text = mock.Mock(return_value=(True, 0))
+        executor._press_key = mock.Mock(return_value=(False, 1))
+        self.assertFalse(executor.execute(action).ok)
+        executor._type_text.assert_not_called()
+        executor._click_at.return_value = (True, 0)
+        self.assertFalse(executor.execute(action).ok)
+        executor._type_text.assert_called_once()
+        stop = threading.Event()
+        stop.set()
+        self.assertFalse(executor.execute(action, abort_event=stop).ok)
+        self.assertEqual(executor._click_at.call_count, 2)
+
+    def test_stale_window_and_missing_field_skip_input(self):
+        for target in ("", "missing field"):
+            executor = DesktopActionExecutor(use_pyautogui=False)
+            plans = ScriptedPlannerLLM([
+                StepPlan(done=False, action=StepAction(action_type="type_text", target_query=target, text="draft")),
+                StepPlan(done=True, summary="incorrect success"),
+            ])
+            planner = OperatorPlanner(executor=executor, planner_llm=plans,
+                uia_locator=UIALocator(provider=FakeUIAProvider([])), capture_fn=lambda: None,
+                vision_locator=VisionLocator(capture_fn=lambda: None))
+            events = []
+            with mock.patch("operator_core.planner.restore_focus_away_from_bedo"), \
+                 mock.patch("operator_core.planner.list_open_user_windows", return_value=[]), \
+                 mock.patch("operator_core.planner.get_foreground_window_info", return_value={"hwnd": 202}), \
+                 mock.patch.object(executor, "execute") as execute:
+                planner.run_task("stale", "type", events.append)
+                execute.assert_not_called()
+                self.assertEqual(events[-1]["type"], "task_error")
+
+    def test_model_reobserves_after_typing_even_if_it_predicted_success(self):
+        rec = RecordingExecutor()
+        capture = mock.Mock(return_value=None)
+        planner = OperatorPlanner(executor=rec, capture_fn=capture,
+            uia_locator=UIALocator(provider=FakeUIAProvider([])))
+        events = []
+        with mock.patch("operator_core.planner.call_multimodal_json", side_effect=[
+            {"action": {"action_type": "type_text", "text": "test"}, "done_after_action": True},
+            {"done": True, "summary": "Verified"},
+        ]):
+            planner.run_task("verify", "Type test", events.append)
+        self.assertEqual(len(rec.actions), 1)
+        self.assertEqual(capture.call_count, 2)
+        self.assertEqual(events[-1]["summary"], "Verified")
+
+    def test_identical_append_is_not_executed_twice(self):
+        rec = RecordingExecutor()
+        plan = StepPlan(done=False, action=StepAction(action_type="append_file", path="notes.txt", text="one"))
+        planner = OperatorPlanner(executor=rec, planner_llm=ScriptedPlannerLLM([plan, plan]),
+            uia_locator=UIALocator(provider=FakeUIAProvider([])), capture_fn=lambda: None)
+        events = []
+        planner.run_task("append", "Append one", events.append)
+        self.assertEqual(len(rec.actions), 1)
+        self.assertEqual(events[-1]["type"], "task_error")
+
+    def test_compound_url_requires_next_step_and_limit_is_not_success(self):
+        plans = ScriptedPlannerLLM([StepPlan(done=False, action=StepAction(
+            action_type="open_url", url="https://example.org"), raw={"done_after_action": True})])
+        planner = OperatorPlanner(executor=RecordingExecutor(), planner_llm=plans,
+            uia_locator=UIALocator(provider=FakeUIAProvider([])), capture_fn=lambda: None)
+        events = []
+        planner.run_task("url", "Open example and click the link", events.append, max_steps=1)
+        self.assertEqual(events[-1]["type"], "task_error")
+
     def test_fast_path_match_fast_os_plan_and_compound_rejection(self) -> None:
         from operator_core.fast_path import match_fast_os_plan
 

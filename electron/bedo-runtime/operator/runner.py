@@ -163,8 +163,10 @@ class OperatorRunner:
         if action == "approval_response":
             task_id = str(cmd.get("task_id") or "").strip()
             approval_id = str(cmd.get("approval_id") or "").strip()
-            approved = bool(cmd.get("approved", False))
+            approved = cmd.get("approved") is True
             reason = str(cmd.get("reason") or "").strip()
+            if not task_id or not approval_id:
+                return True
             self.approval_gate.resolve(
                 task_id=task_id,
                 approval_id=approval_id,

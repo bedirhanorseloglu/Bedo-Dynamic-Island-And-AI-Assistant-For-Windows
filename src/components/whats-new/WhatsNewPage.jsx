@@ -63,7 +63,7 @@ export default function WhatsNewPage({
             options={releases.map(r => ({ id: r.version, text: 'v' + r.version + '  ' + formatReleaseDate(r.date, langCode) }))}
             selected={releases.indexOf(activeRelease)}
             onSelect={i => { setSelectedVer(releases[i].version); setActiveIndex(0); }} />
-        ) : <strong>v{activeRelease.version}</strong>}
+        ) : <strong>{activeRelease.previewLabel || 'v' + activeRelease.version}</strong>}
         <time dateTime={activeRelease.date}>{formattedDate}</time>
         {highlights.length > 1 && (
           <nav aria-label={isTr ? 'Yenilikler' : 'Highlights'}>

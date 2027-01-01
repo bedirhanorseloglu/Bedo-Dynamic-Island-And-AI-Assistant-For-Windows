@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from voice_turn import VoiceTurn
+from actions.assistant_agenda import AGENDA_TOOLS
 from voice_sessions import VoiceSession, connect_voice
 import datetime
 import math
@@ -381,12 +382,10 @@ class JarvisLive:
 
     @staticmethod
     def _should_play_success_sfx(tool_name: str, args: dict, result) -> bool:
+        if tool_name in AGENDA_TOOLS:
+            return str(result).endswith(("kaydedildi.", "ertelendi.", "iptal edildi."))
         action_tools = {
             "open_app",
-            "add_calendar_event",
-            "add_reminder",
-            "delete_calendar_event",
-            "remove_calendar_event",
         }
         if tool_name in action_tools:
             return True
@@ -457,7 +456,7 @@ class JarvisLive:
     async def _execute_tool(self, fc) -> types.FunctionResponse:
         name = fc.name
         args = dict(fc.args or {})
-        private_tool = "whatsapp" in name
+        private_tool = "whatsapp" in name or name in AGENDA_TOOLS
         print(f"[JARVIS] 🔧 {name}" if private_tool else f"[JARVIS] 🔧 {name} {args}")
         self.ui.set_state("THINKING")
 
@@ -529,72 +528,8 @@ class JarvisLive:
                     None, lambda: get_weather_summary(args.get("location") or None))
                 result = r or "Hava durumu bilgisi alindi."
 
-            elif name == "get_calendar_events":
-                from actions.calendar import get_calendar_events
-                r = await loop.run_in_executor(
-                    None,
-                    lambda: get_calendar_events(
-                        args.get("query", "today"),
-                        int(args.get("limit", 6) or 6),
-                    ),
-                )
-                result = r or "Takvim bilgisi alindi."
-
-            elif name == "add_calendar_event":
-                from actions.calendar import add_calendar_event
-                r = await loop.run_in_executor(
-                    None,
-                    lambda: add_calendar_event(
-                        args.get("title", ""),
-                        args.get("start_iso", ""),
-                        args.get("end_iso", ""),
-                        args.get("notes", ""),
-                        args.get("location", ""),
-                        args.get("calendar_name", ""),
-                        bool(args.get("all_day", False)),
-                    ),
-                )
-                result = r or "Takvim etkinligi eklendi."
-
-            elif name == "delete_calendar_event":
-                from actions.calendar import delete_calendar_event
-                r = await loop.run_in_executor(
-                    None,
-                    lambda: delete_calendar_event(
-                        args.get("title", ""),
-                        args.get("start_iso", ""),
-                        args.get("calendar_name", ""),
-                        bool(args.get("delete_all_matches", False)),
-                    ),
-                )
-                result = r or "Takvim etkinligi silindi."
-
-            elif name == "get_reminders":
-                from actions.reminders import get_reminders
-                r = await loop.run_in_executor(
-                    None,
-                    lambda: get_reminders(
-                        args.get("query", "upcoming"),
-                        int(args.get("limit", 8) or 8),
-                        args.get("list_name", ""),
-                    ),
-                )
-                result = r or "Animsatici bilgisi alindi."
-
-            elif name == "add_reminder":
-                from actions.reminders import add_reminder
-                r = await loop.run_in_executor(
-                    None,
-                    lambda: add_reminder(
-                        args.get("title", ""),
-                        args.get("due_iso", ""),
-                        args.get("notes", ""),
-                        args.get("list_name", ""),
-                        args.get("priority", ""),
-                        bool(args.get("all_day", False)),
-                    ),
-                )
-                result = r or "Animsatici eklendi."
+            elif name in AGENDA_TOOLS:
+                result = await self.ui.agenda_requests.query(self.ui.emit, name, args)
 
             elif name == "browser_control":
                 from actions.browser import browser_control
@@ -849,6 +784,8 @@ class JarvisLive:
         )
 
     async def _send_realtime(self):
+        from wake_command import send_wake_audio
+        await send_wake_audio(self.ui, self.session)
         while True:
             msg = await self.out_queue.get()
             if isinstance(msg, dict) and msg.get("audio_stream_end"):

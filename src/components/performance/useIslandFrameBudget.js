@@ -21,6 +21,7 @@ export function useIslandFrameBudget({
   isShellMorphing,
   hasActiveReaction,
   isMediaPlaying,
+  equalizerFps=DEFAULT_EQUALIZER_FPS,
 }) {
   const { isRestingIdle, isExpandedVisible, shouldAnimateEqualizer } = resolveFrameBudgetState({
     islandMode,
@@ -44,7 +45,7 @@ export function useIslandFrameBudget({
     if (!el) return undefined;
 
     return startFramePacedLoop({
-      fps: DEFAULT_EQUALIZER_FPS,
+      fps: equalizerFps,
       onFrame: ({ now }) => {
         const target = shellRef?.current;
         if (!target) return;
@@ -55,7 +56,7 @@ export function useIslandFrameBudget({
         target.style.setProperty('--eq-bar-4', String(b4));
       },
     });
-  }, [shouldAnimateEqualizer, shellRef]);
+  }, [shouldAnimateEqualizer, shellRef, equalizerFps]);
 
   return { isRestingIdle, isExpandedVisible };
 }

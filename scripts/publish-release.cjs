@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { execSync } = require('child_process');
+const { signingArgs, packageWindows } = require('./windows-signing.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const PKG_PATH = path.join(ROOT, 'package.json');
@@ -23,6 +24,7 @@ function run(cmd) {
 }
 
 async function main() {
+  signingArgs(process.env);
   const pkg = JSON.parse(fs.readFileSync(PKG_PATH, 'utf8'));
   const currentVersion = pkg.version;
   const suggested = bumpPatch(currentVersion);
@@ -78,13 +80,7 @@ async function main() {
 
     // 3. Build single latest Bedo Setup <version>.exe + latest.yml (publishes to GitHub if GH_TOKEN is set)
     const hasToken = Boolean(process.env.GH_TOKEN || process.env.GITHUB_TOKEN);
-    if (hasToken) {
-      console.log('\nGH_TOKEN bulundu -> GitHub Release otomatik yukleniyor...');
-      run('npx electron-builder --win nsis --publish always');
-    } else {
-      console.log('\nGH_TOKEN tanimli degil -> Tek guncel Setup.exe + latest.yml uretiliyor...');
-      run('npx electron-builder --win nsis --publish never');
-    }
+    packageWindows(hasToken);
 
     // Remove intermediate unpacked/debug artifacts so release/ stays clean with the single .exe (+ latest.yml)
     for (const extra of ['win-unpacked', 'squirrel-windows', 'builder-debug.yml']) {

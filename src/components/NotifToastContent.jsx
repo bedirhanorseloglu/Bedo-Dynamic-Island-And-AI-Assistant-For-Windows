@@ -7,6 +7,7 @@ import './notifications/toast-motion.css';
 import './notifications/toast-surface.css';
 
 export default function NotifToastContent({
+  bodyRef,
   avatarNode,
   presentation,
   trailingNode = null,
@@ -45,7 +46,7 @@ export default function NotifToastContent({
         >
           <div className="notif-toast-hero">{avatarNode}</div>
 
-          <div className="notif-kinetic-body">
+          <div ref={bodyRef} className="notif-kinetic-body">
             <div className="notif-kinetic-title">
               <NotificationText text={presentation.title} />
             </div>

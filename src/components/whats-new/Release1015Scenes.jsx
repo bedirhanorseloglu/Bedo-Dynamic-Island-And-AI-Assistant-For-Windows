@@ -125,6 +125,7 @@ export function LiveLyricsTabJumpScene({ step, bodyColor, eyeColorHex,
  * and `AllAppsOverlay` inside the real `.notch-morph-shell`.
  */
 export function ControlCenterClockAppsScene({ step, bodyColor, eyeColorHex,
+  homeContent, topbarExtra, menuProps, clockProps, isLight = false,
   outfit = 'None',
   seasonalOutfits = false,
   langCode = 'tr',
@@ -172,6 +173,8 @@ export function ControlCenterClockAppsScene({ step, bodyColor, eyeColorHex,
     >
       <RealExpandedIsland bodyColor={bodyColor} eyeColorHex={eyeColorHex}
         activeTab="home"
+        topbarExtra={topbarExtra}
+        isLight={isLight}
         appsOverlay={phase === 2 ? { onClose: NOOP, onManageApps: NOOP } : null}
         isCustomizingClock={phase === 1}
         showMenuOpen={phase === 0}
@@ -200,6 +203,7 @@ export function ControlCenterClockAppsScene({ step, bodyColor, eyeColorHex,
               onCheckUpdates={NOOP}
               onFoldIn={NOOP}
               onQuitClick={NOOP}
+              {...menuProps}
             />
           ) : null
         }
@@ -222,14 +226,14 @@ export function ControlCenterClockAppsScene({ step, bodyColor, eyeColorHex,
             onDismissMenu={NOOP}
             onTapSound={NOOP}
           />
-        ) : (
+        ) : phase === 0 && homeContent ? homeContent : (
           <div className={`home-view ${phase === 1 ? 'is-clock-customizing' : 'is-layout-classic'}`}>
             <HeroClock
               timeStr="19:42"
               suffix=""
-              fontIndex={activeFontIdx}
-              color={activeClockColor}
-              sizePercent={phase === 1 ? 68 : 100}
+              fontIndex={clockProps?.clockFontIndex ?? activeFontIdx}
+              color={clockProps?.clockColor ?? activeClockColor}
+              sizePercent={phase === 1 ? clockProps?.clockSizePercent ?? 68 : 100}
               onClick={NOOP}
             />
             {phase === 1 && (
@@ -251,6 +255,7 @@ export function ControlCenterClockAppsScene({ step, bodyColor, eyeColorHex,
                 onResetAll={NOOP}
                 onDone={NOOP}
                 t={t}
+                {...clockProps}
               />
             )}
           </div>

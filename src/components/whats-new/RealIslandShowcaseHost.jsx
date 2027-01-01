@@ -191,6 +191,7 @@ export function RealExpandedIsland({
   isLight = false,
   langCode = 'tr',
   menuSlot = null,
+  topbarExtra = null,
   shellPreview = null,
   overlay = null,
   children,
@@ -235,6 +236,7 @@ export function RealExpandedIsland({
               </svg>
               <span>84%</span>
             </span>}
+            {!appsOverlay && !mirrorOverlay && topbarExtra}
           </div>
 
           <div className="topbar-center" ref={modeCenterRef}>

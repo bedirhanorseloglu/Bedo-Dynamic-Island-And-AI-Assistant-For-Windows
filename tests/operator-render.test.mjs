@@ -1074,6 +1074,49 @@ test('Built bundle Main Island (dist/index.html) renders without GlobalErrorBoun
   assert.equal(outcome.result.hasOperatorLayer, true, 'Expected .layer-operator-live to exist in DOM');
 });
 
+test('Compact media bar follows live glass settings without fading its cover', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'media-glass',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource({ settings: { islandSeeThrough: 0 } }),
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('media-update')");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('media-update', {hasSession:true,isPlaying:true,title:'Example',duration:3600,thumbnail:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E'})");
+      const result = [];
+      for (const value of [0, 100]) {
+        await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('settings-updated', {theme:'dark',islandSeeThrough:" + value + "})");
+        await waitFor(win, "Boolean(document.querySelector('.state-music-bar .compact-album-thumb'))");
+        await new Promise(resolve => setTimeout(resolve, 450));
+        result.push(await waitFor(win, "(() => { const bar = document.querySelector('.state-music-bar'); const cover = bar?.querySelector('.compact-album-thumb'); return cover && [getComputedStyle(bar).backgroundImage, getComputedStyle(cover).opacity]; })()"));
+      }
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  assert.match(outcome.result[0][0], /rgb\(5, 7, 11\)/);
+  assert.match(outcome.result[1][0], /rgba\(5, 7, 11, 0\)/);
+  assert.deepEqual(outcome.result.map(item => item[1]), ['1', '1']);
+});
+
+test('Live broadcast bar shows watch time instead of a stream timestamp', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'live-watch-bar',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource(),
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('media-update')");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('media-update', {hasSession:true,isPlaying:true,title:'News',position:12349446,duration:0,liveWatch:{elapsedMs:720000,playingSince:Date.now()}})");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('notch-hover-change', true)");
+      await waitFor(win, "document.querySelector('.state-expanded .dock-liquid-bubble.is-visible')?.offsetWidth > 0");
+      await win.webContents.executeJavaScript("Array.from(document.querySelectorAll('.dock-tab-btn')).find(b => b.title === 'MÜZİK').click()");
+      const result = await waitFor(win, "document.querySelector('.music-am-time-row [role=timer]')?.parentElement.textContent");
+    `,
+  });
+  assertCleanConsoleAndHost(outcome);
+  assert.match(outcome.result, /^12:0\dCanlı yayın$/);
+});
+
 test('Expanded dock settles on the latest tab when navigation reverses', async () => {
   const outcome = await runElectronScenario({
     scenarioName: 'dock-travel',
@@ -1249,6 +1292,7 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
   // Part A: Full Operator Live Flow (task_started -> step_update -> approval_request -> approve -> task_completed)
   const liveOutcome = await runElectronScenario({
     scenarioName: 'operator-live-flow',
+    offscreen: true,
     targetUrl,
     preloadCode: buildMockPreloadSource(),
     runnerBodySource: `
@@ -1316,6 +1360,24 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
         return txt.includes('Pencere odaklanıyor') ? { label: txt } : null;
       })()\`);
       if (!stepSnap) throw new Error('Step update label did not render');
+      const snapshot = async name => {
+        if (!process.env.BEDO_OPERATOR_REVIEW) return;
+        await new Promise(resolve => setTimeout(resolve, 450));
+        const shot = await win.webContents.capturePage({ x: 0, y: 0, width: 520, height: 145 });
+        require('node:fs').writeFileSync(require('node:path').join(process.env.BEDO_OPERATOR_REVIEW, name + '.png'), shot.toPNG());
+      };
+      await snapshot('running');
+      await win.webContents.executeJavaScript("document.querySelector('.operator-live-body').click()");
+      const steering = await waitFor(win, "Boolean(document.querySelector('.operator-live-steer-input'))");
+      if (!steering) throw new Error('Missing steering field');
+      await snapshot('steering');
+      const field = await win.webContents.executeJavaScript("document.querySelector('.operator-live-steer-input').getAttribute('aria-label')");
+      if (!field) throw new Error('Missing steering label');
+      await win.webContents.executeJavaScript("document.querySelector('.operator-live-steer-form .is-icon').click()");
+      if (process.env.BEDO_OPERATOR_REVIEW) {
+        await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('settings-updated', {theme:'light',islandStyle:'Floating'})");
+        await snapshot('light');
+      }
 
       await win.webContents.executeJavaScript(\`window.twocode.__emitMockIpc('operator-event', {
         type: 'approval_request',
@@ -1336,12 +1398,18 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
         const stopBtn = document.querySelector('.operator-live-btn.is-stop');
         if (!strip || !approveBtn || !rejectBtn || !stopBtn) return null;
         return {
+          detail: strip.querySelector('.operator-live-detail')?.textContent,
           approveText: approveBtn.textContent?.trim() || '',
           rejectText: rejectBtn.textContent?.trim() || '',
           label: document.querySelector('.operator-live-label')?.textContent || '',
         };
       })()\`);
       if (!approvalSnap) throw new Error('Approval controls did not render');
+      await snapshot('approval');
+      if (process.env.BEDO_OPERATOR_REVIEW) {
+        await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('settings-updated', {theme:'dark',islandStyle:'Attached'})");
+        await snapshot('dark-approval');
+      }
 
       await win.webContents.executeJavaScript(\`document.querySelector('.operator-live-btn.is-approve').click();\`, true);
 
@@ -1353,12 +1421,25 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
         stepsExecuted: 2,
       });\`, true);
 
+      await snapshot('completed');
       const returnedIdle = await waitFor(win, \`(() => {
         const notch = document.querySelector('.notch-morph-shell');
         if (!notch || notch.classList.contains('state-operator-live')) return null;
         return { notchClass: notch.className };
       })()\`);
       if (!returnedIdle) throw new Error('Island did not exit state-operator-live after task_completed');
+      if (process.env.BEDO_OPERATOR_REVIEW) {
+        const emit = async data => win.webContents.executeJavaScript("window.twocode.__emitMockIpc('operator-event'," + JSON.stringify(data) + ")");
+        await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('settings-updated', {language:'en',theme:'light',islandStyle:'Floating'})");
+        await emit({ type:'task_started', taskId:'long', goal:'Organize my documents' });
+        await emit({ type:'approval_request', taskId:'long', approval: {
+          approvalId:'long-file', actionType:'delete_file', summary:'Delete the selected document',
+          detail:'C:/Users/Bedo/Documents/Projects/Design/2027/January/Meeting summaries/Archive/Notes for the new interface.txt'
+        }});
+        await snapshot('english');
+        await emit({ type:'task_error', taskId:'long', error:'The window closed before the file could be opened.' });
+        await snapshot('error');
+      }
 
       const mockCalls = await win.webContents.executeJavaScript('window.twocode.__getMockCalls()', true);
       const result = { runningSnap, stepSnap, approvalSnap, returnedIdle, mockCalls, cssAudit };
@@ -1374,6 +1455,10 @@ test('Built bundle Operator Live Flow switches states, renders personalized Bedo
   assert.doesNotMatch(liveOutcome.result.runningSnap.label, /\d+\/\d+/);
   assert.match(liveOutcome.result.stepSnap.label, /Pencere odaklanıyor/);
   assert.doesNotMatch(liveOutcome.result.stepSnap.label, /\d+\/\d+/);
+  assert.equal(liveOutcome.result.approvalSnap.detail, 'C:/tmp/test.txt');
+  for (const [width, height] of [[344, 56], [468, 56], [440, 124], [344, 64]]) {
+    assert.ok(liveOutcome.islandModeCalls.some(c => c.mode === 'operator-live' && c.customWidth === width && c.customHeight === height));
+  }
   assert.equal(liveOutcome.result.approvalSnap.approveText, 'Onayla');
   assert.equal(liveOutcome.result.approvalSnap.rejectText, 'Reddet');
   assert.equal(liveOutcome.result.cssAudit.hasDarkLiveShell, true, 'Expected dark theme .state-operator-live CSS');
@@ -1493,7 +1578,10 @@ test('Built bundle Settings Window (dist/index.html?window=settings) mounts clea
 if (process.env.BEDO_REVIEW_HTML) {
   for (const standalone of [true,false]) for (const lang of ['tr','en']) {
     test('Release walkthrough '+(standalone?'offline ':'settings ')+lang,async()=>{
-      const slides=RELEASES[0].highlights.map(({preset,title})=>({
+      const reviewPreset = process.env.BEDO_REVIEW_PRESET;
+      const release = reviewPreset ? RELEASES.find(r => r.highlights.some(h => h.preset === reviewPreset)) : RELEASES[0];
+      const slides=release.highlights.filter(h => !reviewPreset || h.preset === reviewPreset).map(({preset,title})=>({
+        version:release.version,
         preset,title:title[lang],steps:getPreview(preset).steps.map(s=>s[lang]),
       }));
       const script='('+reviewPlayer.toString()+')('+JSON.stringify(slides)+',"'+lang+'",'+standalone+')';

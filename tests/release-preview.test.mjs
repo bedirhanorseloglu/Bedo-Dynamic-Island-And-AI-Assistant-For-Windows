@@ -44,3 +44,15 @@ test('a fifth card is included in order without wrapping', () => {
   assert.equal(highlights.length, 5);
   assert.deepEqual(getPreviewSlides([{ version: 'test', highlights }], 'test'), highlights);
 });
+
+test('DropShare concept keeps both directions outside published releases', async () => {
+  const { dropConcept } = await import('../src/releases/dropConcept.mjs');
+  const slides = getPreviewSlides([dropConcept], 'concept');
+  assert.deepEqual(slides.map(s => s.preset), ['drop-receive','drop-whatsapp']);
+  for (const slide of slides) {
+    const { steps } = getPreview(slide.preset);
+    assert.equal(steps.length,4);
+    assert.ok(steps.every(s => s.tr && s.en));
+    assert.ok(!RELEASES.some(r => r.highlights.some(h => h.preset === slide.preset)));
+  }
+});

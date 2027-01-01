@@ -97,7 +97,6 @@
   height: 22px;
   border-radius: 0 0 11px 11px;
   cursor: pointer;
-  background: rgba(12, 15, 22, var(--island-bg-opacity, 0.86));
   border-color: rgba(255, 255, 255, calc(0.18 * var(--glass-density, 1)));
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
@@ -138,9 +137,8 @@
       rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.24 * var(--glass-density, 1))) 0%,
       rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.08 * var(--glass-density, 1))) 50%,
       transparent 78%),
-    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
-  backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 80% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(22px * var(--glass-density, 1))) saturate(calc(100% + 80% * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 4px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.2 * var(--glass-density, 1))),
     0 4px 14px rgba(0, 0, 0, calc(0.28 * var(--glass-density, 1)));
@@ -157,9 +155,8 @@
       rgba(255, 69, 58, calc(0.20 * var(--glass-density, 1))) 0%,
       rgba(225, 29, 72, calc(0.06 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
-  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
     inset 0 -1px 8px rgba(255, 69, 58, calc(0.16 * var(--glass-density, 1))),
@@ -177,7 +174,8 @@
       rgba(48, 209, 88, calc(0.20 * var(--glass-density, 1))) 0%,
       rgba(16, 185, 129, calc(0.06 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
     inset 0 -1px 8px rgba(48, 209, 88, calc(0.16 * var(--glass-density, 1))),
@@ -195,9 +193,8 @@
       rgba(var(--hud-accent), calc(0.22 * var(--glass-density, 1))) 0%,
       rgba(var(--hud-accent), calc(0.07 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
-  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
     inset 0 -1px 4px rgba(var(--hud-accent), calc(0.18 * var(--glass-density, 1))),
@@ -303,9 +300,8 @@
       rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.22 * var(--glass-density, 1))) 0%,
       rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.07 * var(--glass-density, 1))) 48%,
       transparent 76%),
-    rgba(12, 15, 22, calc(0.44 * var(--glass-density, 1)));
-  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
     inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.18 * var(--glass-density, 1))),
@@ -353,9 +349,8 @@
     radial-gradient(ellipse 46% 78% at 86% 114%,
       rgba(255, 159, 10, calc(0.14 * var(--glass-density, 1))) 0%,
       transparent 72%),
-    rgba(12, 15, 22, calc(0.48 * var(--glass-density, 1)));
-  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
     inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.14 * var(--glass-density, 1))),

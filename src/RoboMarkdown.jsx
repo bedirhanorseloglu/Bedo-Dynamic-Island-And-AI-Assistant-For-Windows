@@ -1,3 +1,5 @@
+import { splitSources } from './bedo/sources.mjs'
+import SourceBar from './components/bedo/SourceBar'
 import React, { useEffect } from 'react';
 
 let _copyShortcutBound = false;
@@ -51,34 +53,9 @@ function normalizeInlineMarkdown(raw) {
         // Inline asterisk bullets after sentence punctuation followed by capital letter
         .replace(/([.!?:])\s+\*\s+(?=[A-ZÇĞİÖŞÜ0-9[])/g, '$1\n* ')
         // Inline numbered items with bold labels: ": 1. **Adım** ... 2. **Adım**"
-        .replace(/([.!?:])\s+(\d{1,2}[.)]\s+\*\*)/g, '$1\n$2')
-        // Inline "Kaynaklar:" / "Sources:" glued to end of paragraph
-        .replace(/([.!?])\s+((?:\*\*)?(?:Kaynaklar|Sources)(?:\*\*)?\s*:)/gi, '$1\n\n$2');
+        .replace(/([.!?:])\s+(\d{1,2}[.)]\s+\*\*)/g, '$1\n$2');
     })
     .join('');
-}
-
-function extractLinksFromLine(line) {
-  const cleaned = String(line || '')
-    .replace(/^[-*+•]\s+|^\d+[.)]\s+/, '')
-    .replace(/^(?:\*\*)?\[[A-Za-z]{1,2}\d+\](?:\*\*)?\s*/g, '')
-    .trim();
-  const links = [];
-  const mdRe = /\[([^\]]+)\]\(((?:https?|file):\/\/(?:[^\s()]+|\([^\s()]*\))+)\)/g;
-  let m;
-  while ((m = mdRe.exec(cleaned)) !== null) {
-    links.push({ label: m[1].trim(), url: m[2].trim() });
-  }
-  if (links.length > 0) {
-    const leftover = cleaned.replace(mdRe, '').replace(/[,;·|\s—–*-]+/g, ' ').trim();
-    if (leftover.length <= 110) {
-      if (leftover && links.length === 1) {
-        links[0].meta = leftover.replace(/^\(|\)$/g, '').trim();
-      }
-      return links;
-    }
-  }
-  return null;
 }
 
 function renderInline(text, keyPrefix) {
@@ -132,50 +109,8 @@ export default function RoboMarkdown({ content }) {
   useEffect(() => {
     ensureSelectionCopyShortcut();
   }, []);
-  const normalized = normalizeInlineMarkdown(content);
-  const rawLines = normalized.split('\n');
-
-  // Detect trailing "Kaynaklar:" / "Sources:" block and render as sleek Liquid Glass citation chips
-  let bodyEnd = rawLines.length;
-  let sourceTitle = '';
-  const sourceItems = [];
-
-  for (let i = rawLines.length - 1; i >= Math.max(0, rawLines.length - 14); i -= 1) {
-    const t = rawLines[i].trim();
-    if (!t) continue;
-    const headerMatch = /^(?:#{1,4}\s*)?(?:\*\*)?(Kaynaklar|Sources)(?:\*\*)?\s*:?\s*(.*)$/i.exec(t);
-    if (headerMatch) {
-      let validSection = true;
-      const collected = [];
-      if (headerMatch[2]) {
-        const inlineLinks = extractLinksFromLine(headerMatch[2]);
-        if (inlineLinks) collected.push(...inlineLinks);
-        else validSection = false;
-      }
-      for (let j = i + 1; j < rawLines.length; j += 1) {
-        const lt = rawLines[j].trim();
-        if (!lt) continue;
-        if (/^[-*+•]?\s*\[[^\]]*$/.test(lt) || /^[-*+•]?\s*\[[^\]]+\]\([^)]*$/.test(lt)) continue;
-        const rowLinks = extractLinksFromLine(lt);
-        if (rowLinks) collected.push(...rowLinks);
-        else validSection = false;
-      }
-      if (validSection) {
-        bodyEnd = i;
-        sourceTitle = /source/i.test(headerMatch[1]) ? 'Sources' : 'Kaynaklar';
-        const seenUrls = new Set();
-        for (const item of collected) {
-          if (!seenUrls.has(item.url)) {
-            seenUrls.add(item.url);
-            sourceItems.push(item);
-          }
-        }
-      }
-      break;
-    }
-  }
-
-  const lines = rawLines.slice(0, bodyEnd);
+  const { body, title, items } = splitSources(content);
+  const lines = normalizeInlineMarkdown(body).split('\n');
   const blocks = [];
   let paragraph = [];
   let index = 0;
@@ -287,36 +222,7 @@ export default function RoboMarkdown({ content }) {
   }
   flushParagraph();
 
-  if (sourceItems.length > 0) {
-    blocks.push(
-      <div key="sources-bar" className="robo-sources-bar">
-        <span className="robo-sources-caption">{sourceTitle}</span>
-        <div className="robo-sources-chips">
-          {sourceItems.map((src, idx) => {
-            const host = getCleanHostname(src.url);
-            const tooltip = [src.label, src.meta || host].filter(Boolean).join(' · ');
-            return (
-              <a
-                key={`${src.url}-${idx}`}
-                href={src.url}
-                target="_blank"
-                rel="noreferrer"
-                title={tooltip}
-                className="robo-source-chip"
-                onClick={(e) => openInDefaultBrowser(e, src.url)}
-              >
-                <span className="robo-source-dot" aria-hidden="true" />
-                <span className="robo-source-name">{src.label}</span>
-                <svg className="robo-source-arrow" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                  <path d="M3.5 8.5L8.5 3.5M8.5 3.5H4.5M8.5 3.5V7.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </a>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
+  if (items.length) blocks.push(<SourceBar key="sources" title={title} items={items} onOpen={openInDefaultBrowser} />);
 
   return <div className="robo-markdown">{blocks}</div>;
 }

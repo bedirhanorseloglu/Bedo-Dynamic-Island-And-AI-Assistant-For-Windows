@@ -57,6 +57,18 @@ _NOTEPAD_PHRASES = frozenset({
 })
 
 
+# Exact bilingual aliases only. Never interpolate user text into a launch target.
+_SHORTCUTS = (
+    ("gorev yoneticisini ac", "open task manager", "taskmgr.exe", "Görev Yöneticisi", "Task Manager"),
+    ("painti ac", "open paint", "mspaint.exe", "Paint", "Paint"),
+    ("ekran ayarlarini ac", "open display settings", "ms-settings:display", "Ekran ayarları", "Display settings"),
+    ("ses ayarlarini ac", "open sound settings", "ms-settings:sound", "Ses ayarları", "Sound settings"),
+    ("bluetooth ayarlarini ac", "open bluetooth settings", "ms-settings:bluetooth", "Bluetooth ayarları", "Bluetooth settings"),
+    ("wifi ayarlarini ac", "open wifi settings", "ms-settings:network-wifi", "Wi-Fi ayarları", "Wi-Fi settings"),
+    ("bildirim ayarlarini ac", "open notification settings", "ms-settings:notifications", "Bildirim ayarları", "Notification settings"),
+)
+
+
 def _normalize_goal(goal: str) -> str:
     raw = str(goal or "").strip()
     if not raw:
@@ -97,6 +109,19 @@ def match_fast_os_plan(goal: str, language: str = "tr") -> StepPlan | None:
         return None
 
     is_en = str(language or "tr").strip().lower().startswith("en")
+
+    for tr, en, target, title_tr, title_en in _SHORTCUTS:
+        if norm.replace("wi-fi", "wifi").replace("paint'i", "painti") not in (tr, en):
+            continue
+        settings = target.startswith("ms-settings:")
+        return StepPlan(
+            done=False,
+            action=StepAction(action_type="open_url" if settings else "open_app",
+                              url=target if settings else "", app="" if settings else target,
+                              label_tr=f"{title_tr} açılıyor", label_en=f"Opening {title_en}"),
+            summary=f"{title_en} opened." if is_en else f"{title_tr} açıldı.",
+            reasoning="fast_path:shortcut", raw={"done_after_action": True},
+        )
 
     if norm in _SHOW_DESKTOP_PHRASES:
         action = StepAction(

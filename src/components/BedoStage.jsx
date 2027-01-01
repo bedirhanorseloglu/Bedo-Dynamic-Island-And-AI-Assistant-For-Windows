@@ -11,11 +11,9 @@ import {
   ImagePlus,
   Mic,
   MicOff,
-  Minimize2,
   Pause,
   Play,
   Settings,
-  Square,
   Video,
   VideoOff,
   Volume1,
@@ -24,6 +22,7 @@ import {
   X,
   Scan,
 } from 'lucide-react';
+import OperatorLiveStrip from './operator/OperatorLiveStrip.jsx';
 import RoboEyes from '../RoboEyes';
 import BedoVoiceFace from './bedo/BedoVoiceFace';
 import BedoConversation from './bedo/BedoConversation';
@@ -160,14 +159,6 @@ export default function BedoStage({
   const running = Boolean(status?.running);
   const jarvisState = status?.jarvisState || 'INITIALISING';
   const [copied, setCopied] = useState(false);
-  const [resolvingApprovalId, setResolvingApprovalId] = useState(null);
-  const activePendingApprovalId = operatorState?.pendingApproval?.approvalId || null;
-
-  useEffect(() => {
-    if (!activePendingApprovalId || activePendingApprovalId !== resolvingApprovalId) {
-      setResolvingApprovalId(null);
-    }
-  }, [activePendingApprovalId]);
   const [launchState, setLaunchState] = useState(null);
   const [sendSeq, setSendSeq] = useState(0);
   const [setupProvider, setSetupProvider] = useState('gemini');
@@ -751,69 +742,9 @@ export default function BedoStage({
           {/* Alt Komut Çubuğu (+ Canlı Operator Şeridi + Bedo Buddy Önizleme) */}
           <div className={`bedo-v2-composer ${isTop ? 'is-top' : 'is-centered'}`}>
             {operatorBusy && (
-              <div className={`bedo-operator-inline-banner ${operatorState?.pendingApproval ? 'is-approval' : ''}`}>
-                <span className="bedo-operator-inline-text">
-                  {operatorState?.pendingApproval
-                    ? (operatorState.pendingApproval.summary || (langCode === 'tr' ? 'Onay bekleniyor' : 'Awaiting approval'))
-                    : (operatorState?.stepLabel || operatorState?.goal || (langCode === 'tr' ? 'Ajan görev yürütüyor...' : 'Agent running task...'))}
-                </span>
-                <div className="bedo-operator-inline-actions">
-                  {operatorState?.pendingApproval && (
-                    <>
-                      <button
-                        type="button"
-                        className="operator-live-btn is-approve"
-                        disabled={resolvingApprovalId === operatorState.pendingApproval.approvalId}
-                        onClick={() => {
-                          const pending = operatorState.pendingApproval;
-                          if (!pending || resolvingApprovalId === pending.approvalId) return;
-                          setResolvingApprovalId(pending.approvalId);
-                          onOperatorApprove?.(pending);
-                        }}
-                      >
-                        <Check size={11} strokeWidth={2.6} />
-                        <span>{langCode === 'tr' ? 'Onayla' : 'Approve'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="operator-live-btn is-reject"
-                        disabled={resolvingApprovalId === operatorState.pendingApproval.approvalId}
-                        onClick={() => {
-                          const pending = operatorState.pendingApproval;
-                          if (!pending || resolvingApprovalId === pending.approvalId) return;
-                          setResolvingApprovalId(pending.approvalId);
-                          onOperatorReject?.(pending);
-                        }}
-                      >
-                        <X size={11} strokeWidth={2.4} />
-                        <span>{langCode === 'tr' ? 'Reddet' : 'Reject'}</span>
-                      </button>
-                    </>
-                  )}
-                  {typeof onMinimizeToOperatorPill === 'function' && (
-                    <button
-                      type="button"
-                      className="operator-live-btn is-icon"
-                      onClick={onMinimizeToOperatorPill}
-                      title={langCode === 'tr' ? 'Üst çubuğa küçült' : 'Minimize to live bar'}
-                      aria-label={langCode === 'tr' ? 'Üst çubuğa küçült' : 'Minimize to live bar'}
-                    >
-                      <Minimize2 size={11} strokeWidth={2.2} />
-                    </button>
-                  )}
-                  {typeof onOperatorStop === 'function' && (
-                    <button
-                      type="button"
-                      className="operator-live-btn is-stop"
-                      onClick={() => onOperatorStop('stop_button')}
-                      title={langCode === 'tr' ? 'Görevi durdur (Esc)' : 'Stop task (Esc)'}
-                      aria-label={langCode === 'tr' ? 'Görevi durdur (Esc)' : 'Stop task (Esc)'}
-                    >
-                      <Square size={8} fill="currentColor" strokeWidth={1.8} />
-                    </button>
-                  )}
-                </div>
-              </div>
+              <OperatorLiveStrip inline operatorState={operatorState} settings={{ language: langCode }}
+                onMinimize={onMinimizeToOperatorPill} onStop={onOperatorStop}
+                onApprove={onOperatorApprove} onReject={onOperatorReject} />
             )}
             <AnimatePresence>
               {pendingBuddyImage && (

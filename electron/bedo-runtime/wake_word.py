@@ -9,6 +9,7 @@ dönüldüğünde tekrar dinlemeye başlar (resume).
 from __future__ import annotations
 
 import audioop
+from wake_command import complete_utterance
 from collections import deque
 import gc
 import importlib.util
@@ -180,6 +181,8 @@ _WHISPER_WAKE_PHRASES = (
 
 def match_whisper_wake_phrase(text: str) -> bool:
     norm = normalize_transcript(text)
+    if re.match(r"^heybedo\b", norm):
+        return True
     if not norm:
         return False
     for phrase in _WHISPER_WAKE_PHRASES:
@@ -262,7 +265,7 @@ class WakeWordListener:
     def __init__(
         self,
         model_path: Path,
-        on_wake: Callable[[str], None],
+        on_wake: Callable[[str, bytes], None],
         cooldown_sec: float = 2.0,
     ):
         self.model_path = Path(model_path)
@@ -319,7 +322,7 @@ class WakeWordListener:
         return self._whisper_model
 
     @staticmethod
-    def _transcribe_whisper(whisper_model, pcm_bytes: bytes) -> str:
+    def _transcribe_whisper(whisper_model, pcm_bytes: bytes, *, complete=False) -> str:
         audio_f32 = np.frombuffer(pcm_bytes, dtype=np.int16).astype(np.float32) / 32768.0
         peak_amp = float(np.max(np.abs(audio_f32))) if audio_f32.size > 0 else 0.0
         if peak_amp < 0.025:
@@ -327,7 +330,8 @@ class WakeWordListener:
         segments, _ = whisper_model.transcribe(
             audio_f32,
             language="tr",
-            beam_size=1,
+            beam_size=4 if complete else 1,
+            initial_prompt="Hey Bedo. Ses, müzik, parlaklık, takvim, hatırlatıcı, zamanlayıcı, notlar." if complete else "Bedo",
             vad_filter=False,
             without_timestamps=True,
             condition_on_previous_text=False,
@@ -336,7 +340,7 @@ class WakeWordListener:
         for seg in segments:
             if getattr(seg, "no_speech_prob", 0.0) >= 0.38:
                 continue
-            if getattr(seg, "avg_logprob", 0.0) <= -0.85:
+            if getattr(seg, "avg_logprob", 0.0) <= -0.95:
                 continue
             t = (seg.text or "").strip()
             if t:
@@ -373,19 +377,21 @@ class WakeWordListener:
             self._thread.join(timeout=1.5)
         self._thread = None
 
-    def _maybe_trigger(self, text: str, *, strict_whisper: bool = False) -> bool:
-        if text:
-            _wake_log(f"Transcript({ 'whisper' if strict_whisper else 'vosk' }): {text!r}")
+    def _maybe_trigger(self, text: str, *, strict_whisper: bool = False, finish=None) -> bool:
         matched = match_whisper_wake_phrase(text) if strict_whisper else match_wake_phrase(text)
         if not matched:
             return False
         now = time.monotonic()
         if now - self._last_trigger < self._cooldown_sec:
-            _wake_log(f"Matched {text!r} but skipped by cooldown")
+            return False
+        audio = b""
+        if finish:
+            text, audio = finish(text)
+        if not text or self._paused.is_set() or not self._running:
             return False
         self._last_trigger = now
-        _wake_log(f"TRIGGERED on {text!r}")
-        self._on_wake(text)
+        _wake_log("Wake phrase detected")
+        self._on_wake(text, audio if strict_whisper else b"")
         return True
 
     def _loop(self) -> None:
@@ -515,11 +521,29 @@ class WakeWordListener:
                 early_peeked = False
                 mid_peeked = False
                 logged_first_audio = False
+                recent = deque(maxlen=14)
+
+                def finish(text):
+                    def decode(audio):
+                        if whisper_model is not None:
+                            return self._transcribe_whisper(whisper_model, audio, complete=True)
+                        decoder = KaldiRecognizer(vosk_model, SAMPLE_RATE)
+                        decoder.AcceptWaveform(audio)
+                        return json.loads(decoder.FinalResult() or "{}").get("text", "")
+
+                    tail_vad = webrtcvad.Vad(2) if webrtcvad else None
+                    return complete_utterance(
+                        text, bytes(speech_buf + residual) if whisper_model else b"".join(recent),
+                        lambda: stream.read(480, exception_on_overflow=False), decode,
+                        lambda: self._running and not self._paused.is_set(),
+                        lambda block: audioop.rms(block, 2) >= 130 and
+                        (not tail_vad or tail_vad.is_speech(block, SAMPLE_RATE)),
+                    )
 
                 while self._running and not self._paused.is_set():
                     data = stream.read(read_frames, exception_on_overflow=False)
                     rms_val = audioop.rms(data, 2)
-                    if rms_val == 0 or time.monotonic() < startup_grace_until:
+                    if (rms_val == 0 and not active_speech) or time.monotonic() < startup_grace_until:
                         continue
                     if not logged_first_audio:
                         logged_first_audio = True
@@ -534,7 +558,7 @@ class WakeWordListener:
                                 pre_roll.append(raw_frame)
                                 continue
                             clean_frame = raw_frame
-                            speech_prob = 1.0
+                            speech_prob = 0.0
                             if denoiser is not None and denoiser.enabled:
                                 clean_frame, speech_prob = denoiser.process(raw_frame)
                                 if not active_speech and speech_prob < 0.28:
@@ -558,7 +582,7 @@ class WakeWordListener:
                                     triggered = False
                                     if voiced_frames >= min_voiced_frames and len(speech_buf) >= min_speech_bytes:
                                         text = self._transcribe_whisper(whisper_model, bytes(speech_buf))
-                                        triggered = self._maybe_trigger(text, strict_whisper=True)
+                                        triggered = self._maybe_trigger(text, strict_whisper=True, finish=finish)
                                     speech_buf.clear()
                                     active_speech = False
                                     silence_frames = 0
@@ -572,7 +596,7 @@ class WakeWordListener:
                             if not early_peeked and voiced_frames >= min_voiced_frames and len(speech_buf) >= early_peek_bytes:
                                 early_peeked = True
                                 text = self._transcribe_whisper(whisper_model, bytes(speech_buf))
-                                if self._maybe_trigger(text, strict_whisper=True):
+                                if self._maybe_trigger(text, strict_whisper=True, finish=finish):
                                     speech_buf.clear()
                                     active_speech = False
                                     silence_frames = 0
@@ -583,7 +607,7 @@ class WakeWordListener:
                             if not mid_peeked and voiced_frames >= min_voiced_frames and len(speech_buf) >= mid_peek_bytes:
                                 mid_peeked = True
                                 text = self._transcribe_whisper(whisper_model, bytes(speech_buf))
-                                if self._maybe_trigger(text, strict_whisper=True):
+                                if self._maybe_trigger(text, strict_whisper=True, finish=finish):
                                     speech_buf.clear()
                                     active_speech = False
                                     silence_frames = 0
@@ -595,7 +619,7 @@ class WakeWordListener:
                                 triggered = False
                                 if voiced_frames >= min_voiced_frames:
                                     text = self._transcribe_whisper(whisper_model, bytes(speech_buf))
-                                    triggered = self._maybe_trigger(text, strict_whisper=True)
+                                    triggered = self._maybe_trigger(text, strict_whisper=True, finish=finish)
                                 if triggered:
                                     speech_buf.clear()
                                     active_speech = False
@@ -612,13 +636,14 @@ class WakeWordListener:
                                 early_peeked = True
                                 mid_peeked = False
                     elif rec is not None:
+                        recent.append(data)
                         if rec.AcceptWaveform(data):
                             res = json.loads(rec.Result() or "{}")
-                            if self._maybe_trigger(res.get("text", "")):
+                            if self._maybe_trigger(res.get("text", ""), finish=finish):
                                 rec.Reset()
                         else:
                             partial = json.loads(rec.PartialResult() or "{}")
-                            if self._maybe_trigger(partial.get("partial", "")):
+                            if self._maybe_trigger(partial.get("partial", ""), finish=finish):
                                 rec.Reset()
             except Exception as exc:
                 _wake_log(f"_loop inner exception: {exc!r}")
@@ -643,7 +668,7 @@ class WakeManager:
     def __init__(
         self,
         models_dir: Path,
-        on_wake: Callable[[str, str], None],
+        on_wake: Callable[[str, str, bytes], None],
         enable_voice: bool = True,
         enable_clap: bool = True,
     ):
@@ -680,7 +705,7 @@ class WakeManager:
             model_dir = self.models_dir if has_whisper else ensure_vosk_model(self.models_dir)
             self._voice = WakeWordListener(
                 model_path=model_dir,
-                on_wake=lambda txt: self._on_wake("wake_word", txt),
+                on_wake=lambda txt, pcm: self._on_wake("wake_word", txt, pcm),
             )
             self._voice.start(start_paused=self._paused or self._muted)
             status["voice"] = True
@@ -688,7 +713,7 @@ class WakeManager:
         clap_cls = _ensure_clap_imported() if self.enable_clap else None
         if self.enable_clap and clap_cls is not None:
             self._clap = clap_cls(
-                on_wake=lambda: self._on_wake("clap", ""),
+                on_wake=lambda: self._on_wake("clap", "", b""),
             )
             self._clap.start()
             status["clap"] = True

@@ -12,7 +12,7 @@ test('local read and scoped draft', () => {
   assert.equal(query('WhatsApp mesajlarını özetle').messages.length,2);
   assert.equal(query('WhatsApp mesajlarını özetle',{...settings,waAi:false}).messages,undefined);
   assert.equal(query('WhatsApp mesajlarını özetle',{...settings,notifShowText:'Hide'}).messages,undefined);
-  assert.ok(query('WhatsApp mesajlarını özetle',{}).text.includes('Gemini'));
+  assert.match(query('WhatsApp mesajlarını özetle',{}).text, /Gemini.*kapalı/);
   assert.equal(query('WhatsApp mesajı gönder'),undefined);
 });
 test('priority, group mute and modes', () => {

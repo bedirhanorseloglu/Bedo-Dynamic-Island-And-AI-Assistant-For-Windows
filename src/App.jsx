@@ -9,6 +9,7 @@ import { useCompactWidth } from './components/music/useCompactWidth'
 import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { useFirstExpansion } from './components/island/useFirstExpansion';
 import { resolveVoiceProvider } from '../electron/voice-provider.mjs';
+import { addTask, pendingTasks, focusDuration, isDailyCommand } from './bedo/dailyCommands.mjs';
 import HomeControls from './components/home-controls/HomeControls.jsx';
 import { AnimatePresence, motion } from 'motion/react';
 import './styles.css';
@@ -16,6 +17,7 @@ import './components/bedo/bedo-wake.css';
 import './components/bedo/conversation.css';
 import { useDominantColor, hslToRgb } from './hooks/useDominantColor';
 import NotifToastLayer from './components/island/NotifToastLayer';
+import { useToastHeight } from './components/notifications/useToastHeight';
 import { useShellMotion } from './components/island/useShellMotion';
 import BedoIdleReturn from './components/bedo/BedoIdleReturn';
 import OperatorLiveLayer from './components/island/OperatorLiveLayer';
@@ -41,7 +43,6 @@ import {
 } from './notifications/notificationVisuals';
 import RealAppIcon from './RealAppIcon';
 import {
-  EXPANDED_IDLE_HIBERNATE_MS,
   shouldHibernateExpandedLayer,
   shouldMountCollapsedLayer,
 } from './performance/memoryHygiene.mjs';
@@ -267,6 +268,7 @@ import {
 import RoboMarkdown from './RoboMarkdown';
 import { playRoboSound, playNotifSound } from './sounds';
 import { LanguageProvider, createTranslator, getLocale, normalizeLanguage } from './i18n';
+import {performanceOptions} from './performance/profile.mjs';
 import { useIslandFrameBudget } from './components/performance/useIslandFrameBudget';
 
 const GHELPER_PERF_MODES = {
@@ -396,6 +398,7 @@ export default function App() {
     operatorStateRef,
     operatorActive,
     dynamicOperatorWidth,
+    dynamicOperatorHeight,
   } = useOperatorState();
   // [/Bedo Operator]
   const shellMotion = useShellMotion(islandMode);
@@ -407,6 +410,7 @@ export default function App() {
   // Right-click thin progress bar toggle
   const [isMiniProgressBar, setIsMiniProgressBar] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
+  const transferPosition = useRef(null);
   // Overlay inside expanded island: null | 'all-apps' | 'customize-carousel' | 'mirror'
   const [islandOverlay, setIslandOverlay] = useState(null);
   const dockRef = useRef(null);
@@ -869,12 +873,20 @@ export default function App() {
           setIslandOverlay(null);
           setIslandMode(val);
         } else if (act === 'focus_start') {
+          const minutes = focusDuration(val);
+          if (minutes) {
+            focusNaturalCompleteRef.current = false;
+            setFocusMinutes(minutes);
+            setTimerSeconds(minutes * 60);
+          }
           setTimerRunning(true);
         } else if (act === 'focus_pause') {
           setTimerRunning(false);
         } else if (act === 'focus_reset') {
           setTimerRunning(false);
           setTimerSeconds(focusMinutes * 60);
+        } else if (act === 'todo_add' && val) {
+          setNotesList(prev => addTask(prev, val));
         } else if (act === 'note_add' && val) {
           setNotesList((prev) => {
             if (!Array.isArray(prev) || prev.length === 0) {
@@ -1646,6 +1658,7 @@ export default function App() {
     bedoAutoStart: true,
     showAppsInDock: true,
     closeIslandOnAppOpen: false,
+    performanceProfile: 'balanced',
     gameOptEnabled: true,
     gameOptHideIsland: true,
     gameOptPauseAnimations: true,
@@ -1720,6 +1733,7 @@ export default function App() {
   // App-Aware Context
   const [appContext, setAppContext] = useState({ app: '', category: 'desktop' });
   const [focusGuardPrompt, setFocusGuardPrompt] = useState(null);
+  const performancePolicy=performanceOptions(islandSettings.performanceProfile);
   const [showIslandWelcome, setShowIslandWelcome] = useState(false);
   const [tourActive, setTourActive] = useState(false);
   useEffect(() => {
@@ -1730,11 +1744,11 @@ export default function App() {
     if (shouldHibernateExpandedLayer({ islandMode, hasActiveOverlay: Boolean(islandOverlay), hasActiveTimer: timerRunning, notificationHistoryOpen, tourActive, showIslandWelcome })) {
       const hibernateTimer = setTimeout(() => {
         setExpandedWarm(false);
-      }, EXPANDED_IDLE_HIBERNATE_MS);
+      }, performancePolicy.hibernateMs);
       return () => clearTimeout(hibernateTimer);
     }
     return undefined;
-  }, [islandMode, islandOverlay, timerRunning, notificationHistoryOpen, tourActive, showIslandWelcome]);
+  }, [islandMode, islandOverlay, timerRunning, notificationHistoryOpen, tourActive, showIslandWelcome, performancePolicy.hibernateMs]);
   const [tourStep, setTourStep] = useState(0);
   const [updateBanner, setUpdateBanner] = useState(null);
   const [updateState, setUpdateState] = useState({ state: 'idle', version: '', percent: 0 });
@@ -2443,7 +2457,8 @@ export default function App() {
     isNotifStackHovered,
     textFontIndex,
   ]);
-  const dynamicNotifToastHeight = notifToastHeightState.height;
+  const { height: dynamicNotifToastHeight, bodyRef: toastBodyRef } =
+    useToastHeight(notifToastHeightState, islandMode === 'notif-toast');
 
   const notifStackLayout = useMemo(
     () =>
@@ -2515,6 +2530,7 @@ export default function App() {
     activeTab,
     documentVisible,
     isShellMorphing,
+    equalizerFps: performancePolicy.equalizerFps,
     hasActiveReaction: Boolean(roboReaction),
     isMediaPlaying: Boolean(currentMedia.hasSession && currentMedia.isPlaying),
   });
@@ -2523,6 +2539,7 @@ export default function App() {
     if (!bedoStatus?.running) return;
     window.twocode?.bedoSyncIslandState?.({
       mode: islandMode,
+      todos: pendingTasks(notesList),
       media: {
         hasSession: Boolean(currentMedia.hasSession),
         isPlaying: Boolean(currentMedia.isPlaying),
@@ -2536,6 +2553,7 @@ export default function App() {
     });
   }, [
     bedoStatus?.running,
+    notesList,
     islandMode,
     currentMedia.hasSession,
     currentMedia.isPlaying,
@@ -2986,7 +3004,7 @@ export default function App() {
       window.twocode?.setIslandMode('bedo-live');
     // [Bedo Operator]
     } else if (islandMode === 'operator-live') {
-      window.twocode?.setIslandMode('operator-live', dynamicOperatorWidth);
+      window.twocode?.setIslandMode('operator-live', dynamicOperatorWidth, dynamicOperatorHeight);
     // [/Bedo Operator]
     } else if (islandMode === 'focus-bar-media') {
       window.twocode?.setIslandMode('focus-bar-media', toShellBodyWidth(focusDualWidth));
@@ -3004,7 +3022,7 @@ export default function App() {
     } else {
       window.twocode?.setIslandMode(islandMode);
     }
-  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, notifStackLayout.totalHitHeight, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, focusDualWidth, showAgenda, hasRestingSlots, hasBedoFeed]);
+  }, [islandMode, dynamicMusicBarWidth, dynamicNotifToastWidth, notifStackLayout.totalHitHeight, dynamicHudSize.width, dynamicPeekSize.width, dynamicPeekSize.height, dynamicOperatorWidth, dynamicOperatorHeight, focusDualWidth, showAgenda, hasRestingSlots, hasBedoFeed]);
 
   // Keep collapsed notch updated if media starts/pauses/stops while collapsed
   useEffect(() => {
@@ -4866,7 +4884,7 @@ export default function App() {
       setBedoUserTranscript(q);
       setRoboReply(null);
       setRoboLoading(true);
-      const isOsDesktopCommand = /\b(aç\b|kapat\b|sesi\b|ses\s+seviye|parlaklık|alarm|hatırlat|zamanlayıcı|ekran\s+görüntüsü|kamerayı|open\s+|launch\s+|close\s+|volume|brightness)/i.test(q);
+      const isOsDesktopCommand = isDailyCommand(q);
       const canLazyStartLiveEngine = Boolean(bedoStatus.available && resolveVoiceProvider(islandSettings).ready);
       const shouldUseLiveVoiceEngine = (bedoStatus.running || canLazyStartLiveEngine) && (!bedoStatus.paused || isOsDesktopCommand || waCommand);
       if (shouldUseLiveVoiceEngine) {
@@ -5227,6 +5245,7 @@ export default function App() {
           '--dynamic-notif-h': `${dynamicNotifToastHeight}px`,
           '--dynamic-hud-w': `${dynamicHudSize.width}px`,
           '--dynamic-hud-h': `${dynamicHudSize.height}px`,
+          '--dynamic-operator-h': `${dynamicOperatorHeight}px`,
           '--dynamic-operator-w': `${dynamicOperatorWidth}px`,
           '--dynamic-peek-w': `${dynamicPeekSize.width}px`,
           '--dynamic-peek-h': `${dynamicPeekSize.height}px`,
@@ -5508,6 +5527,7 @@ export default function App() {
         {/* [/Bedo Operator] */}
 
         <NotifToastLayer
+          bodyRef={toastBodyRef}
           activeToastBanner={activeToastBanner}
           handleCycleToastStack={handleCycleToastStack}
           handleDismissToastNotification={handleDismissToastNotification}
@@ -5557,7 +5577,7 @@ export default function App() {
             title={currentMedia.hasSession ? t('home.openMediaSource') : undefined}
             style={currentMedia.hasSession ? { cursor: 'pointer' } : undefined}
           >
-            {currentMedia.thumbnail ? (
+            {islandMode === 'music-bar' && currentMedia.thumbnail ? (
               <img
                 src={currentMedia.thumbnail}
                 alt=""
@@ -5622,8 +5642,8 @@ export default function App() {
         >
           {shouldRenderExpanded && (
             <>
-          <MusicAmbientDock
-            active={islandMode === 'expanded' && Boolean(currentMedia?.hasSession)}
+          {performancePolicy.ambient && islandMode === 'expanded' && currentMedia?.hasSession && <MusicAmbientDock
+            active
             thumbnail={currentMedia?.thumbnail}
             isPlaying={Boolean(currentMedia?.isPlaying)}
             trackKey={
@@ -5632,7 +5652,7 @@ export default function App() {
                 : ''
             }
             direction={lastTrackSkipDir}
-          />
+          />}
           {/* TOP STATUS BAR */}
           {!tourActive && (activeTab !== 'robo' || Boolean(islandOverlay)) && (
           <header className="island-topbar">
@@ -6557,7 +6577,9 @@ export default function App() {
                       />
                     )}
 
-                    {activeTab === 'drop' && <DropShareTab />}
+                    {activeTab === 'drop' && <DropShareTab
+                      notifications={islandSettings.notifShowText === 'Hide' || activeMode === 'meeting' ? undefined : notificationHistory} visible={islandMode==='expanded'} position={transferPosition}
+                    />}
 
                     {/* ============================================================
                         2. CODEX / CLAUDE TAB

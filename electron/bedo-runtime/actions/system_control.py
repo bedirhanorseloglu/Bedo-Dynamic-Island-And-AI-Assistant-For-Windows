@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import datetime
+import re
 import subprocess
 from pathlib import Path
 
@@ -44,8 +45,9 @@ def _set_volume_percent(percent: int) -> str:
 def _set_brightness_percent(percent: int) -> str:
     pct = max(0, min(100, int(percent)))
     ps = (
-        f"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods)"
-        f".WmiSetBrightness(1, {pct})"
+        "$ErrorActionPreference='Stop'; "
+        "$display=Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods | Select-Object -First 1; "
+        f"if (!$display -or $display.WmiSetBrightness(1, {pct}).ReturnValue -ne 0) {{exit 1}}"
     )
     res = subprocess.run(
         ["powershell", "-NoProfile", "-Command", ps],
@@ -61,9 +63,10 @@ def _set_brightness_percent(percent: int) -> str:
 
 def _adjust_brightness(delta: int) -> str:
     ps = (
+        "$ErrorActionPreference='Stop'; "
         "$b = (Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightness).CurrentBrightness; "
         f"$next = [Math]::Max(0, [Math]::Min(100, $b + ({delta}))); "
-        "(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1, $next); "
+        "if ((Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1, $next).ReturnValue -ne 0) {exit 1}; "
         "Write-Output $next"
     )
     res = subprocess.run(
@@ -135,23 +138,18 @@ def system_control(action: str, value: str = "") -> str:
         _tap_vk(_VK_VOLUME_MUTE, times=1)
         return "Ses durumu değiştirildi (sessiz/açık)."
 
-    if act in {"volume_set", "ses_ayarla"}:
-        digits = "".join(ch for ch in val if ch.isdigit())
-        if not digits:
-            return "Ses yüzdesi belirtilmedi."
-        return _set_volume_percent(int(digits))
-
-    if act in {"brightness_set", "parlaklik_ayarla"}:
-        digits = "".join(ch for ch in val if ch.isdigit())
-        if not digits:
-            return "Parlaklık yüzdesi belirtilmedi."
-        return _set_brightness_percent(int(digits))
+    if act in {"volume_set", "ses_ayarla", "brightness_set", "parlaklik_ayarla"}:
+        match = re.fullmatch(r"(?:yüzde\s*|%\s*)?(\d{1,3})\s*%?", val, re.I)
+        if not match or int(match[1]) > 100:
+            return "Yüzde 0 ile 100 arasında tek bir değer belirt."
+        setter = _set_volume_percent if act in {"volume_set", "ses_ayarla"} else _set_brightness_percent
+        return setter(int(match[1]))
 
     if act in {"brightness_up", "parlaklik_artir"}:
-        return _adjust_brightness(15)
+        return _adjust_brightness(min(100, int(val)) if val.isdigit() else 15)
 
     if act in {"brightness_down", "parlaklik_azalt"}:
-        return _adjust_brightness(-15)
+        return _adjust_brightness(-min(100, int(val)) if val.isdigit() else -15)
 
     if act in {"media_play_pause", "play_pause", "duraklat", "devam_et"}:
         _tap_vk(_VK_MEDIA_PLAY_PAUSE, times=1)

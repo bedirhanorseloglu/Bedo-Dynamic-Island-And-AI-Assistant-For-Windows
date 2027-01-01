@@ -1,0 +1,39 @@
+.robo-sources-bar .source-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .8;
+}
+.robo-sources-bar .source-ref { flex: none; }
+.robo-sources-bar .robo-sources-chips { min-width: 0; }
+.robo-sources-bar .robo-source-chip { max-width: min(100%, 340px); }
+.robo-sources-bar span.robo-source-chip,
+.robo-sources-bar span.robo-source-chip * { cursor: text; }
+
+.bedo-v2-reply-scroll:has(.robo-sources-bar) {
+  mask-image: none;
+  padding-bottom: 2px;
+}
+.bedo-v2-reply-scroll .robo-markdown:has(.robo-sources-bar) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bedo-v2-reply-scroll .robo-markdown > .robo-sources-bar {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.bedo-v2-reply-scroll .robo-markdown > p:has(+ .robo-sources-bar) {
+  margin: 0;
+  line-height: 17px;
+}
+.bedo-v2-reply-scroll .robo-sources-bar .robo-source-chip {
+  box-sizing: border-box;
+  padding: 1px 6px;
+  line-height: 14px;
+}
+.bedo-v2-reply-scroll .robo-markdown:has(> p:first-child + .robo-sources-bar) {
+  gap: 2px;
+  align-content: start;
+}

@@ -36,7 +36,7 @@ export function isOperatorActive(status) {
 }
 
 export function getDynamicOperatorWidth(status) {
-  if (status && status.pendingApproval) {
+  if (status?.pendingApproval || status?.state === 'awaiting_approval') {
     return 440;
   }
   if (status && status.steeringOpen) {

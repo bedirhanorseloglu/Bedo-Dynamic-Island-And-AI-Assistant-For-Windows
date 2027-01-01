@@ -1,0 +1,17 @@
+.wa-inbox .wa-actions button.wa-trash:hover,.wa-inbox .wa-actions button.wa-trash:focus-visible {
+  color:#ff655d; background:#ff453a22;
+}
+.wa-remove { margin:auto; width:min(420px,94%); display:grid; gap:10px; text-align:center; }
+.wa-remove-heading,#wa-remove-file,.wa-remove-buttons { display:flex; align-items:center; justify-content:center; gap:9px; }
+.wa-remove-heading { font-size:15px; }
+.wa-remove-heading svg { color:#ff655d; }
+.wa-remove-heading span { padding:3px 8px; border-radius:12px; background:var(--wa-faint); font-size:11px; }
+#wa-remove-file bdi { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:600; }
+#wa-remove-file span { white-space:nowrap; border-left:1px solid currentColor; padding-left:9px; opacity:.7; }
+.wa-remove p { margin:0; line-height:1.45; opacity:.8; text-wrap:balance; }
+.wa-inbox .wa-remove-buttons button { padding:0 17px; height:31px; width:auto; border-radius:16px; font-weight:600; background:var(--wa-faint); }
+.wa-inbox .wa-remove-buttons button:hover { background:color-mix(in srgb,currentColor 16%,transparent); }
+.wa-inbox .wa-remove-buttons button.wa-permanent { background:#c52a2b; color:#fff; }
+.wa-inbox .wa-remove-buttons button.wa-permanent:hover { background:#af2021; }
+.wa-remove-buttons button:disabled { opacity:.52; cursor:default; }
+.wa-inbox:has(.wa-remove) > :is(.wa-toolbar,.wa-files,.wa-status) { display:none; }

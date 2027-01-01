@@ -1,3 +1,4 @@
+import { livePresentation } from '../../operator/livePresentation.mjs';
 import { useEffect, useRef, useState } from 'react';
 import {
   createInitialOperatorStatus,
@@ -19,6 +20,7 @@ export function useOperatorState() {
     operatorStateRef,
     operatorActive,
     dynamicOperatorWidth,
+    dynamicOperatorHeight: livePresentation(operatorState).height,
   };
 }
 
@@ -207,10 +209,10 @@ export function useOperatorSync({
 
         const dwellMs =
           ev.type === 'task_error'
-            ? 2600
+            ? 4500
             : ev.type === 'task_completed'
-              ? 1450
-              : 0;
+              ? 2200
+              : 1200;
         scheduleCollapseOperatorLive(h, dwellMs);
       }
     });
@@ -313,6 +315,7 @@ export async function startOperatorTask({
 }
 
 export async function steerOperatorTask({
+  taskId,
   text,
   referenceImageDataUrl,
   provider,
@@ -343,6 +346,7 @@ export async function steerOperatorTask({
   try {
     if (typeof api?.operatorSteerTask === 'function') {
       res = await api.operatorSteerTask({
+        ...(taskId ? { taskId } : {}),
         text: cleanText,
         ...(referenceImageDataUrl ? { referenceImageDataUrl } : {}),
         provider,

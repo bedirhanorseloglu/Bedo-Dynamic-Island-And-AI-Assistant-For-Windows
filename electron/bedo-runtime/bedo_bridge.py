@@ -192,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
     wake_manager = None
 
     def _on_mute_change(effectively_muted: bool) -> None:
+        if effectively_muted:
+            ui.wake_audio = b""
         _wake_log(f"bridge._on_mute_change(effectively_muted={effectively_muted})")
         if wake_manager:
             wake_manager.set_muted(effectively_muted)
@@ -227,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
                 activation_needed.set()
 
     def _dispatch_pause_toggle(paused: bool) -> None:
+        if paused:
+            ui.wake_audio = b""
         _wake_log(f"bridge._dispatch_pause_toggle(paused={paused})")
         with lifecycle_lock:
             live = bedo_holder["instance"]
@@ -254,13 +258,19 @@ def main(argv: list[str] | None = None) -> int:
     ui.on_webcam_toggle = _pre_init_webcam_toggle
     ui.on_pause_toggle = _dispatch_pause_toggle
 
-    def _on_wake(source: str, transcript: str) -> None:
-        _wake_log(f"bridge._on_wake(source={source}, transcript={transcript!r}, muted={ui.is_effectively_muted()}, paused={ui.paused})")
+    def _on_wake(source: str, transcript: str, audio: bytes = b"") -> None:
+        from wake_command import command_after_wake
         if ui.is_effectively_muted():
             return
         if wake_manager:
             wake_manager.pause()
-        ui.wake_up(source=source, transcript=transcript)
+        command = command_after_wake(transcript) if source == "wake_word" else ""
+        if command and audio and os.getenv("BEDO_VOICE_PROVIDER") != "claude":
+            ui.wake_audio = audio
+        ui.wake_up(source=source)
+        if command and not getattr(ui, "wake_audio", b""):
+            _pre_init_text_command(command)
+            return
         if ui.paused:
             ui.handle_command({"cmd": "set_paused", "paused": False})
         else:

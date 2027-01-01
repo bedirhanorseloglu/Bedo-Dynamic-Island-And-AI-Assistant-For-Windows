@@ -103,13 +103,15 @@ def handle_island_control(ui: Any, action: str, value: str = "") -> str:
         return system_control("media_play_pause")
 
     if act in {"media_pause", "pause", "duraklat", "durdur"}:
+        # Also clear the automatic resume flag when wake-up already paused playback.
+        if has_bridge:
+            ui.send_island_action("media_pause", "")
         if media.get("hasSession") and not media.get("isPlaying"):
             return f"Medya zaten duraklatılmış: {_format_media_label(media)}."
         if has_bridge:
-            ui.send_island_action("media_pause", "")
             if media.get("hasSession"):
                 return f"Duraklatıldı: {_format_media_label(media)}."
-            return "Medya duraklatıldı."
+            return "Etkin bir medya oturumu bulunamadı."
         return system_control("media_play_pause")
 
     if act in {"media_next", "next", "sonraki"}:
@@ -132,10 +134,12 @@ def handle_island_control(ui: Any, action: str, value: str = "") -> str:
         return "Ada arayüzü bağlı değil."
 
     if act in {"focus_start", "focus_pause", "focus_reset"}:
+        if act == "focus_start" and val and (not val.isdecimal() or not 1 <= int(val) <= 60):
+            return "Odak süresi 1 ile 60 dakika arasında olmalı."
         if has_bridge:
             ui.send_island_action(act, val)
             labels = {
-                "focus_start": "Odak sayacı başlatıldı.",
+                "focus_start": f"{val} dakikalık odak başlatıldı." if val else "Odak sayacı başlatıldı.",
                 "focus_pause": "Odak sayacı duraklatıldı.",
                 "focus_reset": "Odak sayacı sıfırlandı.",
             }

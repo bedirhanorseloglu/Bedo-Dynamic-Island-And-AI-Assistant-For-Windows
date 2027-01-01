@@ -873,7 +873,8 @@
       rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.34 * var(--glass-density, 1))) 0%,
       rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.11 * var(--glass-density, 1))) 52%,
       transparent 84%),
-    linear-gradient(180deg, #13161f 0%, #0b0d13 100%);
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
 }
 
 .inline-download-wrap {

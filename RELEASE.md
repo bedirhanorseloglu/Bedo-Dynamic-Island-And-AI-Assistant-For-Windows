@@ -66,11 +66,13 @@ Stop on a failed step. The current recorder targets 880 × 480, 12 fps and 4.5 s
 
 ## Package and hand off
 
+Use a trusted Windows code signing certificate. For a hardware token, connect it and set `BEDO_CERT_SHA1` to the certificate thumbprint in the Windows certificate store. For a file, set `WIN_CSC_LINK` to its absolute path outside the repository and supply `WIN_CSC_KEY_PASSWORD` via a secret manager. Keep private keys and passwords out of Git. Run `npm.cmd run sign:check` before staging. This checks configuration only. Packaging checks Windows trust and a timestamp on the application and installer before handing the installer to the publisher.
+
 For release requests, run the relevant feature tests and the build above, then stage the Python runtime and create the Windows installer. Run these commands in the same shell after reviewing the GIF.
 
 ```powershell
 node scripts/prepare-release.cjs
-npx.cmd electron-builder --win nsis --publish never
+node scripts/windows-signing.cjs package
 Copy-Item -LiteralPath "$review/preview.gif" -Destination "release/bedo-$version-showcase.gif"
 ```
 

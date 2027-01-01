@@ -1,5 +1,4 @@
 import React from 'react';
-import WhatsAppSettings from './WhatsAppSettings';
 import { ExternalLink } from 'lucide-react';
 import { playNotifSound } from '../../sounds';
 
@@ -95,7 +94,6 @@ export default function NotificationsPage({ settings, updateSetting, langCode, t
           </div>
         </div>
       </section>
-      <WhatsAppSettings settings={settings} updateSetting={updateSetting} tr={tr} />
       <section className="settings-card">
         <div className="settings-row">
           <div className="row-text-col">

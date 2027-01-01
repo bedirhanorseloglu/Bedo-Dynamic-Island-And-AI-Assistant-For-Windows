@@ -73,9 +73,6 @@
 
 /* Idle Pill */
 :root[data-theme="light"] .notch-morph-shell.state-idle {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, calc(0.24 * var(--glass-density, 1))) 0%, transparent 60%),
-    rgba(232, 239, 250, var(--island-bg-opacity, 0.69));
   border-color: rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
@@ -92,7 +89,8 @@
       rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.14 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 4px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.28 * var(--glass-density, 1))),
     0 4px 14px rgba(15, 23, 42, calc(0.14 * var(--glass-density, 1)));
@@ -117,7 +115,8 @@
       rgba(225, 29, 72, calc(0.12 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
-    rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
     inset 0 -2px 12px rgba(239, 68, 68, calc(0.24 * var(--glass-density, 1))),
@@ -133,7 +132,8 @@
       rgba(16, 185, 129, calc(0.12 * var(--glass-density, 1))) 52%,
       transparent 80%
     ),
-    rgba(234, 240, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.78 * var(--glass-density, 1))),
     inset 0 -2px 12px rgba(16, 185, 129, calc(0.24 * var(--glass-density, 1))),
@@ -150,7 +150,8 @@
       rgba(var(--hud-accent), calc(0.13 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px rgba(var(--hud-accent), calc(0.24 * var(--glass-density, 1))),
@@ -167,7 +168,8 @@
       color-mix(in srgb, var(--hud-mode-color, #2563eb) 12%, transparent) 50%,
       transparent 80%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px color-mix(in srgb, var(--hud-mode-color, #2563eb) 26%, transparent),
@@ -183,7 +185,8 @@
       color-mix(in srgb, var(--hud-mode-color, #059669) 12%, transparent) 50%,
       transparent 80%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px color-mix(in srgb, var(--hud-mode-color, #059669) 26%, transparent),
@@ -199,7 +202,8 @@
       rgba(20, 184, 166, calc(0.12 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.8));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.82 * var(--glass-density, 1))),
     inset 0 -1.5px 8px rgba(13, 148, 136, calc(0.25 * var(--glass-density, 1))),
@@ -216,11 +220,8 @@
       rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.12 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
-    linear-gradient(
-      180deg,
-      rgba(242, 246, 253, calc(var(--island-bg-opacity, 0.69) * 0.88)) 0%,
-      rgba(228, 236, 248, calc(var(--island-bg-opacity, 0.69) * 0.84)) 100%
-    );
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),
     inset 0 -2px 10px rgba(var(--notif-accent-rgb, 37, 99, 235), calc(0.24 * var(--glass-density, 1))),
@@ -244,7 +245,8 @@
       rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.14 * var(--glass-density, 1))) 50%,
       transparent 80%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.24 * var(--glass-density, 1))),
@@ -259,7 +261,8 @@
       rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.38 * var(--glass-density, 1))) 0%,
       transparent 84%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.82));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar-media {
@@ -275,7 +278,8 @@
       rgba(217, 119, 6, calc(0.18 * var(--glass-density, 1))) 0%,
       transparent 76%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.18 * var(--glass-density, 1))),
@@ -283,13 +287,6 @@
 }
 
 :root[data-theme="light"] .notch-morph-shell.state-bedo-live {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, calc(0.26 * var(--glass-density, 1))) 0%, transparent 55%),
-    radial-gradient(
-      120% 140% at 50% 108%,
-      rgba(56, 189, 248, calc(0.32 * var(--glass-density, 1))) 0%,
-      rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.82)) 70%
-    );
   border-color: rgba(15, 23, 42, calc(0.15 * var(--glass-density, 1)));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.84 * var(--glass-density, 1))),

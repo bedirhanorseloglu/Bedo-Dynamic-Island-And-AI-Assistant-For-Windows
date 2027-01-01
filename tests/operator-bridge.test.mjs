@@ -67,6 +67,44 @@ function createFakeProcess() {
   return proc;
 }
 
+test('Operator keeps local tasks, updates and pending approvals isolated', async () => {
+  const proc = createFakeProcess();
+  const bridge = new OperatorBridge({
+    spawn: (_exe, _args, { env }) => {
+      assert.equal(Object.keys(env).some(key => /^(BEDO_)?(OPENAI|GEMINI|ANTHROPIC)_API_KEY$/i.test(key)), false);
+      return proc;
+    },
+    getSettingsFn: () => ({ claudeEnabled: false, geminiEnabled: false, codexEnabled: false }),
+    resolvePathsFn: () => ({
+      projectDir: REPO_ROOT, pythonExe: process.execPath, runnerScript: __filename, available: true,
+    }),
+  });
+  try {
+    const { taskId } = bridge.startTask({ goal: 'Open display settings' });
+    assert.ok(taskId);
+    assert.equal(proc.written[0].provider, 'local');
+    proc.emitJson({ type: 'task_completed', task_id: 'old' });
+    assert.equal(bridge.getStatus().taskId, taskId);
+    assert.equal(bridge.steerTask({ taskId: 'old', text: 'stop' }).ok, false);
+    bridge.steerTask({ taskId, text: 'Instead open sound settings' });
+    proc.emitJson({ type: 'task_steered', task_id: taskId, text: 'Instead open sound settings' });
+    assert.equal(bridge.getStatus().goal, 'Open display settings  Instead open sound settings');
+    proc.emitJson({ type: 'approval_request', task_id: taskId, approval_id: 'a' });
+    const request = { taskId, approvalId: 'a' };
+    assert.equal(bridge.resolveApproval({ ...request, approved: 'false' }).ok, false);
+    proc.stdin.destroyed = true;
+    assert.equal(bridge.resolveApproval({ ...request, approved: true }).ok, false);
+    assert.equal(bridge.getStatus().pendingApproval.approvalId, 'a');
+    proc.stdin.destroyed = false;
+    assert.equal(bridge.resolveApproval({ ...request, approved: true }).ok, true);
+    proc.emitJson({ type: 'task_completed', task_id: taskId });
+    proc.emitJson({ type: 'task_started', task_id: taskId });
+    assert.equal(bridge.getStatus().taskId, null);
+  } finally {
+    await bridge.stop();
+  }
+});
+
 function createFakeScreen(scaleByPoint) {
   return {
     screenToDipRect(_win, rect) {

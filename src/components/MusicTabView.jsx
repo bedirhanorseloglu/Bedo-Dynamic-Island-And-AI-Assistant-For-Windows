@@ -11,6 +11,7 @@ import {
 import { playRoboSound } from '../sounds';
 import { resolveMediaPosition } from './media/lyricsTiming.mjs';
 import { useTrackTransition } from './music-tab/useTrackTransition.js';
+import LiveWatchBar from './music-tab/LiveWatchBar.jsx';
 import PlaybackGlyph from './music-tab/PlaybackGlyph.jsx';
 import SmoothCoverImage from './music-tab/SmoothCoverImage.jsx';
 import MusicLyricsStage from './music-tab/MusicLyricsStage.jsx';
@@ -366,12 +367,16 @@ export default function MusicTabView({
           t={t}
         />
 
-        <MusicScrubber
-          currentMedia={currentMedia}
-          active={active}
-          onSeek={onSeek}
-          onInteractionStart={onInteractionStart}
-        />
+        {currentMedia.liveWatch ? (
+          <LiveWatchBar watch={currentMedia.liveWatch} active={active} t={t} formatTime={formatMMSS} />
+        ) : (
+          <MusicScrubber
+            currentMedia={currentMedia}
+            active={active}
+            onSeek={onSeek}
+            onInteractionStart={onInteractionStart}
+          />
+        )}
 
         <div className={`music-controls-row ${showServicePicker ? 'has-service-picker' : ''}`}>
           {!showServicePicker && <div className="music-am-left-spacer" aria-hidden="true" />}

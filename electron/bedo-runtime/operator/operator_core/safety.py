@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import collections
 import os
 import re
 import threading
@@ -325,10 +324,19 @@ def normalize_hotkey(keys: str) -> tuple[frozenset[str], str]:
 
 
 def _build_detail(action: StepAction) -> str:
+    act = action.action_type.lower()
+    if act == "shell_command":
+        return action.command or action.text
+    if act == "type_text":
+        return f"{action.target_query or action.target_window} {action.text}".strip()
+    if act == "delete_file" and action.path:
+        return action.path
+    if act in ("click", "double_click") and action.target_query:
+        return action.target_query
     for candidate in (
-        action.detail,
         action.command,
         action.path,
+        action.detail,
         action.url,
         action.recipient,
         action.keys,
@@ -369,8 +377,10 @@ def _is_protected_or_executable_path(raw_path: str) -> tuple[bool, str]:
 def _classify_contextual_file_action(act: str, action: StepAction, detail: str) -> RiskAssessment:
     """Classify non-delete file operations: critical ONLY when overwriting existing data or touching protected/executable paths."""
     raw_src = str(action.path or "").strip()
-    raw_dst = str(action.detail or "").strip() if act in ("move_file", "rename_file", "copy_file") else ""
+    raw_dst = str(action.detail or action.text or "").strip() if act in ("move_file", "rename_file", "copy_file") else ""
 
+    if raw_dst:
+        detail = f"{raw_src} → {raw_dst}"
     for candidate_path in (raw_src, raw_dst):
         if not candidate_path:
             continue
@@ -435,12 +445,12 @@ def _classify_contextual_file_action(act: str, action: StepAction, detail: str) 
         if resolved_dst and os.path.isdir(resolved_dst) and resolved_src:
             resolved_dst = os.path.join(resolved_dst, os.path.basename(resolved_src))
         # Clobbering an existing destination file is destructive -> critical; otherwise safe
-        if resolved_dst and os.path.isfile(resolved_dst):
+        if resolved_dst and os.path.exists(resolved_dst):
             return RiskAssessment(
                 risk_level=RiskLevel.CRITICAL,
                 requires_approval=True,
                 action_type="modify_file",
-                reason="Destination file already exists and would be overwritten.",
+                reason="Destination already exists and could be overwritten or merged.",
                 summary=_build_summary(action, "modify_file"),
                 detail=detail,
             )
@@ -854,49 +864,11 @@ class AbortController:
 
 
 class ApprovalGate:
-    """Blocking approval gate with task-scoped single-ask memory so approved intents never nag twice."""
-
-    _MAX_GRANTED_TASK_HISTORY = 64
+    """One response per request. No category-wide grants across actions."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._pending: dict[str, dict[str, Any]] = {}
-        self._granted_by_task: collections.OrderedDict[str, set[str]] = collections.OrderedDict()
-
-    @staticmethod
-    def _scope_keys_for(assessment: RiskAssessment) -> set[str]:
-        cat = str(assessment.action_type or "unknown_destructive").strip().lower()
-        detail = str(assessment.detail or "").strip().lower()
-        keys = {f"detail:{cat}:{detail}"}
-        # Granting a specific critical category within the same short user task prevents
-        # multi-step cascades (e.g. click 'Sil' -> click 'Evet' confirmation dialog, or
-        # type terminal command -> press Enter, or click compose -> click Send).
-        if cat in ("delete_file", "send_message", "payment_submit", "modify_file", "shell_command"):
-            keys.add(f"category:{cat}")
-        return keys
-
-    def is_preapproved(self, task_id: str, assessment: RiskAssessment) -> bool:
-        if not task_id:
-            return False
-        wanted = self._scope_keys_for(assessment)
-        with self._lock:
-            granted = self._granted_by_task.get(task_id)
-            if not granted:
-                return False
-            return bool(granted & wanted)
-
-    def _record_grant_locked(self, task_id: str, assessment: RiskAssessment) -> None:
-        if not task_id:
-            return
-        bucket = self._granted_by_task.get(task_id)
-        if bucket is None:
-            bucket = set()
-            self._granted_by_task[task_id] = bucket
-        else:
-            self._granted_by_task.move_to_end(task_id)
-        bucket.update(self._scope_keys_for(assessment))
-        while len(self._granted_by_task) > self._MAX_GRANTED_TASK_HISTORY:
-            self._granted_by_task.popitem(last=False)
 
     def has_pending(self, task_id: str = "") -> bool:
         with self._lock:
@@ -914,10 +886,6 @@ class ApprovalGate:
         timeout_sec: float = 120.0,
         poll_interval_sec: float = 0.05,
     ) -> tuple[bool, str, str]:
-        """Block until approved, rejected, aborted, or timed out (auto-passes if already approved in this task)."""
-        if self.is_preapproved(task_id, assessment):
-            return True, "preapproved", "Already approved in current task"
-
         approval_id = str(uuid.uuid4())
         entry: dict[str, Any] = {
             "task_id": task_id,
@@ -960,8 +928,6 @@ class ApprovalGate:
                         approved = bool(entry.get("approved"))
                         outcome_src = str(entry.get("outcome_source") or "")
                         reason = str(entry.get("reason") or "")
-                        if approved:
-                            self._record_grant_locked(task_id, assessment)
                     if approved:
                         return True, "approved", reason
                     return False, (outcome_src or "rejected"), reason or "User rejected action"
@@ -989,11 +955,11 @@ class ApprovalGate:
                 return False
             if task_id and entry.get("task_id") and entry["task_id"] != task_id:
                 return False
-            entry["approved"] = bool(approved)
+            if entry["event"].is_set() or not isinstance(approved, bool):
+                return False
+            entry["approved"] = approved
             entry["outcome_source"] = "approved" if approved else "rejected"
             entry["reason"] = str(reason or "")
-            if approved and entry.get("task_id") and isinstance(entry.get("assessment"), RiskAssessment):
-                self._record_grant_locked(str(entry["task_id"]), entry["assessment"])
             entry["event"].set()
             return True
 
@@ -1004,7 +970,10 @@ class ApprovalGate:
         if not task_id:
             return
         with self._lock:
-            self._granted_by_task.pop(task_id, None)
+            for entry in self._pending.values():
+                if entry["task_id"] == task_id and not entry["event"].is_set():
+                    entry["reason"] = "Task ended"
+                    entry["event"].set()
 
     def cancel_for_steer(self, task_id: str = "", reason: str = "User steered task") -> int:
         cancelled = 0
@@ -1026,4 +995,3 @@ class ApprovalGate:
                 entry["reason"] = "Cleared"
                 entry["event"].set()
             self._pending.clear()
-            self._granted_by_task.clear()

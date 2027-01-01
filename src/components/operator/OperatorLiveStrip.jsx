@@ -1,355 +1,147 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Check, MessageSquare, Mic, Square, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Check, CircleAlert, CircleCheck, MessageSquare, Mic, Minimize2, ShieldQuestion, Square, X } from 'lucide-react';
 import BedoLogoMark from '../BedoLogoMark.jsx';
 import { resolveRoboAppearance } from '../../roboAppearance.mjs';
 import { extractImageFromClipboard } from '../../operator/imageAttachment.mjs';
+import { livePresentation } from '../../operator/livePresentation.mjs';
 import './operator.css';
 
-function interpolate(template, vars) {
-  if (!vars || typeof template !== 'string') return template;
-  let out = template;
-  for (const [k, v] of Object.entries(vars)) {
-    out = out.replaceAll(`{${k}}`, String(v ?? ''));
-  }
-  return out;
+function Tool({ label, kind, icon: Icon, ...props }) {
+  return (
+    <button type="button" title={label} aria-label={label} className={'operator-live-btn ' + kind} {...props}>
+      <Icon size={kind === 'is-stop' ? 11 : 15} fill={kind === 'is-stop' ? 'currentColor' : 'none'} />
+    </button>
+  );
 }
 
-function translate(t, key, fallback, vars) {
-  if (typeof t === 'function') {
-    const resolved = t(key, vars);
-    if (resolved && resolved !== key) {
-      return resolved;
+function SteeringForm({ tr, onSteer, onClose, hint }) {
+  const [text, setText] = useState('');
+  const [image, setImage] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const input = useRef(null);
+  useEffect(() => {
+    const timer = setTimeout(() => input.current?.focus(), 40);
+    return () => clearTimeout(timer);
+  }, []);
+  const ready = !sending && Boolean(text.trim() || image);
+  async function submit(event) {
+    event.preventDefault();
+    if (!ready) return;
+    setSending(true);
+    try {
+      const result = await onSteer?.({ text: text.trim(), referenceImageDataUrl: image || undefined });
+      if (!result || result.ok === false) setFailed(true);
+      else onClose();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSending(false);
     }
   }
-  return interpolate(fallback, vars);
+  return (
+    <form className="operator-live-steer-form" onSubmit={submit}>
+      {image && <button type="button" className="operator-live-thumb" onClick={() => setImage(null)}
+        aria-label={tr ? 'Görseli kaldır' : 'Remove image'}>
+        <img src={image} alt="" /><X size={12} />
+      </button>}
+      <input ref={input} type="text" className="operator-live-steer-input" value={text} readOnly={sending}
+        aria-label={hint} onChange={e => { setText(e.target.value); setFailed(false); }}
+        placeholder={tr ? 'Talimat yaz veya görsel yapıştır' : 'Type or paste a screenshot'}
+        onPaste={async e => {
+          const data = await extractImageFromClipboard(e, () => window.twocode?.readClipboardImage?.());
+          if (data) setImage(data);
+        }} />
+      {failed && <span role="alert">{tr ? 'İletilemedi' : 'Failed'}</span>}
+      <Tool type="submit" kind="is-steer-send" disabled={!ready} label={tr ? 'Gönder' : 'Send'} icon={ArrowUp} />
+      <Tool kind="is-icon" onClick={onClose} label={tr ? 'Kapat' : 'Close'} icon={X} />
+    </form>
+  );
+}
+
+function Decision({ approval, tr, onApprove, onReject, retry }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function resolve(callback) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await callback?.(approval);
+      if (result?.ok) return;
+    } catch {
+      // The request is still pending. Leave both choices available for retry.
+    }
+    setFailed(true);
+    setBusy(false);
+  }
+  return (
+    <div className="operator-decision">
+      {failed && <span role="alert">{retry}</span>}
+      <button type="button" className="operator-live-btn is-reject" disabled={busy}
+        onClick={() => resolve(onReject)}><X size={14} />{tr ? 'Reddet' : 'Reject'}</button>
+      <button type="button" className="operator-live-btn is-approve" disabled={busy}
+        onClick={() => resolve(onApprove)}><Check size={15} />{tr ? 'Onayla' : 'Approve'}</button>
+    </div>
+  );
 }
 
 export default function OperatorLiveStrip({
-  operatorState,
-  settings,
-  t,
-  voiceSteerActive = false,
-  onApprove,
-  onReject,
-  onStop,
-  onSteer,
-  onToggleSteeringOpen,
-  onToggleVoiceSteer,
-  onExpandToBedo,
+  operatorState: current, settings, voiceSteerActive = false, onApprove, onReject, onStop,
+  onSteer, onToggleSteeringOpen, onToggleVoiceSteer, onExpandToBedo, onMinimize,
+  inline = false,
 }) {
-  const state = operatorState?.state || 'running';
-  const stepIndex = Number(operatorState?.stepIndex || 0);
-  const stepLabel = String(operatorState?.stepLabel || '').trim();
-  const goal = String(operatorState?.goal || '').trim();
-  const pendingApproval = operatorState?.pendingApproval || null;
-  const strategy = operatorState?.strategy || null;
-  const steeringOpen = Boolean(operatorState?.steeringOpen);
-
-  const [steerDraft, setSteerDraft] = useState('');
-  const [steerImage, setSteerImage] = useState(null);
-  const [resolvingApprovalId, setResolvingApprovalId] = useState(null);
-  const steerInputRef = useRef(null);
-
-  useEffect(() => {
-    if (!pendingApproval?.approvalId || pendingApproval.approvalId !== resolvingApprovalId) {
-      setResolvingApprovalId(null);
-    }
-  }, [pendingApproval?.approvalId]);
-
-  const isApproval = Boolean(pendingApproval) || state === 'awaiting_approval';
-  const isStopping = state === 'stopping';
-  const isError = state === 'error';
-  const isCompleted = state === 'completed';
-  const canInteractLive = !isStopping && !isError && !isCompleted;
-
-  useEffect(() => {
-    if (steeringOpen && canInteractLive) {
-      const timer = setTimeout(() => {
-        steerInputRef.current?.focus?.();
-      }, 40);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [steeringOpen, canInteractLive]);
-
-  useEffect(() => {
-    if (!canInteractLive && (steerDraft || steerImage)) {
-      setSteerDraft('');
-      setSteerImage(null);
-    }
-  }, [canInteractLive, steerDraft, steerImage]);
-
-  const resolvedAppearance = resolveRoboAppearance(settings);
-  const rawLang = String(settings?.language || 'tr').trim().toLowerCase();
-  const isTr =
-    !rawLang ||
-    rawLang.startsWith('tr') ||
-    rawLang.startsWith('tü') ||
-    rawLang.startsWith('tu') ||
-    rawLang.includes('türk') ||
-    rawLang.includes('turk');
-
-  const approveLabel = translate(t, 'operator.approve', isTr ? 'Onayla' : 'Approve');
-  const rejectLabel = translate(t, 'operator.reject', isTr ? 'Reddet' : 'Reject');
-  const stopTitle = translate(t, 'operator.stopHint', isTr ? 'Durdur (Esc)' : 'Stop (Esc)');
-  const steerHint = translate(t, 'operator.steerHint', isTr ? 'Ajana yaz veya yönlendir' : 'Type to steer agent');
-  const steerPlaceholder = translate(
-    t,
-    'operator.steerPlaceholder',
-    isTr ? 'Ajana ek talimat yaz veya görsel yapıştır...' : 'Steer agent or paste screenshot...'
-  );
-  const voiceSteerTitle = translate(
-    t,
-    'operator.voiceSteerHint',
-    isTr ? 'Sesle yönlendir' : 'Steer by voice'
-  );
-  const expandTitle = translate(
-    t,
-    'operator.expandBedoHint',
-    isTr ? 'Bedo panelini aç' : 'Open Bedo panel'
-  );
-  const approvalBadgeText = translate(
-    t,
-    'operator.approvalNeeded',
-    isTr ? 'Onay' : 'Confirm'
-  );
-
-  let primaryText = '';
-  let tooltipText = '';
-
-  if (voiceSteerActive && canInteractLive) {
-    primaryText = isTr ? 'Dinliyor — yönlendirmeyi söyleyin...' : 'Listening — speak to steer...';
-    tooltipText = primaryText;
-  } else if (isApproval && pendingApproval) {
-    primaryText =
-      String(pendingApproval.summary || '').trim() ||
-      String(pendingApproval.actionType || '').trim() ||
-      translate(t, 'operator.awaitingApproval', isTr ? 'Onay bekleniyor' : 'Awaiting approval');
-    tooltipText = String(pendingApproval.detail || pendingApproval.summary || primaryText);
-  } else if (isStopping) {
-    primaryText = translate(t, 'operator.stopping', isTr ? 'Durduruluyor...' : 'Stopping...');
-    tooltipText = primaryText;
-  } else if (isError) {
-    primaryText =
-      String(operatorState?.lastError || '').trim() ||
-      translate(t, 'operator.error', isTr ? 'Görev durduruldu' : 'Task error');
-    tooltipText = primaryText;
-  } else if (isCompleted) {
-    primaryText =
-      String(operatorState?.lastSummary || '').trim() ||
-      translate(t, 'operator.completed', isTr ? 'Tamamlandı' : 'Completed');
-    tooltipText = primaryText;
-  } else {
-    primaryText =
-      stepLabel ||
-      goal ||
-      translate(
-        t,
-        stepIndex > 0 ? 'operator.working' : 'operator.starting',
-        stepIndex > 0
-          ? (isTr ? 'Çalışıyor...' : 'Working...')
-          : (isTr ? 'Hazırlanıyor...' : 'Starting...')
-      );
-    tooltipText = goal && primaryText !== goal ? `${primaryText} — ${goal}` : primaryText;
-  }
-
-  const toneClass = isError
-    ? 'is-error'
-    : isStopping
-      ? 'is-stopping'
-      : isApproval
-        ? 'is-approval'
-        : isCompleted
-          ? 'is-completed'
-          : 'is-running';
-
-  const canSubmitSteer = Boolean(steerDraft.trim() || steerImage);
-
-  const handleSteerSubmit = (e) => {
-    e?.preventDefault?.();
-    e?.stopPropagation?.();
-    if (!canSubmitSteer) return;
-    const cleanText = steerDraft.trim();
-    const img = steerImage;
-    setSteerDraft('');
-    setSteerImage(null);
-    onToggleSteeringOpen?.(false);
-    onSteer?.({ text: cleanText, referenceImageDataUrl: img || undefined });
-  };
-
-  const handleSteerPaste = async (e) => {
-    const dataUrl = await extractImageFromClipboard(
-      e,
-      () => window.twocode?.readClipboardImage?.()
-    );
-    if (dataUrl) {
-      e.preventDefault();
-      setSteerImage(dataUrl);
-    }
-  };
-
+  const operatorState = current ?? {};
+  const tr = !String(settings?.language || 'tr').toLowerCase().startsWith('en');
+  const view = livePresentation(operatorState, tr ? 'tr' : 'en', voiceSteerActive);
+  const { tone, approval, terminal, listening, title, step, detail } = view;
+  const { pendingApproval } = operatorState;
+  const edit = !inline && view.editing;
+  const canWrite = !inline && view.interactive && !listening;
+  const hint = tr ? 'Ajana yaz' : 'Steer by text';
+  const appearance = resolveRoboAppearance(settings);
+  const StatusIcon = listening ? AudioLines : tone === 'completed' ? CircleCheck
+    : tone === 'error' ? CircleAlert : null;
+  const Text = canWrite || (terminal && !inline && onExpandToBedo) ? 'button' : 'div';
+  const classes = ['operator-live-strip', 'is-' + tone, edit && 'is-steering', inline && 'bedo-operator-inline-banner'];
   return (
-    <div
-      className={`operator-live-strip ${toneClass} ${steeringOpen && canInteractLive ? 'is-steering' : ''}`}
-      style={{ '--operator-eye-accent': resolvedAppearance.eyeColorHex }}
-      role="status"
-      aria-live="polite"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="operator-live-left">
-        <button
-          type="button"
-          className={`operator-live-avatar operator-live-avatar-btn ${toneClass}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onExpandToBedo?.();
-          }}
-          title={strategy ? `${expandTitle} (${String(strategy).toUpperCase()})` : expandTitle}
-          aria-label={expandTitle}
-        >
-          <BedoLogoMark size={20} appearance={settings} />
-        </button>
+    <div className={classes.filter(Boolean).join(' ')} onClick={e => e.stopPropagation()}
+      style={{ '--operator-eye-accent': appearance.eyeColorHex }}>
+      <div className="operator-live-row">
+        {!inline && <button type="button" className="operator-live-avatar" onClick={onExpandToBedo}
+          title={tr ? 'Bedo panelini aç' : 'Open Bedo panel'} aria-label={tr ? 'Bedo panelini aç' : 'Open Bedo panel'}>
+          <BedoLogoMark size={30} appearance={settings} />
+        </button>}
+        {edit ? <SteeringForm tr={tr} hint={hint} onSteer={onSteer} onClose={() => onToggleSteeringOpen?.(false)} />
+          : <Text className="operator-live-body" aria-live="polite" aria-atomic="true"
+              title={[title, detail, canWrite && hint].filter(Boolean).join('\n')}
+              {...(Text === 'button' ? { type: 'button', onClick: terminal ? onExpandToBedo : () => onToggleSteeringOpen?.(true) } : {})}>
+              {approval && <span className="operator-live-caption"><ShieldQuestion size={13} />
+                {tr ? 'Onay bekleniyor' : 'Approval needed'}</span>}
+              <span className="operator-live-heading">
+                {!approval && StatusIcon && <StatusIcon size={15} />}
+                <span className="operator-live-label">{title}</span>
+              </span>
+              {!approval && (step || detail) && <span className="operator-live-meta">
+                {step && <span className="operator-live-step">{step}</span>}
+                {detail && <span className="operator-live-context">{detail}</span>}
+              </span>}
+            </Text>}
+        {!terminal && <div className="operator-live-actions">
+          {inline && onMinimize && <Tool kind="is-icon" label={tr ? 'Küçült' : 'Minimize'} icon={Minimize2} onClick={onMinimize} />}
+          {!inline && view.interactive && !edit && <>
+            {!listening && <Tool kind="is-icon" label={hint} icon={MessageSquare} onClick={() => onToggleSteeringOpen?.(true)} />}
+            {onToggleVoiceSteer && <Tool kind="is-icon" aria-pressed={listening}
+              label={listening ? (tr ? 'Dinlemeyi bitir' : 'Stop listening') : (tr ? 'Sesle yönlendir' : 'Steer by voice')}
+              icon={Mic} onClick={onToggleVoiceSteer} />}
+          </>}
+          <Tool kind="is-stop" icon={Square} disabled={tone === 'stopping'}
+            label={tr ? 'Durdur (Esc)' : 'Stop (Esc)'} onClick={() => onStop?.('stop_button')} />
+        </div>}
       </div>
-
-      {steeringOpen && canInteractLive && !isApproval ? (
-        <form className="operator-live-steer-form" onSubmit={handleSteerSubmit}>
-          {steerImage && (
-            <span className="operator-live-steer-thumb-wrap">
-              <img src={steerImage} alt="" className="operator-live-steer-thumb" />
-              <button
-                type="button"
-                className="operator-live-steer-thumb-clear"
-                onClick={() => setSteerImage(null)}
-                aria-label={isTr ? 'Görseli kaldır' : 'Remove image'}
-              >
-                <X size={9} strokeWidth={2.6} />
-              </button>
-            </span>
-          )}
-          <input
-            ref={steerInputRef}
-            type="text"
-            className="operator-live-steer-input"
-            value={steerDraft}
-            onChange={(e) => setSteerDraft(e.target.value)}
-            onPaste={handleSteerPaste}
-            placeholder={steerPlaceholder}
-            aria-label={steerHint}
-          />
-          <button
-            type="submit"
-            className={`operator-live-btn is-steer-send ${canSubmitSteer ? 'is-ready' : ''}`}
-            disabled={!canSubmitSteer}
-            title={isTr ? 'Gönder' : 'Send'}
-            aria-label={isTr ? 'Gönder' : 'Send'}
-          >
-            <ArrowUp size={11} strokeWidth={2.6} />
-          </button>
-          <button
-            type="button"
-            className="operator-live-btn is-icon"
-            onClick={() => {
-              setSteerDraft('');
-              setSteerImage(null);
-              onToggleSteeringOpen?.(false);
-            }}
-            title={isTr ? 'Kapat' : 'Close'}
-            aria-label={isTr ? 'Kapat' : 'Close'}
-          >
-            <X size={11} strokeWidth={2.4} />
-          </button>
-        </form>
-      ) : (
-        <div
-          className={`operator-live-body ${canInteractLive && !isApproval ? 'is-clickable' : ''}`}
-          title={canInteractLive && !isApproval ? `${tooltipText} · ${steerHint}` : tooltipText}
-          onClick={() => {
-            if (canInteractLive && !isApproval) {
-              onToggleSteeringOpen?.(true);
-            }
-          }}
-        >
-          {isApproval && (
-            <span className="operator-live-approval-badge">{approvalBadgeText}</span>
-          )}
-          <span className="operator-live-label">{primaryText}</span>
-        </div>
-      )}
-
-      <div className="operator-live-actions">
-        {isApproval && pendingApproval && (
-          <>
-            <button
-              type="button"
-              className="operator-live-btn is-approve"
-              disabled={resolvingApprovalId === pendingApproval.approvalId}
-              onClick={() => {
-                if (resolvingApprovalId === pendingApproval.approvalId) return;
-                setResolvingApprovalId(pendingApproval.approvalId);
-                onApprove?.(pendingApproval);
-              }}
-              title={approveLabel}
-              aria-label={approveLabel}
-            >
-              <Check size={12} strokeWidth={2.6} />
-              <span>{approveLabel}</span>
-            </button>
-            <button
-              type="button"
-              className="operator-live-btn is-reject"
-              disabled={resolvingApprovalId === pendingApproval.approvalId}
-              onClick={() => {
-                if (resolvingApprovalId === pendingApproval.approvalId) return;
-                setResolvingApprovalId(pendingApproval.approvalId);
-                onReject?.(pendingApproval);
-              }}
-              title={rejectLabel}
-              aria-label={rejectLabel}
-            >
-              <X size={12} strokeWidth={2.5} />
-              <span>{rejectLabel}</span>
-            </button>
-          </>
-        )}
-
-        {canInteractLive && !isApproval && !steeringOpen && (
-          <>
-            <button
-              type="button"
-              className="operator-live-btn is-icon"
-              onClick={() => onToggleSteeringOpen?.(true)}
-              title={steerHint}
-              aria-label={steerHint}
-            >
-              <MessageSquare size={11} strokeWidth={2.2} />
-            </button>
-            {typeof onToggleVoiceSteer === 'function' && (
-              <button
-                type="button"
-                className={`operator-live-btn is-icon ${voiceSteerActive ? 'is-voice-active' : ''}`}
-                onClick={() => onToggleVoiceSteer?.()}
-                title={voiceSteerTitle}
-                aria-label={voiceSteerTitle}
-              >
-                <Mic size={11} strokeWidth={2.2} />
-              </button>
-            )}
-          </>
-        )}
-
-        {!isCompleted && !isError && (
-          <button
-            type="button"
-            className="operator-live-btn is-stop"
-            onClick={() => onStop?.('stop_button')}
-            disabled={isStopping}
-            title={stopTitle}
-            aria-label={stopTitle}
-          >
-            <Square size={8} fill="currentColor" strokeWidth={1.8} />
-          </button>
-        )}
-      </div>
+      {approval && pendingApproval && <>
+        {detail && <div className="operator-live-detail" tabIndex={0} title={detail}>{detail}</div>}
+        <Decision key={pendingApproval.approvalId} {...{ approval: pendingApproval, tr, onApprove, onReject, retry: view.retry }} />
+      </>}
     </div>
   );
 }

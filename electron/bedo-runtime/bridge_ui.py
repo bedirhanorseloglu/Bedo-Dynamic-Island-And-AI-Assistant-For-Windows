@@ -55,6 +55,8 @@ class BridgeUI:
         self.on_wake_trigger: Callable[[str], None] | None = None
         from actions.whatsapp_notifications import NotificationRequests
         self.whatsapp_requests = NotificationRequests()
+        from actions.assistant_agenda import AgendaRequests
+        self.agenda_requests = AgendaRequests()
         self.island_state: dict[str, Any] = {}
 
     def is_effectively_muted(self) -> bool:
@@ -236,6 +238,10 @@ class BridgeUI:
             return True
 
         action = str(cmd.get("cmd") or cmd.get("type") or "").strip().lower()
+
+        if action == "agenda_result":
+            self.agenda_requests.resolve(cmd)
+            return True
 
         if action == "whatsapp_result":
             self.whatsapp_requests.resolve(cmd)

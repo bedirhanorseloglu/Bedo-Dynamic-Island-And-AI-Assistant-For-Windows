@@ -7,7 +7,7 @@ const source = file => readFileSync(new URL('../src/' + file, import.meta.url), 
 test('Drop is bundled eagerly but only mounts on tab selection', () => {
   const app = source('App.jsx');
   assert.match(app, /import DropShareTab from ['"]\.\/components\/DropShareTab\.jsx['"]/);
-  assert.match(app, /activeTab === 'drop' && <DropShareTab \/>/);
+  assert.match(app, /activeTab === 'drop' && <DropShareTab\s+notifications=\{[^}]+\}\s+visible=\{islandMode==='expanded'\}\s+position=\{transferPosition\}\s*\/>/);
 });
 
 test('render errors do not automatically reload the window', () => {

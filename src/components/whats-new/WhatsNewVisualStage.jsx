@@ -11,7 +11,8 @@ import './preview-player.css';
 
 import * as patch from './Release111Scenes';
 
-const scenes = { ...patch, ...update, ...current, ...legacy, ...archive };
+import * as drop from './DropWhatsAppScene';
+const scenes = { ...drop, ...patch, ...update, ...current, ...legacy, ...archive };
 
 export default function WhatsNewVisualStage(props) {
   return <PreviewPlayer key={props.preset} {...props} />;

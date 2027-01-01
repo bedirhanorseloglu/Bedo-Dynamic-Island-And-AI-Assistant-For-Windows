@@ -10,8 +10,6 @@
   height: 26px;
   border-radius: 0 0 13px 13px;
   cursor: pointer;
-  backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
-  -webkit-backdrop-filter: blur(calc(26px * var(--glass-density, 1))) saturate(calc(100% + 85% * var(--glass-density, 1)));
   transition:
     width 0.48s cubic-bezier(0.32, 0.72, 0, 1),
     height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
@@ -27,7 +25,8 @@
   --focus-wash: 0.12;
   background:
     radial-gradient(ellipse 36% 105% at 26% 60%, rgba(255, 159, 10, calc(var(--focus-wash) * var(--glass-density, 1))), transparent),
-    rgba(9, 10, 14, var(--island-bg-opacity, 0.96));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow: 0 5px 16px rgba(0, 0, 0, calc(0.22 * var(--glass-density, 1)));
 }
 
@@ -58,7 +57,8 @@
       rgba(255, 159, 10, calc(0.14 * var(--glass-density, 1))) 0%,
       transparent 72%
     ),
-    rgba(12, 15, 22, calc(0.48 * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, calc(0.14 * var(--glass-density, 1))),
     inset 0 -1px 5px rgba(var(--music-accent-rgb, 110, 142, 185), calc(0.14 * var(--glass-density, 1))),
@@ -78,7 +78,8 @@
       rgba(255, 149, 0, calc(0.26 * var(--glass-density, 1))) 0%,
       transparent 74%
     ),
-    rgba(12, 15, 22, calc(0.48 * var(--glass-density, 1)));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
 }
 
 .notch-morph-shell.state-focus-bar-media::before {
@@ -107,7 +108,8 @@
 :root[data-theme="light"] .notch-morph-shell.state-focus-bar {
   background:
     radial-gradient(ellipse 36% 105% at 26% 60%, rgba(217, 119, 6, calc(var(--focus-wash) * var(--glass-density, 1))), transparent),
-    rgba(242, 246, 252, var(--island-bg-opacity, 0.69));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow: 0 5px 16px rgba(15, 23, 42, calc(0.14 * var(--glass-density, 1)));
 }
 
@@ -124,7 +126,8 @@
       rgba(217, 119, 6, calc(0.18 * var(--glass-density, 1))) 0%,
       transparent 76%
     ),
-    rgba(232, 239, 250, calc(var(--island-bg-opacity, 0.69) * 0.78));
+    var(--shell-liquid-sheen),
+    var(--shell-liquid-body);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, calc(0.8 * var(--glass-density, 1))),
     inset 0 -1.5px 8px rgba(var(--island-light-ambient-rgb, 66, 126, 232), calc(0.18 * var(--glass-density, 1))),

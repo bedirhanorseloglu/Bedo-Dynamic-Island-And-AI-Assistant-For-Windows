@@ -4,6 +4,8 @@ function scene(component, ...steps) {
 }
 
 export const previewCatalog = {
+  'drop-receive': scene('ReceiveWhatsAppScene', ['Al', 'Receive'], ['Dosyayı seç', 'Select file'], ['DropShare’e ekle', 'Add to DropShare'], ['Dosyalarım', 'My files']),
+  'drop-whatsapp': scene('DropWhatsAppScene', ['Dosya', 'File'], ['WhatsApp', 'WhatsApp'], ['Alıcı seç', 'Choose recipient'], ['Eki kontrol et', 'Review attachment']),
   'focus-tick': scene('FocusTickScene', ...['01:01', '01:00', '00:59', '00:58'].map(time => [time, time])),
   'preview-pin': scene('PreviewPinScene', ['Liste', 'List'], ['Ara', 'Search'], ['Sabitle', 'Pin']),
   'redesign': scene('RedesignScene', ['Ada', 'Island'], ['Genişlet', 'Expand']),

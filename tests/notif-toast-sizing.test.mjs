@@ -13,12 +13,20 @@ import {
   NOTIF_TOAST_TRAILING_EXTRA_PX,
   computeNotifToastWidth,
   computeNotifToastHeight,
+  measuredToastHeight,
   measureNotificationTextWidth,
   normalizeNotifMeasureText,
   resolveNotificationBodyFont,
 } from '../src/notifications/notifToastSizing.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
+
+test('expanded toast fits rendered lines and retains its height limit', () => {
+  assert.equal(measuredToastHeight(118.375, 22, 184), 141);
+  assert.equal(measuredToastHeight(160, 22, 140), 182);
+  assert.equal(measuredToastHeight(240, 22, 184), 220);
+  assert.equal(measuredToastHeight(0, 22, 184), 184);
+});
 
 function fakeMeasureText(text, fontSpec) {
   const sizeMatch = /([\d.]+)px/.exec(fontSpec);

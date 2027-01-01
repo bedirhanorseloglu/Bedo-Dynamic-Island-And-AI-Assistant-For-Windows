@@ -1,0 +1,33 @@
+.settings-page-body.performance-page {
+  --pf-muted:#b1b9c8; --pf-line:#ffffff19; --pf-accent:#9ec5ff; --pf-soft:#ffffff08;
+  color:#f6f8ff; gap:15px; container-type:inline-size;
+}
+:root[data-theme="light"] .settings-page-body.performance-page {
+  --pf-muted:#4b5970; --pf-line:#162d531f; --pf-accent:#174d9e; --pf-soft:#ffffff65; color:#142238;
+}
+.performance-page p,.hardware-row span { font-size:12.5px; line-height:1.52; color:var(--pf-muted); margin:0; }
+.performance-page .hardware-panel { padding:12px 18px 5px; border-radius:18px; }
+.performance-page header,.hardware-row,.profile-options button>span { display:flex; align-items:center; gap:10px; }
+.performance-page header,.profile-intro strong { font-size:15px; font-weight:620; }
+.performance-page header { justify-content:space-between; padding-bottom:6px; }
+.performance-page button { color:inherit; font-family:inherit; cursor:pointer; }
+.performance-page header button { border:none; background:transparent; display:grid; place-items:center; border-radius:9px; width:30px; height:30px; }
+.performance-page header button:hover { background:var(--pf-line); }
+.hardware-row { padding:12px 0; border-top:1px solid var(--pf-line); gap:13px; }
+.hardware-row svg { color:var(--pf-accent); flex:none; }
+.hardware-row strong { display:block; font-size:13.5px; font-weight:580; }
+.hardware-row meter { width:28%; height:12px; margin-left:auto; }
+.hardware-row meter::-webkit-meter-bar { background:var(--pf-line); border:none; }
+.hardware-row meter::-webkit-meter-optimum-value { background:#568fec; border-radius:10px; }
+.profile-intro { margin-top:6px; }
+.profile-intro p { margin-top:5px; }
+.profile-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.profile-options button { padding:15px; text-align:left; border:1px solid var(--pf-line); border-radius:15px; background:var(--pf-soft); display:flex; flex-direction:column; gap:10px; }
+.profile-options button:hover { border-color:var(--pf-accent); }
+.profile-options button[aria-pressed=true] { background:#438bfc19; border-color:#5696ffb8; }
+.profile-options button>span { width:100%; font-size:14px; font-weight:600; gap:7px; }
+.profile-options button[aria-pressed=true] svg:last-child { margin-left:auto; color:var(--pf-accent); }
+.profile-options small { font-size:10.5px; color:var(--pf-accent); background:#478beb22; border-radius:10px; padding:3px 7px; }
+.performance-page .profile-note { font-size:12px; }
+.performance-page button:focus-visible { outline:2px solid var(--pf-accent); outline-offset:2px; }
+@container (max-width:500px) { .profile-options { grid-template-columns:1fr; } }

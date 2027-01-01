@@ -1452,6 +1452,13 @@
   backface-visibility: hidden;
 }
 
+/* Keep wide broadcaster wordmarks intact on all three media surfaces. */
+.notch-morph-shell img[src$="#bedo-tv"] {
+  object-fit: contain;
+  object-position: center;
+  background: rgba(128, 128, 128, 0.18);
+}
+
 .music-cover-placeholder {
   width: 62px;
   height: 62px;

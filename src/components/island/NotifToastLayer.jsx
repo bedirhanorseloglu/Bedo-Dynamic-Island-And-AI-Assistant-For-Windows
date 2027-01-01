@@ -3,9 +3,10 @@ import { useReducedMotion } from 'motion/react';
 import { isFocusCompletionNotification } from '../../focus/focusCompletionPolicy.mjs';
 import { shouldMountCollapsedLayer } from '../../performance/memoryHygiene.mjs';
 import NotifToastContent from '../NotifToastContent';
+import { TransferShortcut } from '../drop/WhatsAppTransfers';
 import { NotifBrandIcon, NotificationAvatar } from '../../notifications/notificationVisuals';
 
-export default function NotifToastLayer({ activeToastBanner, handleCycleToastStack, handleDismissToastNotification, handleToastStackHoverChange, isHoverExpanded = false, isNotifStackHovered, islandMode, islandSettings, notifBrand, notifPresentation, openNotification, resolveNotifBrand, t, toastNotifStack, toastStayMs, transitionKind = 'arrive' }) {
+export default function NotifToastLayer({ activeToastBanner, bodyRef, handleCycleToastStack, handleDismissToastNotification, handleToastStackHoverChange, isHoverExpanded = false, isNotifStackHovered, islandMode, islandSettings, notifBrand, notifPresentation, openNotification, resolveNotifBrand, t, toastNotifStack, toastStayMs, transitionKind = 'arrive' }) {
   const visible = islandMode === 'notif-toast';
   const reduced = useReducedMotion();
   const [retained, setRetained] = useState(false);
@@ -48,6 +49,7 @@ export default function NotifToastLayer({ activeToastBanner, handleCycleToastSta
         >
           {shouldMountCollapsedLayer('notif-toast', islandMode, retained) && (
           <NotifToastContent
+            bodyRef={bodyRef}
             notifKey={activeToastBanner.id || activeToastBanner.title}
             transitionKind={transitionKind}
             avatarNode={
@@ -80,7 +82,7 @@ export default function NotifToastLayer({ activeToastBanner, handleCycleToastSta
             trailingNode={
               isFocusCompletionNotification(activeToastBanner) && activeToastBanner.durationLabel ? (
                 <span className="focus-complete-pill">{activeToastBanner.durationLabel}</span>
-              ) : null
+              ) : visible && <TransferShortcut key={activeToastBanner.id} banner={activeToastBanner} />
             }
           />
           )}

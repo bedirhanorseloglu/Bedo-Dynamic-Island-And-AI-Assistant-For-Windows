@@ -13,10 +13,16 @@
     "start": "electron .",
     "postinstall": "node scripts/brand-dev-electron.cjs",
     "sync-logo": "python scripts/sync-brand-logo.py",
-    "dist": "npm run build && node scripts/prepare-release.cjs && electron-builder --win",
+    "dist": "node scripts/windows-signing.cjs check && npm run build && node scripts/prepare-release.cjs && node scripts/windows-signing.cjs package",
+    "dist:signed": "npm run dist",
+    "dist:store": "npm run build && node scripts/prepare-release.cjs && electron-builder --config scripts/store.cjs --win appx --x64 --publish never",
+    "sign:check": "node scripts/windows-signing.cjs check",
     "release": "node scripts/publish-release.cjs"
   },
   "build": {
+    "forceCodeSigning": true,
+    "afterSign": "./scripts/windows-signing.cjs",
+    "artifactBuildCompleted": "./scripts/windows-signing.cjs",
     "appId": "com.bedo.assistant",
     "productName": "Bedo",
     "publish": [
@@ -28,7 +34,9 @@
       }
     ],
     "asar": true,
+    "afterPack": "./scripts/verify-windows-helpers.cjs",
     "asarUnpack": [
+      "build/release-stage/electron/*.{exe,ps1,psm1,ico,png}",
       "electron/*.ps1",
       "electron/*.psm1",
       "electron/*.exe",

@@ -1,0 +1,50 @@
+.drop-share-view .drop-sources {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 9px;
+  height: min(100%, 150px);
+  color: rgb(var(--drop-ink));
+}
+.drop-sources .drop-source {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 13px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  color: inherit;
+  font: inherit;
+  border: 1px solid rgba(var(--drop-ink), .09);
+  background: linear-gradient(165deg, rgba(var(--drop-ink), .068), rgba(var(--drop-ink), .028));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+  cursor: pointer;
+}
+.drop-source-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  color: #a7ceff;
+  background: #508deb30;
+}
+.drop-source-copy { display: grid; gap: 3px; flex: 1; }
+.drop-source-copy strong { font-size: 13px; line-height: 17px; font-weight: 600; letter-spacing: -.01em; }
+.drop-source-copy span { font-size: 11.5px; line-height: 15px; opacity: .65; }
+.drop-source > svg { flex: none; opacity: .6; }
+.drop-sources .drop-source:hover { background: rgba(var(--drop-ink), .1); }
+.drop-sources .drop-source:focus-visible { outline: 2px solid #589bff; outline-offset: 1px; }
+.drop-share-view.is-drag-over .drop-source-pick {
+  background: #438aff26;
+  border-color: #6fa6ffad;
+}
+.drop-share-view .drop-qr-card { gap: 10px; }
+.drop-share-view .drop-header-actions .wa-entry { gap: 6px; padding: 4px 9px 4px 6px; }
+.drop-share-view .drop-header-actions .drop-mini-btn { min-height: 26px; }
+:root[data-theme="light"] .drop-source { background: #ffffff70; border-color: #15283b1c; }
+:root[data-theme="light"] .drop-source:hover { background: #ffffffba; }
+:root[data-theme="light"] .drop-source-icon { color: #175ebe; background: #3178da20; }
+@media (prefers-reduced-motion:no-preference) {
+  .drop-source { transition: background-color 160ms ease, border-color 160ms ease; }
+}

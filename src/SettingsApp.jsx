@@ -47,6 +47,7 @@ import {
   ArrowUp,
   ArrowDown,
   Plus,
+  Gauge,
   Gamepad2,
   Zap,
 } from 'lucide-react';
@@ -77,6 +78,7 @@ import { applyThemeToDocument, readStoredTheme } from './theme/theme';
 import { normalizeSeeThrough, resolveGlassStyle } from './theme/themeState.mjs';
 import WardrobeView from './components/wardrobe/WardrobeView.jsx';
 import { SidebarThemeToggleButton } from './components/theme/ThemeSelector';
+import PerformancePage from './components/settings/PerformancePage';
 import GameOptimizationPage from './components/settings/GameOptimizationPage';
 import AppsPage from './components/settings/AppsPage';
 import BedoChatPage from './components/settings/BedoChatPage';
@@ -855,6 +857,7 @@ export default function SettingsApp() {
             <span className="nav-section-label">{t('settings.navGroup.settings')}</span>
             {[
               { id: 'general', label: t('settings.nav.general'), icon: SlidersHorizontal },
+              { id: 'performance', label: t('settings.nav.performance'), icon: Gauge },
               { id: 'typography', label: t('settings.nav.typography'), icon: Type },
               { id: 'notifications', label: t('settings.nav.notifications'), icon: Bell },
               { id: 'island', label: t('settings.nav.island'), icon: PanelTop },
@@ -1170,6 +1173,10 @@ export default function SettingsApp() {
             installedAppsLoading={installedAppsLoading}
             loadInstalledApps={loadInstalledApps}
           />
+        )}
+
+        {activePage === 'performance' && (
+          <PerformancePage settings={settings} updateSetting={updateSetting} langCode={langCode}/>
         )}
 
         {activePage === 'gameopt' && (

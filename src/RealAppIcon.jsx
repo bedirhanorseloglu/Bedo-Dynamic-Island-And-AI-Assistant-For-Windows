@@ -1,3 +1,4 @@
+import whatsappIcon from './components/drop/whatsapp.png';
 import React, { useState, useEffect } from 'react';
 
 export default function RealAppIcon({ sc, size = 18 }) {
@@ -104,15 +105,8 @@ export default function RealAppIcon({ sc, size = 18 }) {
 
   // WhatsApp
   if (type === 'whatsapp' || name.includes('whatsapp') || url.includes('whatsapp.com')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="11" fill="#25D366" />
-        <path
-          d="M16.9 14.8c-.24.68-1.4 1.29-1.95 1.37-.5.08-1.14.11-1.84-.11-.43-.14-.98-.32-1.68-.62-2.96-1.28-4.89-4.26-5.04-4.46-.15-.2-1.2-1.59-1.2-3.03s.76-2.15 1.03-2.44c.27-.29.59-.36.79-.36.2 0 .4 0 .57.01.18.01.42-.07.66.5.24.58.82 2.02.89 2.17.07.15.12.32.02.52s-.15.33-.3.5c-.15.17-.31.39-.45.53-.15.15-.31.31-.13.61.18.3.79 1.3 1.7 2.11 1.17 1.04 2.15 1.37 2.45 1.52.3.15.48.12.66-.09.18-.21.77-.9.98-1.2.21-.3.41-.25.69-.15.28.1 1.77.84 2.07.99.3.15.5.22.57.35.07.13.07.74-.49 1.28z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
+    return <img src={whatsappIcon} alt="" draggable={false} width={size} height={size}
+      style={{ borderRadius: '24%', flexShrink: 0 }} />;
   }
 
   // Antigravity

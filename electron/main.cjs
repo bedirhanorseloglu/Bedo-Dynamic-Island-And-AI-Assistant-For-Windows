@@ -22,6 +22,7 @@ const http = require('http');
 const https = require('https');
 const dns = require('dns');
 const os = require('os');
+const {hardwareSnapshot,idleLimits,trimCovers,historyDelay}=require('./performance-profile.cjs');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { executeLocalRagSearch } = require('./local-rag-bridge.cjs');
@@ -50,6 +51,9 @@ const {
   evaluateIncomingTrackCover,
   shouldContinueSkipFollowupPoll,
 } = require('./media-cover-policy.cjs');
+const { identifyVideo, fetchVideoCover } = require('./video-cover.cjs');
+const { tvChannelCover } = require('./tv-channel-cover.cjs');
+const { createLiveWatch } = require('./live-watch.cjs');
 const lyricsService = createLyricsService();
 const { analyzeScreenImage } = require('./robo-vision.cjs');
 const {
@@ -96,7 +100,7 @@ const {
 const { createIslandTopmostGuard } = require('./island-topmost-guard.cjs');
 try { dns.setDefaultResultOrder('ipv4first'); } catch {}
 try { app.commandLine.appendSwitch('disable-ipv6'); } catch {}
-if (process.platform === 'win32') {
+if (process.platform === 'win32' && !process.windowsStore) {
   try { app.setAppUserModelId('com.bedo.assistant'); } catch {}
 }
 
@@ -663,6 +667,10 @@ function getBedoService() {
   if (bedoService) return bedoService;
   bedoService = new BedoService();
   bedoService.on('event', (msg) => {
+    if (msg?.type === 'agenda_request') {
+      assistantAgenda.handle(msg, reply => bedoService.sendCommand(reply));
+      return;
+    }
     if (msg?.type === 'wake' && mainWindow && !mainWindow.isDestroyed()) {
       try {
         if (!mainWindow.isVisible()) mainWindow.showInactive();
@@ -911,7 +919,7 @@ const MODE_DIMENSIONS = {
   'focus-bar-media': { bodyWidth: 102, height: 26, earRadius: 8, bottomRadius: 13, droplet: 0 },
   'bedo-live': { bodyWidth: 256, height: 32, earRadius: 10, bottomRadius: 16, droplet: 0 },
   // [Bedo Operator]
-  'operator-live': { bodyWidth: 344, height: 36, earRadius: 10, bottomRadius: 18, droplet: 0 },
+  'operator-live': { bodyWidth: 344, height: 56, earRadius: 10, bottomRadius: 18, droplet: 0 },
   // [/Bedo Operator]
   peek: { bodyWidth: 420, height: 68, earRadius: 0, bottomRadius: 24, droplet: 0 },
   expanded: { bodyWidth: 620, height: 286, earRadius: 0, bottomRadius: 24, droplet: 0 },
@@ -949,6 +957,7 @@ let lastMediaTitle = '';
 let lastMediaArtist = '';
 let lastMediaAlbum = '';
 let lastMediaSourceApp = '';
+let mediaRegion;
 let cachedThumbnail = '';
 let cachedThumbnailIsKick = false;
 let hdCoverAttemptedKey = '';
@@ -1110,6 +1119,7 @@ let userSettings = {
   lastTelemetryVersion: '',
   telemetryEnabled: true,
   contextualPeekEnabled: true,
+  performanceProfile: 'balanced',
   gameOptEnabled: true,
   gameOptHideIsland: true,
   gameOptPauseAnimations: true,
@@ -1499,6 +1509,25 @@ let localGoogleState = {
 };
 
 let localAgendaEvents = null;
+const assistantAgenda = require('./assistant-agenda.cjs').createAssistantAgenda({
+  read: getLocalAgendaEvents,
+  save(items) {
+    writeFileAtomicSync(getLocalAgendaPath(), JSON.stringify(items, null, 2));
+    localAgendaEvents = items;
+    publishLocalAgendaEvents();
+  },
+  notify(item, label) {
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) return false;
+    const en = /^en/i.test(userSettings.language || 'tr');
+    mainWindow.webContents.send('windows-notification', {
+      id: 'notif_cal_due_' + item.id, app: 'Bedo', appId: 'twocode.calendar', logo: '',
+      title: en ? ({timer:'Timer', alarm:'Alarm', event:'Event', reminder:'Reminder'})[item.voiceKind] : label,
+      body: [item.title, item.time].join('  '),
+    });
+    if (['timer', 'alarm'].includes(item.voiceKind) && userSettings.soundEffects !== false) shell.beep();
+    return true;
+  },
+});
 
 function getLocalAgendaPath() {
   return path.join(app.getPath('userData'), 'local_agenda.json');
@@ -1627,7 +1656,9 @@ function hasPendingUserMediaCommand() {
   return false;
 }
 
+const updateLiveWatch = createLiveWatch();
 function broadcastMediaState() {
+  lastMediaState.liveWatch = updateLiveWatch(lastMediaState);
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('media-update', lastMediaState);
   }
@@ -1762,11 +1793,15 @@ async function applyMediaSnapshot(data, action = 'status') {
       }
     }
 
+    const isBrowser = isBrowserMediaSource(lastMediaSourceApp);
+    mediaRegion ??= app.getLocaleCountryCode();
+    const channelLogo = tvChannelCover(data, { browser: isBrowser, region: mediaRegion });
+    const video = channelLogo ? null : identifyVideo(data, isBrowser);
     const resolveFallbackCoverAsync = (
       data,
       { requireTrackKey = false, youtubeOnly = false, allowLowResVideoUpgrade = false } = {}
     ) => {
-      const trackKey = `${data.sourceApp || ''}__${data.artist || ''}__${data.title || ''}`.toLowerCase();
+      const trackKey = `${trackCoverKey}__${video?.name || ''}`;
       if (requireTrackKey) {
         if (hdCoverAttemptedKey === trackKey) return;
         hdCoverAttemptedKey = trackKey;
@@ -1785,17 +1820,20 @@ async function applyMediaSnapshot(data, action = 'status') {
         const prefersMusicCatalog = /spotify|applemusic|apple\.music|tidal|deezer|foobar|vlc|winamp/i.test(
           requestedSourceApp
         );
-        if (youtubeOnly) {
-          coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
-        } else if (prefersMusicCatalog) {
-          coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
-        } else {
-          coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
-          if (!coverUrl) {
+        if (video && !youtubeOnly) coverUrl = await fetchVideoCover(video);
+        if (!video || (video.tentative && !coverUrl)) {
+          if (youtubeOnly) {
+            coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
+          } else if (prefersMusicCatalog) {
             coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+          } else {
+            coverUrl = await fetchYouTubeHdThumbnail(requestedTitle, requestedArtist, { duration: requestedDuration });
+            if (!coverUrl) {
+              coverUrl = await fetchAlbumCover(requestedTitle, requestedArtist, data.album, { requireExactMatch: true });
+            }
           }
         }
-        if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+        if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist || requestedSourceApp !== lastMediaSourceApp) return;
         // Never overwrite a valid, non-stale cover (except upgrading a low-res browser video preview to HD YouTube).
         if (cachedThumbnail && !staleSmtcSuspected && !allowLowResVideoUpgrade) return;
         if (coverUrl) {
@@ -1854,13 +1892,12 @@ async function applyMediaSnapshot(data, action = 'status') {
       }
     } else {
       const cachedCoverForTrack = trackCoverKey ? (trackCoverCache.get(trackCoverKey) || '') : '';
-      const isBrowser = isBrowserMediaSource(data?.sourceApp || lastMediaSourceApp);
       const coverDecision = evaluateIncomingTrackCover({
         titleChanged,
         prevTrack: prevTrackCoverMeta,
         incoming: data,
         cachedCoverForTrack,
-        currentCachedThumbnail: cachedThumbnail,
+        currentCachedThumbnail: cachedThumbnail?.endsWith('#bedo-tv') ? '' : cachedThumbnail,
         suppressedSignatures: suppressedSmtcSignatures,
         pausedTrackSignatures: pausedTrackSmtcSignatures,
         isBrowserSource: isBrowser,
@@ -1904,10 +1941,14 @@ async function applyMediaSnapshot(data, action = 'status') {
         setBoundedCache(trackCoverCache, trackCoverKey, coverDecision.thumbnail, CACHE_LIMITS.trackCoverCache);
       }
 
-      if (cachedThumbnail && cachedThumbnail.startsWith('data:image/') && !staleSmtcSuspected) {
+      if (channelLogo && coverDecision.shouldFetchFallback) {
+        cachedThumbnail = channelLogo;
+        staleSmtcSuspected = false;
+      }
+      if (!channelLogo && (!video || video.tentative) && cachedThumbnail && cachedThumbnail.startsWith('data:image/') && !staleSmtcSuspected) {
         maybeUpgradeVideoThumbnailToHd(cachedThumbnail, data, isBrowser);
       }
-      if (coverDecision.shouldFetchFallback) {
+      if (!channelLogo && coverDecision.shouldFetchFallback) {
         resolveFallbackCoverAsync(data, { requireTrackKey: true });
       }
     }
@@ -1917,7 +1958,7 @@ async function applyMediaSnapshot(data, action = 'status') {
     const shouldRetryWithDuration =
       cachedLyrics.length === 0 && lyricsLookupDuration === 0 && incomingDuration > 0;
     if (
-      !kickStream &&
+      !kickStream && !channelLogo && (!video || video.tentative) &&
       (titleChanged || (!lyricsLookupKey && data.title) || shouldRetryWithDuration)
     ) {
       const requestId = lyricsRequestId;
@@ -1949,7 +1990,8 @@ async function applyMediaSnapshot(data, action = 'status') {
       ...data,
       optimistic: false,
       positionUpdatedAt: Number(data.positionUpdatedAt) || Date.now(),
-      thumbnail: kickStream ? (cachedThumbnail || '') : (cachedThumbnail || ''),
+      liveChannel: channelLogo || (kickStream ? data.artist || data.title : ''),
+      thumbnail: cachedThumbnail || '',
       lyrics: cachedLyrics,
     };
   } else {
@@ -2778,6 +2820,8 @@ function animateWindowShapeToMode(modeOrExpanded, customBodyWidth, customHeight,
     height:
       modeKey === 'expanded' && typeof customHeight === 'number' && customHeight >= 240
         ? Math.min(CANVAS_HEIGHT - 16, Math.max(baseTarget.height, Math.round(customHeight)))
+        : modeKey === 'operator-live' && Number.isFinite(customHeight)
+        ? Math.min(124, Math.max(56, Math.round(customHeight)))
         : modeKey === 'notif-toast' && typeof customHeight === 'number' && customHeight >= 48
         ? Math.min(CANVAS_HEIGHT - 16, Math.max(50, Math.round(customHeight)))
         : modeKey === 'peek' && typeof customHeight === 'number' && customHeight >= 40
@@ -3270,7 +3314,7 @@ function startBackgroundPolling() {
       const current = agentHistoryPollTimer;
       try { await loadLocalAiHistory(); } catch {}
       if (current === agentHistoryPollTimer) {
-        agentHistoryPollTimer = setTimeout(poll, pollCadence.agentHistoryDelayMs);
+        agentHistoryPollTimer = setTimeout(poll, historyDelay(pollCadence.agentHistoryDelayMs,userSettings.performanceProfile,currentModeKey));
       }
     };
     agentHistoryPollTimer = setTimeout(poll, 900);
@@ -3960,7 +4004,7 @@ app.on('will-quit', () => {
 });
 
 function ensureDesktopShortcutOnce() {
-  if (process.platform !== 'win32' || !app.isPackaged) return;
+  if (process.platform !== 'win32' || !app.isPackaged || process.windowsStore) return;
   if (userSettings.desktopShortcutCreated) return;
   try {
     const desktopDir = app.getPath('desktop');
@@ -4018,7 +4062,7 @@ function setupAutoUpdater() {
     }
   });
 
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || process.windowsStore) return;
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdaterInstance = autoUpdater;
@@ -5669,16 +5713,22 @@ const memoryHygiene = createMemoryHygieneController({
   getMainWindow: () => mainWindow,
   onTrimMainCaches: (reason) => {
     if (reason === 'settings-closed' || reason === 'power-pause' || reason === 'idle') {
-      if (reason === 'power-pause') installedAppsCache.clear();
-      trimMapToSize(coverCacheMap, reason === 'power-pause' ? 4 : 8);
-      trimMapToSize(trackCoverCache, reason === 'power-pause' ? 4 : 8);
-      trimMapToSize(appLogoCache, reason === 'power-pause' ? 12 : 24);
-      trimMapToSize(dropIconCache, reason === 'power-pause' ? 8 : CACHE_LIMITS.dropIconCache);
+      const limits=idleLimits(userSettings.performanceProfile,reason);
+      if(limits.clearApps)installedAppsCache.clear();
+      trimCovers(coverCacheMap,limits.covers);
+      trimCovers(trackCoverCache,limits.covers);
+      trimMapToSize(appLogoCache,limits.logos);
+      trimMapToSize(dropIconCache,limits.icons);
       trimMapToSize(resolvedToastClsidCache, CACHE_LIMITS.resolvedToastClsidCache);
       trimMapToSize(notificationPayloadCache, CACHE_LIMITS.notificationPayloadCache);
     }
   },
-  idleDelayMs: 15000,
+  idleDelayMs: 10000,
+});
+
+ipcMain.handle('performance:hardware',event=>{
+  if(event.sender!==settingsWindow?.webContents)return null;
+  return hardwareSnapshot();
 });
 
 ipcMain.handle('get-memory-diagnostics', () =>
@@ -5731,6 +5781,11 @@ function getDropShareServer() {
   }
   return dropShareServerInstance;
 }
+
+require('./whatsapp-transfers.cjs').registerTransfers({
+  ipcMain, app, shell, windowForDrop: () => mainWindow,
+  share: file => getDropShareServer().addFile(file, 'pc'),
+});
 
 ipcMain.handle('get-drop-shelf', async () => getDropShareServer().getFiles());
 
@@ -6095,6 +6150,7 @@ ipcMain.handle('update-agenda-event', async (_, id, patch, date) => {
     ? {action:patch.action} : eventFields(patch);
   if (!change) return getLocalAgendaEvents();
   localAgendaEvents = updateAgenda(getLocalAgendaEvents(), id, change, date, require('node:crypto').randomUUID());
+  assistantAgenda.arm();
   saveLocalAgendaEvents();
   publishLocalAgendaEvents();
   return localAgendaEvents;
@@ -6129,6 +6185,7 @@ ipcMain.handle('delete-agenda-event', async (_event, eventId) => {
   if (eventId === undefined || eventId === null) return getLocalAgendaEvents();
   localAgendaEvents = getLocalAgendaEvents().filter((evt) => String(evt?.id) !== String(eventId));
   agendaNotifiedIds.delete(String(eventId));
+  assistantAgenda.arm();
   saveLocalAgendaEvents();
   publishLocalAgendaEvents();
   return localAgendaEvents;
@@ -6139,6 +6196,7 @@ ipcMain.handle('toggle-agenda-event', async (_event, eventId) => {
   localAgendaEvents = getLocalAgendaEvents().map((evt) =>
     String(evt?.id) === String(eventId) ? { ...evt, completed: !evt?.completed } : evt
   );
+  assistantAgenda.arm();
   saveLocalAgendaEvents();
   publishLocalAgendaEvents();
   return localAgendaEvents;
@@ -6253,6 +6311,7 @@ function startGoogleBackgroundWorker() {
   // gmailPollTimer = setInterval(pollGmailAtomFeed, 15000);
 }
 function startGoogleMailAndAgendaWatcher() {
+  assistantAgenda.arm();
   // Mail polling triggers are paused; calendar reminders below still run.
   // setTimeout(() => {
   //   if (localGoogleState && localGoogleState.connected) {
@@ -6265,18 +6324,20 @@ function startGoogleMailAndAgendaWatcher() {
     try {
       const now = new Date();
       const {dueReminders} = await import('./agenda-schedule.mjs');
-      const due = dueReminders(getLocalAgendaEvents(), now);
+      const due = dueReminders(getLocalAgendaEvents().filter(e =>
+        !(e.voiceKind && e.repeat === 'none' && e.reminder === 0)), now);
       const ids = new Set();
       for (const evt of due) {
         const key = [evt.id,evt.date,evt.time,evt.lead].join('_');
         if (!mainWindow || mainWindow.isDestroyed()) continue;
         ids.add(key);
         if (agendaNotifiedIds.has(key)) continue;
+        if (evt.voiceKind === 'alarm' && userSettings.soundEffects !== false) shell.beep();
         const tr = !/^en/i.test(userSettings.language || 'tr');
         mainWindow.webContents.send('windows-notification', {
           id: 'notif_cal_due_' + evt.id, app: tr?'Takvim':'Calendar', appId:'twocode.calendar', logo:'',
           title: evt.lead ? (tr ? evt.lead+' dk sonra' : 'In '+evt.lead+' min') : (tr?'Etkinlik zamanı':'Starting now'),
-          body: evt.title+' · '+evt.time,
+          body: evt.title+'  '+evt.time,
         });
       }
       agendaNotifiedIds = ids;

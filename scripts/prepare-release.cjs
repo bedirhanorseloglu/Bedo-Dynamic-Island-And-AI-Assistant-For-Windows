@@ -90,7 +90,7 @@ function main() {
       });
       fs.writeFileSync(dstPath, result.code, 'utf8');
       minifiedCount += 1;
-    } else if (/\.(ps1|psm1|json|exe|png|ico)$/i.test(name)) {
+    } else if (name === 'tv-logos.json.gz' || /\.(ps1|psm1|json|exe|png|ico)$/i.test(name)) {
       fs.copyFileSync(srcPath, dstPath);
     }
   }
@@ -105,7 +105,14 @@ function main() {
     'python',
     [
       '-c',
-      'import compileall, sys; ok = compileall.compile_dir(sys.argv[1], force=True, legacy=True, optimize=1, quiet=1); sys.exit(0 if ok else 1)',
+      [
+        'import compileall, sys',
+        // The embedded interpreter in electron/python-bootstrap.cjs loads bytecode only.
+        'if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 11):',
+        '    sys.exit("Bedo requires CPython 3.11 to compile the packaged runtime. Found " + sys.version)',
+        'ok = compileall.compile_dir(sys.argv[1], force=True, legacy=True, optimize=1, quiet=1)',
+        'sys.exit(0 if ok else 1)',
+      ].join('\n'),
       STAGE_RUNTIME,
     ],
     { stdio: 'inherit' }

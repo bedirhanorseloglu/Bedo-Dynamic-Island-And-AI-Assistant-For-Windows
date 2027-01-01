@@ -194,6 +194,10 @@ export function computeNotifToastWidth({
 }
 
 export const NOTIF_TOAST_HOVER_MAX_HEIGHT = 220;
+export function measuredToastHeight(contentHeight, padding, fallback) {
+  if (!Number.isFinite(contentHeight) || contentHeight <= 0) return fallback;
+  return Math.min(NOTIF_TOAST_HOVER_MAX_HEIGHT, Math.ceil(contentHeight + padding));
+}
 export const NOTIF_TITLE_LINE_HEIGHT_PX = 18;
 export const NOTIF_SUB_LINE_HEIGHT_PX = 17;
 

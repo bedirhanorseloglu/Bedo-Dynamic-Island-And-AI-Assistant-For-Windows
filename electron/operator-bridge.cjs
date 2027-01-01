@@ -249,12 +249,13 @@ class OperatorBridge extends EventEmitter {
       (this._proc.exitCode === null || this._proc.exitCode === undefined)
     );
     if (isAlive) {
-      this._writeToWorker({
+      const updated = this._writeToWorker({
         cmd: 'update_keys',
         gemini_api_key: keys.gemini,
         openai_api_key: keys.openai,
         anthropic_api_key: keys.anthropic,
       });
+      if (!updated) throw new Error('Could not update Operator provider settings.');
       return this._proc;
     }
     this._proc = null;
@@ -264,6 +265,10 @@ class OperatorBridge extends EventEmitter {
       PYTHONIOENCODING: 'utf-8',
       PYTHONUNBUFFERED: '1',
     };
+    // Settings may disable a provider even when Windows exports its credentials.
+    for (const name of Object.keys(env)) {
+      if (/^(?:BEDO_)?(?:OPENAI|GEMINI|ANTHROPIC)_API_KEY$/i.test(name)) delete env[name];
+    }
     if (keys.gemini) env.BEDO_GEMINI_API_KEY = keys.gemini;
     if (keys.openai) env.BEDO_OPENAI_API_KEY = keys.openai;
     if (keys.anthropic) env.BEDO_ANTHROPIC_API_KEY = keys.anthropic;
@@ -284,7 +289,10 @@ class OperatorBridge extends EventEmitter {
     try { proc.stdout?.on?.('error', () => {}); } catch {}
     try { proc.stderr?.on?.('error', () => {}); } catch {}
 
-    proc.stdout?.on?.('data', (chunk) => this._handleStdoutChunk(chunk));
+    proc.stdout?.setEncoding?.('utf8');
+    proc.stdout?.on?.('data', (chunk) => {
+      if (this._proc === proc) this._handleStdoutChunk(chunk);
+    });
     proc.stderr?.on?.('data', (chunk) => {
       const text = chunk.toString('utf8').trim();
       if (text) this.emit('stderr', text);
@@ -392,6 +400,11 @@ class OperatorBridge extends EventEmitter {
   _applyWorkerMessage(msg) {
     if (!msg || typeof msg !== 'object') return;
     const taskId = msg.task_id || msg.taskId || this._state.taskId || null;
+    if (msg.type !== 'ready' && msg.type !== 'pong') {
+      if (!taskId || taskId !== this._state.taskId) return;
+      if (this._state.state === 'stopping' &&
+          !['task_completed', 'task_error', 'task_stopped'].includes(msg.type)) return;
+    }
 
     switch (msg.type) {
       case 'ready':
@@ -427,7 +440,7 @@ class OperatorBridge extends EventEmitter {
         const steerText = String(msg.text || '').trim();
         const label = String(msg.label || steerText || this._state.stepLabel || '');
         const nextGoal = steerText
-          ? (this._state.goal ? `${this._state.goal} · ${steerText}` : steerText)
+          ? (this._state.goal ? `${this._state.goal}  ${steerText}` : steerText)
           : this._state.goal;
 
         this._state = {
@@ -677,16 +690,8 @@ class OperatorBridge extends EventEmitter {
     }
 
     const providerSelection = this._selectProviderAndKeys(opts.provider);
-    if (!providerSelection.ok) {
-      const missingErr = this._localize(
-        language,
-        'Bedo Operator için geçerli bir Gemini, OpenAI veya Claude API anahtarı bulunamadı.',
-        'No configured Gemini, OpenAI, or Claude API key was found for Bedo Operator.'
-      );
-      this._state = { ...this._state, state: 'error', lastError: missingErr };
-      this._emitStatus();
-      return { ok: false, error: missingErr, status: this.getStatus() };
-    }
+    // The runner owns the exact-match allowlist and refuses all other local tasks.
+    if (!providerSelection.ok) providerSelection.provider = 'local';
 
     const bootstrapState = this.getBootstrapState();
     if (bootstrapState.state === 'downloading-python' || bootstrapState.state === 'installing-deps') {
@@ -838,6 +843,9 @@ class OperatorBridge extends EventEmitter {
 
     const activeState = this._state.state;
     const activeTaskId = this._state.taskId;
+    if (opts.taskId && opts.taskId !== activeTaskId) {
+      return { ok: false, error: 'Task is no longer active.', status: this.getStatus() };
+    }
     const canSteerLive =
       (activeState === 'running' || activeState === 'awaiting_approval') &&
       Boolean(activeTaskId);
@@ -894,14 +902,10 @@ class OperatorBridge extends EventEmitter {
       const steerLabel = preview
         ? this._localize(language, `Yönlendirildi: ${preview}`, `Updated: ${preview}`)
         : this._localize(language, 'Ekran görüntüsü alındı...', 'Screenshot received...');
-      const nextGoal = steerText
-        ? (this._state.goal ? `${this._state.goal} · ${steerText}` : steerText)
-        : this._state.goal;
-
+      // Apply the goal update once, when the worker acknowledges task_steered.
       this._state = {
         ...this._state,
         state: 'running',
-        goal: nextGoal,
         pendingApproval: null,
         stepLabel: steerLabel,
       };
@@ -975,17 +979,22 @@ class OperatorBridge extends EventEmitter {
       };
     }
 
-    const isApproved = Boolean(approved);
+    if (typeof approved !== 'boolean') {
+      return { ok: false, error: 'Invalid approval response.', status: this.getStatus() };
+    }
+    const isApproved = approved;
     const resolvedApprovalId = approvalId || pending.approvalId;
-    this._lastResolvedApprovalId = resolvedApprovalId;
-
-    this._writeToWorker({
+    const sent = this._writeToWorker({
       cmd: 'approval_response',
       task_id: activeTaskId,
       approval_id: resolvedApprovalId,
       approved: isApproved,
       ...(reason ? { reason: String(reason) } : {}),
     });
+    if (!sent) {
+      return { ok: false, error: 'Could not deliver approval response.', status: this.getStatus() };
+    }
+    this._lastResolvedApprovalId = resolvedApprovalId;
 
     this._state = {
       ...this._state,

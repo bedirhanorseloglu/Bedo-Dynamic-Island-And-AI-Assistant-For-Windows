@@ -165,6 +165,16 @@ contextBridge.exposeInMainWorld('twocode', {
   },
   getDropShelf: () => ipcRenderer.invoke('get-drop-shelf'),
   addDropFiles: (paths) => ipcRenderer.invoke('add-drop-files', paths),
+  onWhatsAppTransfersChanged: callback => {
+    const handler=()=>callback();
+    ipcRenderer.on('wa:transfers-changed',handler);
+    ipcRenderer.send('wa:watch-transfers',true);
+    return ()=>{
+      ipcRenderer.removeListener('wa:transfers-changed',handler);
+      ipcRenderer.send('wa:watch-transfers',false);
+    };
+  },
+  whatsappTransfer: (action, id) => ipcRenderer.invoke('wa:transfers', action, id),
   pickDropFiles: () => ipcRenderer.invoke('pick-drop-files'),
   removeDropFile: (id) => ipcRenderer.invoke('remove-drop-file', id),
   clearDropShelf: () => ipcRenderer.invoke('clear-drop-shelf'),
@@ -361,6 +371,7 @@ contextBridge.exposeInMainWorld('twocode', {
     ipcRenderer.on('memory:purge-cache', listener);
     return () => ipcRenderer.removeListener('memory:purge-cache', listener);
   },
+  getPerformanceHardware: () => ipcRenderer.invoke('performance:hardware'),
   getMemoryDiagnostics: () => ipcRenderer.invoke('get-memory-diagnostics'),
   quitApp: () => ipcRenderer.send('quit-app'),
 });

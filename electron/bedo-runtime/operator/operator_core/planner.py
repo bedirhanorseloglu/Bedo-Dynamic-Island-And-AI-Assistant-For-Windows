@@ -28,11 +28,13 @@ from operator_core.planner_llm import (
     supports_kwarg as _supports_kwarg,
 )
 from operator_core.safety import AbortController, ApprovalGate, classify_action
+from operator_core.step_guards import delete_button, follows_delete, needs_target, requires_stable_window
 from operator_core.som_annotator import build_som_overlay, compute_capture_diff_ratio
 from operator_core.uia_locator import (
     UIALocator,
     is_opaque_or_web_surface,
     list_open_user_windows,
+    get_foreground_window_info,
     restore_focus_away_from_bedo,
 )
 from operator_core.vision_locator import (
@@ -168,9 +170,9 @@ def _backfill_action_from_element(action: StepAction, el: UIElementRef | None, f
         if not action.target_query and fallback_label:
             action.target_query = fallback_label
         return
-    if not action.target_query:
+    if el.name or not action.target_query:
         action.target_query = el.name or fallback_label
-    if not action.target_automation_id and el.automation_id:
+    if el.automation_id:
         action.target_automation_id = el.automation_id
     if not action.target_control_type and el.control_type:
         action.target_control_type = el.control_type
@@ -189,6 +191,10 @@ def _action_signature(action: StepAction) -> tuple[str, str, int, int]:
         or action.text
     )
     norm_t = str(target or "").strip().lower()
+    if act in ("type_text", "append_file", "write_file", "send_message", "send_email"):
+        norm_t = repr((norm_t, action.text, action.recipient, action.press_enter, action.clear_first))
+    elif act == "scroll":
+        norm_t = repr((norm_t, action.direction, action.amount))
     pt: TargetPoint | None = action.point or (action.rect.center if action.rect else None)
     bx = (pt.x // 24) if pt is not None else -1
     by = (pt.y // 24) if pt is not None else -1
@@ -239,7 +245,7 @@ class OperatorPlanner:
         if steer_channel is not None and steer_channel.has_pending():
             return True
         act_low = str(action.action_type or "").strip().lower()
-        if act_low in ("open_app", "focus_window"):
+        if act_low in ("open_app", "focus_window", "open_url"):
             combined_goal = " ".join([goal, *steer_history]).strip()
             if _COMPOUND_SUBGOAL_RE.search(combined_goal):
                 return True
@@ -289,6 +295,8 @@ class OperatorPlanner:
         history: list[dict[str, Any]] = []
         is_en = not _is_turkish_language(language)
         channel = steer_channel or TaskSteerChannel(initial_reference_capture=reference_capture)
+        active_ref_capture = reference_capture
+        previous_delete = None
         prev_raw_capture: ScreenCapture | None = None
         prev_win_info: dict[str, Any] = {}
         unchanged_streak = 0
@@ -309,10 +317,14 @@ class OperatorPlanner:
                     self._emit_stopped(emit_fn, task_id, language, abort_controller=ctrl)
                     return
 
+                previous_button, previous_delete = previous_delete, None
+                old_ref = active_ref_capture
                 new_steers, active_ref_capture = channel.drain()
+                if new_steers or active_ref_capture is not old_ref:
+                    previous_button = last_sig = last_point = None
+                    unchanged_streak = repeat_streak = 0
                 if new_steers:
                     max_steps = min(hard_step_cap, max(max_steps, step_index + 12))
-                    repeat_streak = 0
                     for st_txt in new_steers:
                         history.append(
                             {
@@ -335,6 +347,12 @@ class OperatorPlanner:
                     )
                     else None
                 )
+
+                if provider == "local" and fast_plan is None:
+                    emit_fn({"type": "task_error", "task_id": task_id,
+                             "error": ("This task requires a model API key." if is_en
+                                       else "Bu görev için bir model API anahtarı gerekiyor.")})
+                    return
 
                 ocr_elements: list[UIElementRef] = []
                 som_map: dict[int, UIElementRef] = {}
@@ -365,6 +383,9 @@ class OperatorPlanner:
                     if ctrl.is_aborted():
                         self._emit_stopped(emit_fn, task_id, language, abort_controller=ctrl)
                         return
+                    if channel.has_pending():
+                        step_index -= 1
+                        continue
 
                     # Post-action visual verification ONLY for visual UI actions (never mark file/shell steps unchanged!)
                     if prev_raw_capture is not None and capture is not None and history:
@@ -450,6 +471,12 @@ class OperatorPlanner:
                     step_index -= 1
                     continue
 
+                if plan.done and history and history[-1].get("ok") is False:
+                    emit_fn({"type": "task_error", "task_id": task_id,
+                             "error": ("The last step failed. Completion could not be verified." if is_en
+                                       else "Son adım başarısız oldu. Görevin tamamlandığı doğrulanamadı.")})
+                    return
+
                 if plan.done:
                     summary = plan.summary or ("Task completed." if is_en else "Görev tamamlandı.")
                     emit_fn(
@@ -479,8 +506,9 @@ class OperatorPlanner:
                 has_som_or_norm = action.som_id is not None or (
                     action.x_norm is not None and action.y_norm is not None
                 )
+                observed_element = None
                 needs_locate = (
-                    (act_low in _UI_TARGETED_ACTIONS and not action.path and not action.command)
+                    (act_low in _UI_TARGETED_ACTIONS and needs_target(action))
                     or (
                         act_low in _COORDINATE_GATED_UI_ACTIONS
                         and bool(action.target_query or action.target_automation_id or has_som_or_norm)
@@ -517,12 +545,13 @@ class OperatorPlanner:
                         strategy = loc.strategy
                         action.rect = loc.rect
                         action.point = loc.point
+                        observed_element = loc.element or som_map.get(action.som_id)
                         _backfill_action_from_element(
                             action,
-                            loc.element or (som_map.get(action.som_id) if action.som_id is not None else None),
+                            observed_element,
                             fallback_label=loc.label,
                         )
-                    elif action.action_type.lower() in _POINTER_REQUIRED_ACTIONS:
+                    elif act_low in _POINTER_REQUIRED_ACTIONS or act_low == "type_text" or act_low in _COORDINATE_GATED_UI_ACTIONS:
                         history.append(
                             {
                                 "step": step_index,
@@ -560,6 +589,14 @@ class OperatorPlanner:
                     repeat_streak = 0
                 last_point = cur_pt
 
+                if (repeat_streak and history and history[-1].get("ok")
+                        and act_low in {"append_file", "send_message", "send_email", "payment_submit",
+                                        "checkout", "purchase", "submit_form", "post_message"}):
+                    emit_fn({"type": "task_error", "task_id": task_id,
+                             "error": ("Stopped to avoid repeating the previous action. Check the result."
+                                       if is_en else "Aynı işlemi tekrarlamamak için durdum. Sonucu kontrol edin.")})
+                    return
+
                 if repeat_streak >= 2 and isinstance(self.planner_llm, DefaultPlannerLLM):
                     history.append(
                         {
@@ -576,9 +613,14 @@ class OperatorPlanner:
                     self._emit_stopped(emit_fn, task_id, language, abort_controller=ctrl)
                     return
 
-                # 4. Critical-only Safety classification & Single-Ask Approval Gate
+                if channel.has_pending():
+                    step_index -= 1
+                    continue
+
+                # Only an adjacent confirmation in the same observed window can share approval.
                 assessment = classify_action(action, context_title=str(win_info.get("title") or ""))
-                if assessment.requires_approval:
+                current_button = delete_button(action, observed_element, win_info.get("hwnd"), assessment.action_type)
+                if assessment.requires_approval and not follows_delete(previous_button, current_button):
                     approved, outcome_source, reason = self.approval_gate.request_approval(
                         task_id=task_id,
                         assessment=assessment,
@@ -653,6 +695,17 @@ class OperatorPlanner:
                         "strategy": strategy,
                     }
                 )
+                if ctrl.is_aborted():
+                    self._emit_stopped(emit_fn, task_id, language, abort_controller=ctrl)
+                    return
+                if channel.has_pending():
+                    step_index -= 1
+                    continue
+                if (isinstance(self.executor, DesktopActionExecutor) and requires_stable_window(action)
+                        and win_info.get("hwnd") and get_foreground_window_info().get("hwnd") != win_info["hwnd"]):
+                    history.append({"step": step_index, "action": act_low, "ok": False,
+                                    "message": "Window changed before input. Nothing executed. Re-locate the target."})
+                    continue
                 exec_res = self.executor.execute(
                     action,
                     abort_event=ctrl.event,
@@ -663,7 +716,7 @@ class OperatorPlanner:
                     self._emit_stopped(emit_fn, task_id, language, abort_controller=ctrl)
                     return
 
-                if not exec_res.ok and exec_res.error_code == "uipi_elevation_blocked":
+                if not exec_res.ok and (provider == "local" or exec_res.error_code == "uipi_elevation_blocked"):
                     emit_fn(
                         {
                             "type": "task_error",
@@ -685,6 +738,7 @@ class OperatorPlanner:
                         "strategy": strategy,
                     }
                 )
+                previous_delete = current_button if exec_res.ok else None
                 steps_executed += 1
                 hist_entry: dict[str, Any] = {
                     "step": step_index,
@@ -700,7 +754,10 @@ class OperatorPlanner:
 
                 if (
                     exec_res.ok
-                    and bool((plan.raw or {}).get("done_after_action"))
+                    and (plan.raw or {}).get("done_after_action") is True
+                    and not (assessment.requires_approval and requires_stable_window(action))
+                    and not (isinstance(self.planner_llm, DefaultPlannerLLM) and fast_plan is None
+                             and act_low in {"click", "double_click", "drag", "type_text"})
                     and not self._should_suppress_premature_done(
                         goal,
                         channel.snapshot()[0],
@@ -743,28 +800,8 @@ class OperatorPlanner:
                 if is_en
                 else f"Görev maksimum adım sınırı ({max_steps} adım) içinde tamamlanamadı."
             )
-            if isinstance(self.planner_llm, DefaultPlannerLLM):
-                emit_fn(
-                    {
-                        "type": "task_error",
-                        "task_id": task_id,
-                        "error": limit_msg,
-                        "steps_executed": steps_executed,
-                    }
-                )
-            else:
-                emit_fn(
-                    {
-                        "type": "task_completed",
-                        "task_id": task_id,
-                        "summary": (
-                            f"Reached step limit ({max_steps})."
-                            if is_en
-                            else f"Maksimum adım sınırına ({max_steps}) ulaşıldı."
-                        ),
-                        "steps_executed": steps_executed,
-                    }
-                )
+            emit_fn({"type": "task_error", "task_id": task_id,
+                     "error": limit_msg, "steps_executed": steps_executed})
         except Exception as exc:
             if ctrl.is_aborted():
                 self._emit_stopped(emit_fn, task_id, language, abort_controller=ctrl)

@@ -52,7 +52,7 @@ export function RealOperatorScene({ step, bodyColor, eyeColorHex, outfit = 'None
     >
       <div
         className="notch-morph-shell state-operator-live style-floating"
-        style={{ width: 420, minHeight: 54, borderRadius: 20, padding: '6px 10px' }}
+        style={{ width: 344, height: steps[stepIdx].state === 'completed' ? 64 : 56, padding: '0 12px' }}
       >
         <OperatorLiveStrip
           operatorState={steps[stepIdx]}
