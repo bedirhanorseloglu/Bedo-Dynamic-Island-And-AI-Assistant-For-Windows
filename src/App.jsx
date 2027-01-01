@@ -68,7 +68,6 @@ import ControlCenterMenuPopover from './components/control-menu/ControlCenterMen
 import AllAppsOverlay from './components/all-apps/AllAppsOverlay.jsx';
 import { clampVolumePercent, resolveMuteToggle } from './volume/volumeControl.mjs';
 import FocusTabView from './components/focus/FocusTabView.jsx';
-import { previewBounds } from './notifications/previewBounds.mjs';
 import NotificationHistoryPanel from './components/notification-history/NotificationHistoryPanel.jsx';
 import ModesTabView, { getModeIconComponent } from './components/modes/ModesTabView.jsx';
 import { useModeGesture } from './components/modes/useModeGesture';
@@ -423,65 +422,6 @@ export default function App() {
   notificationHistoryOpenRef.current = notificationHistoryOpen;
   const notificationHistoryPanelRef = useRef(null);
   const notificationHistoryTriggerRef = useRef(null);
-  const [notifPreview, setNotifPreview] = useState({
-    visible: false,
-    title: '',
-    body: '',
-    time: '',
-    accentRgb: '56, 189, 248',
-    accentHex: '#38bdf8',
-    x: 0,
-    y: 0,
-    width: 340,
-    maxHeight: 220,
-    placement: 'bottom',
-  });
-  const notifPreviewTimerRef = useRef(null);
-
-  const hideNotifPreview = useCallback(() => {
-    clearTimeout(notifPreviewTimerRef.current);
-    notifPreviewTimerRef.current = null;
-    setNotifPreview((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-  }, []);
-
-  const scheduleNotifPreview = useCallback((event, item, title, body, accent) => {
-    clearTimeout(notifPreviewTimerRef.current);
-    const buttonEl = event.currentTarget;
-    if (!buttonEl) return;
-
-    notifPreviewTimerRef.current = setTimeout(() => {
-      if (!buttonEl.isConnected) return;
-      const titleEl = buttonEl.querySelector('.notif-card-title');
-      const bodyEl = buttonEl.querySelector('.notif-card-body');
-      const isTitleTruncated = Boolean(titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1);
-      const isBodyTruncated = Boolean(bodyEl && bodyEl.scrollWidth > bodyEl.clientWidth + 1);
-      if (!isTitleTruncated && !isBodyTruncated) return;
-
-      const cardEl = buttonEl.closest('.notif-card') || buttonEl;
-      const bounds = previewBounds(cardEl.getBoundingClientRect(), window.innerWidth, window.innerHeight);
-      if (bounds.maxHeight < 60) return;
-
-      setNotifPreview({
-        visible: true,
-        title,
-        body,
-        time: formatNotifTime(item.timestamp),
-        accentRgb: accent.rgb,
-        accentHex: accent.hex,
-        ...bounds,
-      });
-    }, 450);
-  }, []);
-
-  useEffect(() => {
-    if (!notificationHistoryOpen) {
-      hideNotifPreview();
-    }
-  }, [notificationHistoryOpen, hideNotifPreview]);
-
-  useEffect(() => () => {
-    clearTimeout(notifPreviewTimerRef.current);
-  }, []);
   const [notificationHistory, setNotificationHistory] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('twocode-notification-history') || '[]')
@@ -6187,9 +6127,6 @@ export default function App() {
               }}
               onClearAll={() => setNotificationHistory([])}
               onClose={() => setNotificationHistoryOpen(false)}
-              onPreviewEnter={scheduleNotifPreview}
-              onPreviewLeave={hideNotifPreview}
-              onListScroll={hideNotifPreview}
             />
           )}
           </AnimatePresence>
@@ -7020,35 +6957,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* Notification History Full-Message Hover Preview */}
-      <div
-        className={`notif-history-preview-portal is-${notifPreview.placement} ${notifPreview.visible ? 'is-visible' : 'is-hidden'}`}
-        style={{
-          left: notifPreview.x,
-          top: notifPreview.y,
-          width: notifPreview.width,
-          maxHeight: notifPreview.maxHeight,
-          '--notif-accent-rgb': notifPreview.accentRgb,
-          '--notif-accent-hex': notifPreview.accentHex,
-        }}
-        aria-hidden="true"
-      >
-        <div className="notif-history-preview-card">
-          <div className="notif-history-preview-header">
-            <span className="notif-history-preview-title">
-              <NotificationText text={notifPreview.title} />
-            </span>
-            {notifPreview.time && (
-              <span className="notif-history-preview-time">{notifPreview.time}</span>
-            )}
-          </div>
-          {notifPreview.body && (
-            <div className="notif-history-preview-body">
-              <NotificationText text={notifPreview.body} />
-            </div>
-          )}
-        </div>
-      </div>
     </div>
     </LanguageProvider>
   );

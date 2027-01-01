@@ -1,21 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { previewBounds } from '../src/notifications/previewBounds.mjs';
+import { readerHeight, revealOffset } from '../src/notifications/previewBounds.mjs';
 
-const card = { left: 120, width: 340, top: 330, bottom: 390 };
-
-test('long previews use the larger space above a low row', () => {
-  assert.deepEqual(previewBounds(card, 500, 550), {
-    x: 120, y: 324, width: 340, placement: 'top', maxHeight: 300,
-  });
+test('message fits five complete lines in the standard island and up to six in taller ones', () => {
+  assert.equal(readerHeight(256, 49, 42), 90);
+  assert.equal(readerHeight(400, 49, 42), 108);
+  assert.equal(readerHeight(140, 49, 42), 18);
 });
 
-test('prefer below when it fits and keep narrow windows inset', () => {
-  assert.deepEqual(previewBounds(card, 230, 750), {
-    x: 10, y: 396, width: 210, placement: 'bottom', maxHeight: 300,
-  });
-});
-
-test('small windows never force a minimum height outside the viewport', () => {
-  assert.equal(previewBounds({ ...card, top: 50, bottom: 110 }, 400, 190).maxHeight, 64);
+test('only scroll as far as needed to reveal the expanded row', () => {
+  assert.equal(revealOffset(0, 132, 0, 147), 0);
+  assert.equal(revealOffset(65, 132, 0, 147), 50);
+  assert.equal(revealOffset(65, 132, 75, 147), -10);
+  assert.equal(revealOffset(65, 132, 0, 100), 65);
 });

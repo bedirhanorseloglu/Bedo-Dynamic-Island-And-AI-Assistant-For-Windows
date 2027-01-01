@@ -2,6 +2,7 @@ import React from 'react';
 import { Bell, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { historyCardMotion } from '../../notifications/historyMotion.mjs';
+import { useHistoryPreview } from './useHistoryPreview';
 import './notification-history.css';
 
 export default function NotificationHistoryPanel({
@@ -19,10 +20,8 @@ export default function NotificationHistoryPanel({
   onDeleteNotification,
   onClearAll,
   onClose,
-  onPreviewEnter,
-  onPreviewLeave,
-  onListScroll,
 }) {
+  const { detail, enter, hide, scroll } = useHistoryPreview();
   const reduced = useReducedMotion();
   const [clearing, setClearing] = React.useState(false);
   const newest = items[0];
@@ -68,7 +67,7 @@ export default function NotificationHistoryPanel({
               className="notification-history-clear"
               type="button"
               onClick={() => {
-                onPreviewLeave?.();
+                hide();
                 setClearing(!reduced);
                 onClearAll();
               }}
@@ -89,7 +88,7 @@ export default function NotificationHistoryPanel({
         </div>
       </header>
 
-      <motion.div layoutScroll className="notification-history-list" onScroll={onListScroll}>
+      <motion.div layoutScroll className="notification-history-list">
         <AnimatePresence mode="popLayout" custom={clearing} onExitComplete={() => setClearing(false)}>
         {!isEmpty ? items.map((item, index) => {
           const accent = resolveBrand(item, item.logoAccent);
@@ -103,13 +102,19 @@ export default function NotificationHistoryPanel({
             rawSub !== primaryTitle &&
             rawSub !== item.app
           );
+          const time = formatTime(item.timestamp, langCode);
+          const expanded = detail?.id === item.id && detail != null;
 
           return (
             <motion.div
               {...historyCardMotion(index, reduced)}
               className={`notif-card ${item.isRead ? 'is-read' : 'is-unread'}`}
               key={item.id}
+              onMouseEnter={event => enter(event, item.id)}
+              onMouseLeave={hide}
+              data-expanded={expanded}
               style={{
+                '--reader-height': expanded ? detail.height + 'px' : undefined,
                 '--notif-accent-rgb': accent.rgb,
                 '--notif-accent-hex': accent.hex,
               }}
@@ -117,15 +122,15 @@ export default function NotificationHistoryPanel({
               <button
                 type="button"
                 className="notif-card-main"
-                onMouseEnter={(event) => onPreviewEnter?.(event, item, primaryTitle, hasBody ? rawSub : '', accent)}
-                onMouseLeave={onPreviewLeave}
+                aria-expanded={hasBody ? expanded : undefined}
+                onKeyDown={scroll}
                 onFocus={(event) => {
-                  if (event.currentTarget.matches(":focus-visible")) onPreviewEnter?.(event, item, primaryTitle, hasBody ? rawSub : "", accent);
+                  if (event.currentTarget.matches(":focus-visible")) enter(event, item.id);
                 }}
-                onBlur={onPreviewLeave}
+                onBlur={hide}
                 onClick={(event) => {
                   event.stopPropagation();
-                  onPreviewLeave?.();
+                  hide();
                   onOpenNotification?.(item);
                 }}
                 aria-label={t('notif.openAppNotifAria', { app: item.app || t('notif.appFallback') })}
@@ -139,7 +144,7 @@ export default function NotificationHistoryPanel({
                     <span className="notif-card-title">
                       {renderText(primaryTitle)}
                     </span>
-                    <span className="notif-card-time">{formatTime(item.timestamp, langCode)}</span>
+                    <span className="notif-card-time">{time}</span>
                   </div>
                   {hasBody && (
                     <div className="notif-card-message-row">
@@ -158,7 +163,7 @@ export default function NotificationHistoryPanel({
                 title={t('notif.deleteNotifAria')}
                 onClick={(event) => {
                   event.stopPropagation();
-                  onPreviewLeave?.();
+                  hide();
                   onDeleteNotification?.(item.id);
                 }}
               >
