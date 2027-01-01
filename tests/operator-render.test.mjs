@@ -1074,6 +1074,35 @@ test('Built bundle Main Island (dist/index.html) renders without GlobalErrorBoun
   assert.equal(outcome.result.hasOperatorLayer, true, 'Expected .layer-operator-live to exist in DOM');
 });
 
+test('Home battery switches between remaining time, charge time and percentage', async () => {
+  const outcome = await runElectronScenario({
+    scenarioName: 'battery-time',
+    targetUrl: pathToFileURL(DIST_HTML).toString(),
+    preloadCode: buildMockPreloadSource() + `
+      contextBridge.executeInMainWorld({ func: () => {
+        window.testBattery = Object.assign(new EventTarget(), {
+          level: 0.54, charging: false, dischargingTime: 4500, chargingTime: Infinity
+        });
+        Object.defineProperty(navigator, 'getBattery', {value: async () => window.testBattery});
+      } });
+    `,
+    offscreen: true,
+    runnerBodySource: `
+      await waitFor(win, "window.twocode.__hasMockListener('notch-hover-change')");
+      await win.webContents.executeJavaScript("window.twocode.__emitMockIpc('notch-hover-change', true)");
+      const label = "document.querySelector('.state-expanded .topbar-charge-pct')?.textContent";
+      const result = [await waitFor(win, label)];
+      await win.webContents.executeJavaScript("testBattery.charging = true; testBattery.chargingTime = 1800; testBattery.dispatchEvent(new Event('chargingchange'))");
+      await waitFor(win, label + " === '30 dk'");
+      result.push(await win.webContents.executeJavaScript(label));
+      await win.webContents.executeJavaScript("testBattery.chargingTime = Infinity; testBattery.dispatchEvent(new Event('chargingtimechange'))");
+      await waitFor(win, label + " === '%54'");
+      result.push(await win.webContents.executeJavaScript(label));
+    `,
+  });
+  assert.deepEqual(outcome.result, ['1 sa 15 dk', '30 dk', '%54']);
+});
+
 test('Compact media bar follows live glass settings without fading its cover', async () => {
   const outcome = await runElectronScenario({
     scenarioName: 'media-glass',

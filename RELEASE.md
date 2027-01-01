@@ -76,6 +76,8 @@ node scripts/windows-signing.cjs package
 Copy-Item -LiteralPath "$review/preview.gif" -Destination "release/bedo-$version-showcase.gif"
 ```
 
+The packaging command builds the Microsoft Store MSIX and the signed GitHub installer from the same staged files. Check `output/store/Bedo-<version>-x64.msix` and report its path. The Store identity must remain unchanged and its package version must be the release version with a fourth component of zero. Check the previous Partner Center submission before choosing a higher version. Keep the MSIX for Partner Center submission. A GitHub draft does not update the Store. Never submit or publish automatically.
+
 Check existing files before replacing them. The interactive `npm run release` helper changes the version and clears `release/`. Keep reviewed media outside that folder until packaging is complete.
 
 Verify the installer name, version and checksum against `release/latest.yml`. Open the final GIF. Prepare a **draft only** in [GitHub Releases](https://github.com/bedirhanorseloglu/Bedo-Dynamic-Island-And-AI-Assistant-For-Windows/releases). Give **English** and **Türkçe** matching coverage, with one short benefit per feature. Leave the draft editor open for uploads and return its link with these exact files.

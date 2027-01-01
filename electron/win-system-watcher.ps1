@@ -788,7 +788,7 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
     try {
         if ($null -eq $mediaManager -and $null -ne $asTaskGeneric) {
             $mgrTask = Start-AsyncOp ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
-            if ($mgrTask.Wait(1200)) { $mediaManager = $mgrTask.Result }
+            if ($mgrTask.Wait(1200)) { $script:mediaManager = $mgrTask.Result }
         }
         if ($null -eq $mediaManager) {
             Write-Output ((@{ event = 'media-state'; seq = $seq; action = $act; ok = $false; hasSession = $false }) | ConvertTo-Json -Compress)
@@ -1005,6 +1005,7 @@ function Invoke-FastMediaCommand([int]$seq, [string]$action, [double]$positionSe
             suppressedThumbSigs = @($suppressedSigs)
         }) | ConvertTo-Json -Compress)
     } catch {
+        $script:mediaManager = $null
         Write-Output ((@{ event = 'media-state'; seq = $seq; action = $act; ok = $false; hasSession = $false }) | ConvertTo-Json -Compress)
     }
 }
@@ -1275,6 +1276,9 @@ $lastMicPoll = [DateTimeOffset]::MinValue
 $lastGameModePoll = [DateTimeOffset]::MinValue
 $lastParentCheck = [DateTimeOffset]::MinValue
 $lastNotifPoll = [DateTimeOffset]::MinValue
+$lastListenerCheck = [DateTimeOffset]::MinValue
+$lastListenerSignal = [DateTimeOffset]::MinValue
+$listenerReady = $null
 $gameModeActive = $false
 $hasActiveMediaSessions = $false
 $notificationTask = $null
@@ -1381,6 +1385,10 @@ while ($true) {
                             [void][WinWindowHelper]::EnforceFramelessOverlay($OverlayHwnd, $true)
                         }
                     } elseif ($trimmedCmd -eq 'refresh-watchers') {
+                        $mediaManager = $null
+                        $lastMediaSig = ''
+                        $lastListenerCheck = [DateTimeOffset]::MinValue
+                        $lastListenerSignal = [DateTimeOffset]::MinValue
                         [WinAudioHelper]::InvalidateAudioEndpoint()
                         [WinBrightnessHelper]::Reset()
                         if ($OverlayHwnd -ne 0) {
@@ -1388,6 +1396,8 @@ while ($true) {
                         }
                         $lastVolumePoll = [DateTimeOffset]::MinValue
                         $lastMicPoll = [DateTimeOffset]::MinValue
+                        $lastVol = -1
+                        $lastMicInit = $false
                         try {
                             $refreshedBri = [WinBrightnessHelper]::QueryCurrentBrightnessOnce()
                             if ($refreshedBri -ge 0) {
@@ -1508,7 +1518,8 @@ while ($true) {
         }
 
         # Reuse cached render & capture CoreAudio endpoints (zero audiodg RPC churn).
-        if (($now - $lastVolumePoll).TotalMilliseconds -ge 100) {
+        $audioInterval = if ($lastVol -lt 0) { 1500 } else { 100 }
+        if (($now - $lastVolumePoll).TotalMilliseconds -ge $audioInterval) {
             $lastVolumePoll = $now
             $muted = $false
             $vol = [WinAudioHelper]::GetVolume([ref]$muted)
@@ -1524,10 +1535,14 @@ while ($true) {
                     $evObj = @{ event = 'volume'; value = $vol; muted = [bool]$muted }
                     Write-Output ($evObj | ConvertTo-Json -Compress)
                 }
+            } elseif ($lastVol -ge 0) {
+                $lastVol = -1
+                Write-Output '{"event":"audio-unavailable"}'
             }
         }
 
-        if (($now - $lastMicPoll).TotalMilliseconds -ge 200) {
+        $micInterval = if ($lastMicInit) { 200 } else { 1500 }
+        if (($now - $lastMicPoll).TotalMilliseconds -ge $micInterval) {
             $lastMicPoll = $now
             $micMuted = $false
             if ([WinAudioHelper]::GetMicMuted([ref]$micMuted) -ge 0) {
@@ -1536,7 +1551,7 @@ while ($true) {
                     $lastMicMuted = $micMuted
                     Write-Output ((@{ event = 'mic-mute'; muted = [bool]$micMuted }) | ConvertTo-Json -Compress)
                 }
-            }
+            } else { $lastMicInit = $false }
         }
 
         # Pure event-driven brightness via WmiMonitorBrightnessEvent (zero 100ms WMI polling, zero Receive-Job churn)
@@ -1551,6 +1566,21 @@ while ($true) {
 
         # Keep the toast query asynchronous and throttled so its wait cannot delay HUD events or churn WinRT allocations.
         $notifPollMs = if ($gameModeActive) { 600 } else { 380 }
+        if ($now -lt $lastListenerCheck -or ($now - $lastListenerCheck).TotalSeconds -ge 5) {
+            $lastListenerCheck = $now
+            try {
+                $listener = [Windows.UI.Notifications.Management.UserNotificationListener]::Current
+                $notifSupported = $listener.GetAccessStatus().ToString() -eq 'Allowed'
+            } catch { $notifSupported = $false }
+            if (-not $notifSupported) {
+                $notificationTask = $null
+                $notificationsInitialized = $false
+                if ($listenerReady -ne $false) {
+                    Write-Output '{"event":"notification-access","ready":false}'
+                    $listenerReady = $false
+                }
+            }
+        }
         if ($notifSupported -and $null -ne $listener) {
             $notifs = $null
             if ($null -eq $notificationTask) {
@@ -1562,6 +1592,16 @@ while ($true) {
                 try { $notifs = $notificationTask.Result } catch {}
                 try { $notificationTask.Dispose() } catch {}
                 $notificationTask = $null
+                $ready = $null -ne $notifs
+                if ($listenerReady -ne $ready -or ($ready -and ($now - $lastListenerSignal).TotalSeconds -ge 10)) {
+                    $listenerReady = $ready
+                    $lastListenerSignal = $now
+                    Write-Output ((@{ event = 'notification-access'; ready = $ready }) | ConvertTo-Json -Compress)
+                }
+            } elseif (($now - $lastNotifPoll).TotalSeconds -gt 8) {
+                $notificationTask = $null
+                $listenerReady = $false
+                Write-Output '{"event":"notification-access","ready":false}'
             }
             if ($null -ne $notifs) {
                 $nowMs = $now.ToUnixTimeMilliseconds()

@@ -13,6 +13,15 @@ const MAX_CHARGE_LIMIT_PCT = 100;
 
 const WMI_QUERY_SCRIPT = [
   '$ErrorActionPreference = "SilentlyContinue"',
+  '$lifeSeconds = $null',
+  'try {',
+  '  Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop',
+  '  if ([System.Windows.Forms.SystemInformation]::PowerStatus.BatteryChargeStatus -eq [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery) {',
+  '    Write-Output \'{"batteryPresent":false,"batteries":[]}\'',
+  '    exit 0',
+  '  }',
+  '  $lifeSeconds = [System.Windows.Forms.SystemInformation]::PowerStatus.BatteryLifeRemaining',
+  '} catch {}',
   '$bs = @(Get-CimInstance -Namespace root\\wmi -ClassName BatteryStatus)',
   '$bf = @(Get-CimInstance -Namespace root\\wmi -ClassName BatteryFullChargedCapacity)',
   '$wb = @(Get-CimInstance -ClassName Win32_Battery)',
@@ -32,7 +41,7 @@ const WMI_QUERY_SCRIPT = [
   '    discharging = [bool]$s.Discharging',
   '    chargeRateMw = [double]$s.ChargeRate',
   '    dischargeRateMw = [double]$s.DischargeRate',
-  '    remainingCapacityMwh = [double]$s.RemainingCapacity',
+  '    remainingCapacityMwh = $s.RemainingCapacity',
   '    fullChargedCapacityMwh = $full',
   '    percent = $pct',
   '    estimatedRunTimeMin = $estRun',
@@ -63,7 +72,8 @@ const WMI_QUERY_SCRIPT = [
   '    break',
   '  }',
   '}',
-  '[PSCustomObject]@{ batteries = @($items); oemChargeLimit = $oemLimit } | ConvertTo-Json -Compress -Depth 4',
+  '$toFull = if ($wb.Count -eq 1) { $wb[0].TimeToFullCharge } else { $null }',
+  '[PSCustomObject]@{ batteries = @($items); oemChargeLimit = $oemLimit; lifeSeconds = $lifeSeconds; toFull = $toFull } | ConvertTo-Json -Compress -Depth 4',
 ].join('\n');
 
 function isValidCapacity(val) {
@@ -158,10 +168,10 @@ function computeBatteryChargeEta(batteries, options = {}) {
     if (isDischarging) anyDischarging = true;
 
     const full = Number(bat.fullChargedCapacityMwh);
-    const rem = Number(bat.remainingCapacityMwh);
+    const rem = bat.remainingCapacityMwh == null ? NaN : Number(bat.remainingCapacityMwh);
     const rate = Number(bat.chargeRateMw);
     const dRate = Number(bat.dischargeRateMw);
-    const pct = Number(bat.percent);
+    const pct = bat.percent == null ? NaN : Number(bat.percent);
     const estRun = Number(bat.estimatedRunTimeMin);
 
     if (Number.isFinite(pct) && pct >= 0 && pct <= 100) {
@@ -172,6 +182,10 @@ function computeBatteryChargeEta(batteries, options = {}) {
     if (isValidCapacity(full) && isValidRemaining(rem)) {
       totalFullMwh += full;
       totalRemainingMwh += Math.min(rem, full);
+      validCapacityCount += 1;
+    } else if (isValidCapacity(full) && pct > 0 && pct <= 100) {
+      totalFullMwh += full;
+      totalRemainingMwh += full * pct / 100;
       validCapacityCount += 1;
     }
 
@@ -374,6 +388,14 @@ function queryWindowsBatteryEta(options = {}) {
           const oemLimit = parsed && typeof parsed === 'object' ? parsed.oemChargeLimit : null;
           const targetPercent = ghelperLimit !== null ? ghelperLimit : oemLimit !== null ? oemLimit : 100;
           const result = computeBatteryChargeEta(batteries, { targetPercent });
+          if (parsed?.batteryPresent === false) result.batteryPresent = false;
+          if (parsed?.lifeSeconds > 0 && parsed.lifeSeconds <= MAX_DISCHARGE_ETA_MINUTES * 60) {
+            result.systemRemainingMinutes = Math.max(1, Math.round(parsed.lifeSeconds / 60));
+          }
+          if (parsed?.toFull > 0 && parsed.toFull <= MAX_ETA_MINUTES) {
+            result.systemChargeMinutes = Math.round(parsed.toFull);
+          }
+          result.chargeLimit = normalizeTargetPercent(targetPercent);
           lastResult = result;
           lastFetchedAt = Date.now();
           resolve(result);

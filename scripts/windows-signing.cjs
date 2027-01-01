@@ -19,8 +19,16 @@ function signingArgs(env) {
 
 function packageWindows(uploadDraft = false) {
   const args = signingArgs(process.env)
+  // Build both channels from one immutable stage before any GitHub draft upload.
+  const { storeVersion } = require('./store-release.cjs')
+  const { version } = JSON.parse(require('node:fs').readFileSync('package.json', 'utf8'))
+  storeVersion(version)
   execFileSync(process.execPath, [
-    require.resolve('electron-builder/cli.js'), '--win', 'nsis', ...args,
+    require.resolve('electron-builder/cli.js'), '--config', 'scripts/store.cjs',
+    '--win', 'appx', '--x64', '--publish', 'never',
+  ], { stdio: 'inherit', windowsHide: true })
+  execFileSync(process.execPath, [
+    require.resolve('electron-builder/cli.js'), '--win', 'nsis', '--x64', ...args,
     '--publish', uploadDraft ? 'always' : 'never',
   ], { stdio: 'inherit', windowsHide: true })
 }
@@ -28,7 +36,7 @@ function packageWindows(uploadDraft = false) {
 function verify(file) {
   const result = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
     $ErrorActionPreference = 'Stop'
-    $env:PSModulePath = "$PSHOME\Modules"
+    $env:PSModulePath = "$PSHOME\\Modules"
     $s = Get-AuthenticodeSignature -LiteralPath $env:BEDO_VERIFY_FILE
     if ($s.Status -ne 'Valid' -or $s.SignatureType -ne 'Authenticode' -or !$s.TimeStamperCertificate) {
       throw "Expected trusted timestamped Authenticode signature. Status $($s.Status)"
@@ -46,7 +54,8 @@ function verify(file) {
 exports.signingArgs = signingArgs
 exports.packageWindows = packageWindows
 exports.afterSign = async ({appOutDir, electronPlatformName}) => {
-  if (electronPlatformName === 'win32') verify(path.join(appOutDir, 'Bedo.exe'))
+  if (electronPlatformName !== 'win32') return
+  verify(path.join(appOutDir, 'Bedo.exe'))
 }
 exports.artifactBuildCompleted = async ({file}) => {
   if (/\.exe$/i.test(file)) verify(file)

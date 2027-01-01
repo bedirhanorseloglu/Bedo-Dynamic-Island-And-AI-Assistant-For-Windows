@@ -1090,7 +1090,17 @@ internal static class SystemWatcherProgram {
     private static bool HasActiveMediaSessions = false;
     private static int PendingMediaCmdCount = 0;
 
-    private static bool NotifSupported = false;
+    private static DateTimeOffset LastAccessCheck = DateTimeOffset.MinValue;
+    private static DateTimeOffset LastReadySignal = DateTimeOffset.MinValue;
+    private static bool? NotificationsReady;
+
+    private static void ReportListener(bool ready, DateTimeOffset now) {
+        if (NotificationsReady == ready && (!ready || (now - LastReadySignal).TotalSeconds < 10)) return;
+        NotificationsReady = ready;
+        LastReadySignal = now;
+        Emit(ready ? "{\"event\":\"notification-access\",\"ready\":true}" :
+                     "{\"event\":\"notification-access\",\"ready\":false}");
+    }
     private static UserNotificationListener NotifListener;
     private static IAsyncOperation<IReadOnlyList<UserNotification>> PendingNotifOp;
     private static readonly Dictionary<string, long> SeenNotifIds = new Dictionary<string, long>();
@@ -1519,6 +1529,7 @@ internal static class SystemWatcherProgram {
             sb.Append('}');
             Emit(sb.ToString());
         } catch {
+            MediaManager = null;
             var sbFail = new StringBuilder(96);
             sbFail.Append('{');
             JsonUtil.AppendKvString(sbFail, "event", "media-state", false);
@@ -1973,8 +1984,14 @@ internal static class SystemWatcherProgram {
         } else if (line == "enforce-frameless") {
             if (OverlayHwnd != 0) WinWindowHelper.EnforceFramelessOverlay(OverlayHwnd, true);
         } else if (line == "refresh-watchers") {
+            MediaManager = null;
+            LastMediaSig = "";
+            LastAccessCheck = DateTimeOffset.MinValue;
+            LastReadySignal = DateTimeOffset.MinValue;
             WinAudioHelper.InvalidateAudioEndpoint();
             WinBrightnessHelper.Reset();
+            LastVol = -1;
+            LastMicInit = false;
             if (OverlayHwnd != 0) WinWindowHelper.EnforceFramelessOverlay(OverlayHwnd, true);
             int refreshedBri = WinBrightnessHelper.QueryCurrentBrightnessOnce();
             if (refreshedBri >= 0) {
@@ -2005,7 +2022,21 @@ internal static class SystemWatcherProgram {
     }
 
     private static void PollNotifications(DateTimeOffset now, ref DateTimeOffset lastNotifPoll) {
-        if (!NotifSupported || NotifListener == null) return;
+        if ((now - LastAccessCheck).TotalSeconds >= 5 || now < LastAccessCheck) {
+            LastAccessCheck = now;
+            try {
+                NotifListener = UserNotificationListener.Current;
+                if (NotifListener.GetAccessStatus() != UserNotificationListenerAccessStatus.Allowed)
+                    NotifListener = null;
+            } catch { NotifListener = null; }
+            if (NotifListener == null) {
+                try { if (PendingNotifOp != null) PendingNotifOp.Cancel(); } catch { }
+                PendingNotifOp = null;
+                NotificationsInitialized = false;
+                ReportListener(false, now);
+            }
+        }
+        if (NotifListener == null) return;
         int pollMs = GameModeActive ? 750 : 450;
         IReadOnlyList<UserNotification> notifs = null;
 
@@ -2016,8 +2047,13 @@ internal static class SystemWatcherProgram {
                     PendingNotifOp = NotifListener.GetNotificationsAsync(NotificationKinds.Toast);
                 } catch {
                     PendingNotifOp = null;
+                    ReportListener(false, now);
                 }
             }
+        } else if (PendingNotifOp.Status == AsyncStatus.Started && (now - lastNotifPoll).TotalSeconds > 8) {
+            try { PendingNotifOp.Cancel(); } catch { }
+            PendingNotifOp = null;
+            ReportListener(false, now);
         } else if (PendingNotifOp.Status != AsyncStatus.Started) {
             try {
                 if (PendingNotifOp.Status == AsyncStatus.Completed) {
@@ -2026,6 +2062,7 @@ internal static class SystemWatcherProgram {
             } catch { }
             try { PendingNotifOp.Close(); } catch { }
             PendingNotifOp = null;
+            ReportListener(notifs != null, now);
         }
 
         if (notifs == null) return;
@@ -2245,13 +2282,6 @@ internal static class SystemWatcherProgram {
             WinWindowHelper.EnforceFramelessOverlay(OverlayHwnd, true);
         }
 
-        try {
-            NotifListener = UserNotificationListener.Current;
-            if (NotifListener != null && NotifListener.GetAccessStatus() == UserNotificationListenerAccessStatus.Allowed) {
-                NotifSupported = true;
-            }
-        } catch { }
-
         EnsureMediaManager(1500);
 
         int initBri = WinBrightnessHelper.QueryCurrentBrightnessOnce();
@@ -2320,7 +2350,7 @@ internal static class SystemWatcherProgram {
 
                 PollMedia(now);
 
-                if ((now - lastVolumePoll).TotalMilliseconds >= 100) {
+                if ((now - lastVolumePoll).TotalMilliseconds >= (LastVol < 0 ? 1500 : 100)) {
                     lastVolumePoll = now;
                     bool muted;
                     int vol = WinAudioHelper.GetVolume(out muted);
@@ -2346,10 +2376,13 @@ internal static class SystemWatcherProgram {
                             sb.Append('}');
                             Emit(sb.ToString());
                         }
+                    } else if (LastVol >= 0) {
+                        LastVol = -1;
+                        Emit("{\"event\":\"audio-unavailable\"}");
                     }
                 }
 
-                if ((now - lastMicPoll).TotalMilliseconds >= 200) {
+                if ((now - lastMicPoll).TotalMilliseconds >= (LastMicInit ? 200 : 1500)) {
                     lastMicPoll = now;
                     bool micMuted;
                     if (WinAudioHelper.GetMicMuted(out micMuted) >= 0) {
@@ -2363,7 +2396,7 @@ internal static class SystemWatcherProgram {
                             sb.Append('}');
                             Emit(sb.ToString());
                         }
-                    }
+                    } else { LastMicInit = false; }
                 }
 
                 int eventBri = WinBrightnessHelper.ConsumeBrightnessEvent();
@@ -2379,7 +2412,8 @@ internal static class SystemWatcherProgram {
                     LastBrightness = eventBri;
                 }
 
-                PollNotifications(now, ref lastNotifPoll);
+                try { PollNotifications(now, ref lastNotifPoll); }
+                catch { PendingNotifOp = null; ReportListener(false, now); }
 
                 if (ghelperBridge.Active) ghelperBridge.Pump();
 

@@ -377,12 +377,6 @@ export default function BedoStage({
         exit={{ opacity: 0, scale: 0.97, y: -6 }}
         transition={SPRING}
       >
-        {/* Ambient breathing aurora */}
-        <div className="bedo-setup-aurora" aria-hidden="true">
-          <span className="bedo-setup-blob blob-a" />
-          <span className="bedo-setup-blob blob-b" />
-        </div>
-
         {/* Hero Row */}
         <div className="bedo-setup-hero">
           <motion.button

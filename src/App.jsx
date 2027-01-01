@@ -26,6 +26,9 @@ import { createMicrophoneHud } from './hud/microphoneHud.mjs';
 import { ghelperPresentation } from './hud/ghelperPresentation.mjs';
 import SystemHudLayer from './components/island/SystemHudLayer';
 import BatteryAlertLayer from './components/island/BatteryAlertLayer';
+import { useBatteryEstimate } from './hud/useBatteryEstimate.js';
+import { compactBatteryTime } from './hud/batteryEstimate.mjs';
+import { crossedLowBattery } from './hud/batteryThreshold.mjs';
 import RoboTabView from './components/island/RoboTabView';
 import HomeTabView from './components/island/HomeTabView';
 import { copyClip } from './clips/copyClip.mjs';
@@ -449,11 +452,13 @@ export default function App() {
   // Clock & Customization state
   const [now, setNow] = useState(new Date());
   const [batteryDelta] = useState(-10);
+  const [batteryKnown, setBatteryKnown] = useState(false);
   const [batteryPercent, setBatteryPercent] = useState(80);
   const [batteryCharging, setBatteryCharging] = useState(false);
   const [batteryAlertKind, setBatteryAlertKind] = useState('charging');
-  const [batteryChargeEta, setBatteryChargeEta] = useState(null);
-  const batteryEtaReqIdRef = useRef(0);
+  const [batteryChargeEta, setBatteryChargeEta, refreshChargeEta] = useBatteryEstimate(
+    islandMode === 'expanded', batteryKnown, setBatteryKnown, setBatteryCharging
+  );
   const batteryPercentRef = useRef(batteryPercent);
   batteryPercentRef.current = batteryPercent;
   const batteryChargingRef = useRef(batteryCharging);
@@ -3169,90 +3174,12 @@ export default function App() {
     };
   }, [islandMode, batteryAlertKind]);
 
-  // Read real Windows battery percentage, charging ETA, and alert only at exactly 20%.
+  // Windows can report several percentage points in one update after sleep.
   useEffect(() => {
     let batteryObj = null;
+    let previousPercent = null;
     let wasCharging = null;
     let isDisposed = false;
-    let etaRetryTimer = null;
-
-    const clearEtaRetry = () => {
-      if (etaRetryTimer) {
-        clearTimeout(etaRetryTimer);
-        etaRetryTimer = null;
-      }
-    };
-
-    const getBrowserFallbackEta = (bat) => {
-      if (!bat) return null;
-      const pct = Math.round(bat.level * 100);
-      if (bat.charging) {
-        if (pct >= 100) return { status: 'full', mode: 'charging', minutes: 0, source: 'browser' };
-        if (Number.isFinite(bat.chargingTime) && bat.chargingTime > 0) {
-          const mins = Math.round(bat.chargingTime / 60);
-          if (mins >= 1 && mins <= 720) {
-            return { status: 'ok', mode: 'charging', minutes: mins, source: 'browser' };
-          }
-        }
-        return null;
-      }
-      if (Number.isFinite(bat.dischargingTime) && bat.dischargingTime > 0) {
-        const mins = Math.round(bat.dischargingTime / 60);
-        if (mins >= 1 && mins <= 1440) {
-          return { status: 'ok', mode: 'discharging', minutes: mins, source: 'browser' };
-        }
-      }
-      return null;
-    };
-
-    const RAMP_RETRY_DELAYS_MS = [600, 1800, 3400, 5000];
-
-    const refreshChargeEta = (bat, retryIndex = -1) => {
-      clearEtaRetry();
-      const expectedCharging = Boolean(bat?.charging);
-      const expectedMode = expectedCharging ? 'charging' : 'discharging';
-      const reqId = ++batteryEtaReqIdRef.current;
-      const browserFallback = getBrowserFallbackEta(bat);
-      if (browserFallback) {
-        setBatteryChargeEta((prev) =>
-          prev?.source === 'wmi' && prev?.mode === expectedMode ? prev : browserFallback
-        );
-      }
-
-      const fetchEta = window.twocode?.getBatteryChargeEta;
-      if (typeof fetchEta !== 'function') {
-        if (browserFallback) setBatteryChargeEta(browserFallback);
-        return;
-      }
-
-      fetchEta({ force: true })
-        .then((res) => {
-          if (isDisposed || reqId !== batteryEtaReqIdRef.current || Boolean(bat?.charging) !== expectedCharging) return;
-          const resMatchesMode = !res?.mode || res.mode === expectedMode;
-          if (res && resMatchesMode && (res.status === 'ok' || (expectedCharging && (res.status === 'full' || res.status === 'limit-reached')))) {
-            setBatteryChargeEta(res);
-            return;
-          }
-          if (retryIndex >= 0 && retryIndex < RAMP_RETRY_DELAYS_MS.length) {
-            const delay = RAMP_RETRY_DELAYS_MS[retryIndex];
-            etaRetryTimer = setTimeout(() => {
-              etaRetryTimer = null;
-              if (!isDisposed && Boolean(bat?.charging) === expectedCharging) {
-                refreshChargeEta(bat, retryIndex + 1);
-              }
-            }, delay);
-          } else {
-            const fallback = getBrowserFallbackEta(bat);
-            setBatteryChargeEta(fallback);
-          }
-        })
-        .catch(() => {
-          if (isDisposed || reqId !== batteryEtaReqIdRef.current || Boolean(bat?.charging) !== expectedCharging) return;
-          const fallback = getBrowserFallbackEta(bat);
-          if (fallback) setBatteryChargeEta(fallback);
-        });
-    };
-
     const clearActiveToastTimer = () => {
       if (notifTimerRef.current) {
         clearTimeout(notifTimerRef.current);
@@ -3299,6 +3226,9 @@ export default function App() {
       if (!batteryObj) return;
       const isStartup = Date.now() - appMountedAtRef.current < 5000;
       const nextPct = Math.round(batteryObj.level * 100);
+      const crossedThreshold = crossedLowBattery(previousPercent, nextPct);
+      previousPercent = nextPct;
+      setBatteryKnown(true);
       setBatteryPercent(nextPct);
 
       const nextCharging = Boolean(batteryObj.charging);
@@ -3331,21 +3261,14 @@ export default function App() {
         return;
       }
 
-      if (nextPct === 20 && !batteryObj.charging && !hasShown20AlertRef.current && !isStartup) {
+      if (crossedThreshold && !hasShown20AlertRef.current && !isStartup) {
         hasShown20AlertRef.current = true;
         triggerBatteryAlert(nextPct);
       }
     };
 
     const handleBatteryTimeChange = () => {
-      if (!batteryObj) return;
-      const expectedMode = batteryObj.charging ? 'charging' : 'discharging';
-      const fallback = getBrowserFallbackEta(batteryObj);
-      if (fallback) {
-        setBatteryChargeEta((prev) =>
-          prev?.source === 'wmi' && prev?.status === 'ok' && prev?.mode === expectedMode ? prev : fallback
-        );
-      }
+      if (batteryObj) refreshChargeEta(batteryObj);
     };
 
     if (navigator.getBattery) {
@@ -3358,7 +3281,9 @@ export default function App() {
           previousBatteryChargingRef.current = wasCharging;
           setBatteryCharging(wasCharging);
           const pct = Math.round(bat.level * 100);
-          if (pct > 0 && pct <= 100) {
+          previousPercent = pct;
+          if (pct >= 0 && pct <= 100) {
+            setBatteryKnown(true);
             setBatteryPercent(pct);
             previousBatteryLowRef.current = pct <= 20 && !wasCharging;
           }
@@ -3372,7 +3297,6 @@ export default function App() {
     }
     return () => {
       isDisposed = true;
-      clearEtaRetry();
       if (batteryObj) {
         batteryObj.removeEventListener('levelchange', handleBatteryChange);
         batteryObj.removeEventListener('chargingchange', handleBatteryChange);
@@ -3382,34 +3306,6 @@ export default function App() {
       if (batteryTimerRef.current) clearTimeout(batteryTimerRef.current);
     };
   }, []);
-
-  // Refresh live battery ETA (charging & discharging) only while expanded (zero background cost when collapsed)
-  useEffect(() => {
-    if (islandMode !== 'expanded') return undefined;
-    const fetchEta = window.twocode?.getBatteryChargeEta;
-    if (typeof fetchEta !== 'function') return undefined;
-    let cancelled = false;
-    const expectedMode = batteryCharging ? 'charging' : 'discharging';
-
-    const pull = () => {
-      fetchEta({ force: true })
-        .then((res) => {
-          if (cancelled || !res) return;
-          if (res.mode && res.mode !== expectedMode) return;
-          if (res.status === 'ok' || (batteryCharging && (res.status === 'full' || res.status === 'limit-reached'))) {
-            setBatteryChargeEta(res);
-          }
-        })
-        .catch(() => {});
-    };
-
-    pull();
-    const timer = setInterval(pull, 15000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [islandMode, batteryCharging]);
 
   // Synchronize clock when expanded only if minute/hour/date changed to avoid redundant re-render
   useEffect(() => {
@@ -4332,23 +4228,6 @@ export default function App() {
     return t('battery.powerConnected');
   }, [batteryPercent, batteryChargeEta, t]);
 
-  const batteryChargingCompactEta = useMemo(() => {
-    if (batteryPercent >= 100 || batteryChargeEta?.status === 'full') return null;
-    const target = Number.isFinite(Number(batteryChargeEta?.targetPercent))
-      ? Math.round(Number(batteryChargeEta.targetPercent))
-      : 100;
-    if (batteryChargeEta?.status === 'limit-reached' || (target < 100 && batteryPercent >= target)) {
-      return null;
-    }
-    const mins = batteryChargeEta?.status === 'ok' ? Number(batteryChargeEta.minutes) : NaN;
-    if (!Number.isFinite(mins) || mins < 1) return null;
-    if (mins < 60) return t('battery.shortMinutes', { minutes: mins });
-    const hours = Math.floor(mins / 60);
-    const remMins = mins % 60;
-    if (remMins === 0) return t('battery.shortHours', { hours });
-    return t('battery.shortHoursMinutes', { hours, minutes: remMins });
-  }, [batteryPercent, batteryChargeEta, t]);
-
   const batteryChargingPopoverEta = useMemo(() => {
     const target = Number.isFinite(Number(batteryChargeEta?.targetPercent))
       ? Math.round(Number(batteryChargeEta.targetPercent))
@@ -4367,20 +4246,8 @@ export default function App() {
       if (remMins === 0) return t('battery.etaToTargetHours', { hours, target });
       return t('battery.etaToTargetHoursMinutes', { hours, minutes: remMins, target });
     }
-    return t('battery.powerConnected');
+    return t('battery.waitingForChargeTime');
   }, [batteryPercent, batteryChargeEta, t]);
-
-  const batteryDischargingCompactEta = useMemo(() => {
-    if (batteryCharging) return null;
-    if (batteryChargeEta?.mode && batteryChargeEta.mode !== 'discharging') return null;
-    const mins = batteryChargeEta?.status === 'ok' ? Number(batteryChargeEta.minutes) : NaN;
-    if (!Number.isFinite(mins) || mins < 1) return null;
-    if (mins < 60) return t('battery.shortMinutes', { minutes: mins });
-    const hours = Math.floor(mins / 60);
-    const remMins = mins % 60;
-    if (remMins === 0) return t('battery.shortHours', { hours });
-    return t('battery.shortHoursMinutes', { hours, minutes: remMins });
-  }, [batteryCharging, batteryChargeEta, t]);
 
   const batteryDischargingPopoverEta = useMemo(() => {
     if (batteryCharging) return null;
@@ -4395,7 +4262,7 @@ export default function App() {
       if (remMins === 0) return t('battery.remainingHours', { hours });
       return t('battery.remainingHoursMinutes', { hours, minutes: remMins });
     }
-    return t('battery.onBattery');
+    return t('battery.waitingForRuntime');
   }, [batteryCharging, batteryChargeEta, t]);
 
   const showBatteryPopup = () => {
@@ -5684,7 +5551,7 @@ export default function App() {
                 </button>
               ) : (
                 <>
-                  {activeTab === 'home' && !islandOverlay && (
+                  {activeTab === 'home' && !islandOverlay && batteryKnown && (
                     <div
                       className={`topbar-charge-pill-wrap ${batteryCharging ? 'is-charging' : ''} ${batteryPercent <= 20 && !batteryCharging ? 'is-low' : ''}`}
                       onClick={(event) => event.stopPropagation()}
@@ -5694,8 +5561,8 @@ export default function App() {
                         className="topbar-charge-pill"
                         aria-label={
                           batteryCharging
-                            ? `${batteryPercent}% · ${batteryChargingPopoverEta}`
-                            : `${batteryPercent}% · ${batteryDischargingPopoverEta}`
+                            ? `${batteryPercent}% ${batteryChargingPopoverEta}`
+                            : `${batteryPercent}% ${batteryDischargingPopoverEta}`
                         }
                       >
                         <svg className="topbar-charge-svg" width="17" height="10" viewBox="0 0 18 10" fill="none" aria-hidden="true">
@@ -5741,11 +5608,9 @@ export default function App() {
                             strokeLinecap="round"
                           />
                         </svg>
-                        {(batteryCharging ? batteryChargingCompactEta : batteryDischargingCompactEta) && (
-                          <span className="topbar-charge-pct">
-                            {batteryCharging ? batteryChargingCompactEta : batteryDischargingCompactEta}
-                          </span>
-                        )}
+                        <span className="topbar-charge-pct">
+                          {compactBatteryTime(batteryChargeEta, batteryPercent, langCode, t)}
+                        </span>
                       </button>
 
                       <div className="topbar-charge-popover" role="status">
@@ -6059,13 +5924,10 @@ export default function App() {
                     return;
                   }
                   setUpdateState((prev) => ({ ...prev, state: 'checking' }));
-                  const res = await window.twocode?.checkForUpdates?.();
-                  if (!res?.ok) {
-                    setUpdateState((prev) => ({ ...prev, state: 'up-to-date' }));
-                    setTimeout(() => {
-                      setUpdateState((prev) => (prev.state === 'up-to-date' ? { ...prev, state: 'idle' } : prev));
-                    }, 3000);
-                  }
+                  const res = await window.twocode?.checkForUpdates?.().catch(() => null);
+                  setUpdateState(prev => prev.state === 'checking'
+                    ? { ...prev, ...(res?.status || { state: 'error' }) }
+                    : prev);
                 }}
                 onFoldIn={() => {
                   playRoboSound('tap', islandSettings.soundEffects !== false);

@@ -198,6 +198,13 @@ export default function NotificationsPage({ settings, updateSetting, langCode, t
                 </span>
               </button>
             </div>
+            {settings.suppressWindowsBanners && winBannerStatus.listenerReady === false && (
+              <em className="notif-lg-bridge-msg">
+                {langCode === 'tr'
+                  ? 'Bedo şu anda bildirimleri okuyamıyor. Bildirimleri kaçırmaman için Windows afişlerini açık bırakıyoruz.'
+                  : 'Bedo can’t read notifications right now. Windows banners remain available so you don’t miss alerts.'}
+              </em>
+            )}
             {winBannerError && (
               <em className="notif-lg-bridge-msg is-error">{winBannerError}</em>
             )}

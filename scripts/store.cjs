@@ -7,6 +7,7 @@ module.exports = {
   files: build.files,
   asar: build.asar,
   afterPack: build.afterPack,
+  artifactBuildCompleted: './scripts/store-release.cjs',
   asarUnpack: build.asarUnpack,
   extraResources: build.extraResources,
   directories: { output: 'output/store' },

@@ -139,11 +139,15 @@ const { ensurePythonRuntimeBackground, getAvailablePythonExe, getPythonBootstrap
 const { isKickStream, fetchKickStreamerCover } = require('./kick-cover.cjs');
 const { fetchYouTubeHdThumbnail } = require('./youtube-cover.cjs');
 const { queryWindowsBatteryEta } = require('./battery-eta.cjs');
+const { islandPosition, settingsLayout, alignWindows } = require('./display-layout.cjs');
+const { createBannerAvailability } = require('./banner-availability.cjs');
 const { createWindowsBannerSuppressor } = require('./win-banner-suppressor.cjs');
 const { createWindowsOsdSuppressor } = require('./win-osd-suppressor.cjs');
 const { syncWindowsStartup } = require('./startup-policy.cjs');
 const { createPeekWatcher } = require('./peek-watcher.cjs');
 const { createFxService } = require('./peek-fx-service.cjs');
+const { launchSpotify, isSpotifyHome } = require('./spotify-launcher.cjs');
+const { createMediaScheduler } = require('./media-recovery.cjs');
 const { resolveSystemWatcherCommand } = require('./system-watcher-launcher.cjs');
 const { createAppIconResolver } = require('./app-icon-resolver.cjs');
 const {
@@ -173,6 +177,10 @@ let operatorBridge = null;
 // [/Bedo Operator]
 let windowsBannerSuppressor = null;
 let modeBannerSuppressionOverride = false;
+const bannerAvailability = createBannerAvailability({ sync: syncWindowsBannerSuppressorBackground });
+function bannerStatus() {
+  return { ...getWindowsBannerSuppressor().getStatusSync(), listenerReady: bannerAvailability.available };
+}
 let windowsOsdSuppressor = null;
 let notificationDedupeGuard = null;
 
@@ -204,16 +212,14 @@ function getWindowsBannerSuppressor() {
 function broadcastWindowsBannerStatus() {
   if (!settingsWindow || settingsWindow.isDestroyed()) return;
   try {
-    const status = getWindowsBannerSuppressor().getStatusSync();
+    const status = bannerStatus();
     settingsWindow.webContents.send('windows-banner-status-update', status);
   } catch {}
 }
 
 function syncWindowsBannerSuppressorBackground() {
   try {
-    const effectiveBannerSettings = modeBannerSuppressionOverride
-      ? { ...userSettings, suppressWindowsBanners: true, windowsNotifications: true }
-      : userSettings;
+    const effectiveBannerSettings = bannerAvailability.effective(userSettings, modeBannerSuppressionOverride);
     return getWindowsBannerSuppressor()
       .syncWithSettings(effectiveBannerSettings)
       .then((res) => {
@@ -231,15 +237,12 @@ function syncWindowsBannerSuppressorBackground() {
 }
 
 function handleInterceptedOsdKeyAction(action) {
-  if (!systemWatcherProc || !systemWatcherProc.stdin || systemWatcherProc.stdin.destroyed) {
+  if (!lastSystemAudioState.initialized || !systemWatcherProc?.stdin?.writable) {
     return;
   }
   try {
     if (action === 'volume_mute') {
-      const currentVol =
-        lastSystemAudioState.initialized && typeof lastSystemAudioState.value === 'number'
-          ? lastSystemAudioState.value
-          : 50;
+      const currentVol = lastSystemAudioState.value;
       const nextMuted = !lastSystemAudioState.muted;
       lastSystemAudioState = { value: currentVol, muted: nextMuted, initialized: true };
       systemWatcherProc.stdin.write('toggle-mute\n');
@@ -255,10 +258,7 @@ function handleInterceptedOsdKeyAction(action) {
       return;
     }
     if (action === 'volume_up' || action === 'volume_down') {
-      const current =
-        lastSystemAudioState.initialized && typeof lastSystemAudioState.value === 'number'
-          ? lastSystemAudioState.value
-          : 50;
+      const current = lastSystemAudioState.value;
       const delta = action === 'volume_up' ? 2 : -2;
       const nextVol = Math.max(0, Math.min(100, Math.round(current + delta)));
       const nextMuted = nextVol <= 0;
@@ -318,9 +318,10 @@ function getWindowsOsdSuppressor() {
 
 function syncWindowsOsdSuppressorBackground() {
   try {
+    const want = Boolean(userSettings.suppressWindowsOsd && lastSystemAudioState.initialized &&
+      systemWatcherProc?.stdin?.writable);
     if (isUnifiedHelperRunning()) {
       try { windowsOsdSuppressor?.stop?.(); } catch {}
-      const want = Boolean(userSettings.suppressWindowsOsd);
       sendUnifiedHelperCommand(want ? 'osd-start' : 'osd-stop');
       unifiedOsdState.active = want;
       if (settingsWindow && !settingsWindow.isDestroyed()) {
@@ -329,7 +330,7 @@ function syncWindowsOsdSuppressorBackground() {
       return Promise.resolve({ ...unifiedOsdState });
     }
     return getWindowsOsdSuppressor()
-      .syncWithSettings(userSettings)
+      .syncWithSettings({ suppressWindowsOsd: want })
       .catch((err) => {
         console.warn('[win-osd-suppressor] sync failed:', err?.message || err);
         return { ok: false, error: err?.message || String(err) };
@@ -1113,8 +1114,9 @@ let userSettings = {
   bodyColor: 'Night',
   eyeColorName: 'White',
   eyeColorHex: '#ffffff',
-  suppressWindowsBanners: false,
-  suppressWindowsOsd: false,
+  windowsNotifications: true,
+  suppressWindowsBanners: true,
+  suppressWindowsOsd: true,
   lastSeenReleaseVersion: '',
   lastTelemetryVersion: '',
   telemetryEnabled: true,
@@ -2142,7 +2144,7 @@ function pollWindowsMedia(action = 'status', value = null) {
   if (normalizedAction !== 'status') {
     return pollWindowsMediaPowerShell(normalizedAction, value);
   }
-  if (gameModeActive) return Promise.resolve(lastMediaState);
+  if (gameModeActive && userSettings.gameOptPauseBackgroundPolling !== false) return Promise.resolve(lastMediaState);
   if (hasPendingUserMediaCommand()) return Promise.resolve(lastMediaState);
   if (isPollingMedia) {
     pendingMediaRepoll = true;
@@ -2157,6 +2159,7 @@ function pollWindowsMedia(action = 'status', value = null) {
   );
 
   if (!canUseFastWatcher) {
+    mediaScheduler.failed();
     return pollWindowsMediaPowerShell('status', null);
   }
 
@@ -2173,6 +2176,7 @@ function pollWindowsMedia(action = 'status', value = null) {
       if (!pendingFastMediaCommands.has(seq)) return;
       pendingFastMediaCommands.delete(seq);
       isPollingMedia = false;
+      mediaScheduler.failed();
       pollWindowsMediaPowerShell('status', null).then(resolve);
     }, 700);
 
@@ -2190,6 +2194,7 @@ function pollWindowsMedia(action = 'status', value = null) {
       clearTimeout(timer);
       pendingFastMediaCommands.delete(seq);
       isPollingMedia = false;
+      mediaScheduler.failed();
       pollWindowsMediaPowerShell('status', null).then(resolve);
     }
   });
@@ -2198,7 +2203,7 @@ function pollWindowsMedia(action = 'status', value = null) {
 function pollWindowsMediaPowerShell(action = 'status', value = null) {
   return new Promise((resolve) => {
     const normalizedAction = String(action || 'status').trim().toLowerCase();
-    if (gameModeActive && normalizedAction === 'status') return resolve(lastMediaState);
+    if (gameModeActive && userSettings.gameOptPauseBackgroundPolling !== false && normalizedAction === 'status') return resolve(lastMediaState);
     if (normalizedAction === 'status' && hasPendingUserMediaCommand()) {
       return resolve(lastMediaState);
     }
@@ -2234,13 +2239,14 @@ function pollWindowsMediaPowerShell(action = 'status', value = null) {
       args.push('-Position', String(Math.max(0, value)));
     }
 
-    execFile('powershell.exe', args, { timeout: 4000, windowsHide: true }, async (err, stdout) => {
+    execFile('powershell.exe', args, { timeout: 6000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, async (err, stdout) => {
       isPollingMedia = false;
       if (pendingMediaRepoll) {
         pendingMediaRepoll = false;
         scheduleNextMediaPoll(20);
       }
       if (err || !stdout) {
+        mediaScheduler.failed();
         return resolve(lastMediaState);
       }
       // Drop stale passive status poll if a newer control or snapshot completed while this poll was in flight
@@ -2253,6 +2259,10 @@ function pollWindowsMediaPowerShell(action = 'status', value = null) {
       try {
         const line = stdout.trim().split(/\r?\n/).pop();
         const data = JSON.parse(line);
+        if (data.error) {
+          mediaScheduler.failed();
+          return resolve(lastMediaState);
+        }
         const incomingTs = Number(data && data.positionUpdatedAt) || 0;
         if (
           normalizedAction === 'status' &&
@@ -2284,7 +2294,7 @@ function pollWindowsMediaPowerShell(action = 'status', value = null) {
           forceThumbRefreshNextPoll = true;
           scheduleNextMediaPoll(300);
         }
-      } catch {}
+      } catch { mediaScheduler.failed(); }
       resolve(lastMediaState);
     });
   });
@@ -2488,24 +2498,9 @@ function openOrFocusSettingsWindow(tabId = 'home') {
     return;
   }
 
-  const workArea = screen.getPrimaryDisplay().workArea;
-  const islandTopSafeArea = 48;
-  const maxWidth = Math.max(760, workArea.width - 32);
-  const maxHeight = Math.max(540, workArea.height - islandTopSafeArea - 16);
-  const winWidth = Math.min(1180, maxWidth);
-  const winHeight = Math.min(780, maxHeight);
-  const winX = Math.round(workArea.x + (workArea.width - winWidth) / 2);
-  const centeredY = Math.round(workArea.y + (workArea.height - winHeight) / 2);
-  const winY = Math.max(workArea.y + islandTopSafeArea, centeredY);
-
   settingsWindow = new BrowserWindow(
     buildSettingsWindowOptions({
-      width: winWidth,
-      height: winHeight,
-      x: winX,
-      y: winY,
-      minWidth: Math.min(940, maxWidth),
-      minHeight: Math.min(620, maxHeight),
+      ...settingsLayout(screen.getPrimaryDisplay()),
       icon: getAppWindowIcon(),
       preloadPath: path.join(__dirname, 'preload.cjs'),
       devTools: !app.isPackaged,
@@ -2577,6 +2572,17 @@ function createTray() {
   });
   if (!trayDpiListenersAttached) {
     trayDpiListenersAttached = true;
+    let layoutTimer;
+    const refreshLayout = () => {
+      clearTimeout(layoutTimer);
+      layoutTimer = setTimeout(() => {
+        if (!isAppQuitting) alignWindows(screen, mainWindow, settingsWindow, CANVAS_WIDTH);
+      }, 180);
+    };
+    for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
+      screen.on(event, refreshLayout);
+    }
+    powerMonitor.on('resume', refreshLayout);
     screen.on('display-metrics-changed', (_event, _display, changedMetrics) => {
       if (!Array.isArray(changedMetrics) || changedMetrics.includes('scaleFactor')) {
         refreshTrayIcon();
@@ -2600,7 +2606,7 @@ function relaunchBedoCleanly() {
     app.releaseSingleInstanceLock();
   } catch {}
   app.relaunch();
-  app.exit(0);
+  app.quit();
 }
 
 async function applyTrayGpuSelection(patch) {
@@ -3025,15 +3031,10 @@ function requestOverlayFramelessEnforcement() {
 }
 
 function createWindow() {
-  const primaryDisplay = screen.getPrimaryDisplay();
-  const { width: screenWidth } = primaryDisplay.bounds;
-  const x = Math.round((screenWidth - CANVAS_WIDTH) / 2);
-
   mainWindow = new BrowserWindow({
     width: CANVAS_WIDTH,
     height: CANVAS_HEIGHT,
-    x,
-    y: 0,
+    ...islandPosition(screen.getPrimaryDisplay(), CANVAS_WIDTH),
     title: '',
     show: false,
     frame: false,
@@ -3190,6 +3191,11 @@ function registerGlobalShortcuts() {
 
 let systemWatcherProc = null;
 let lastSystemAudioState = { value: null, muted: false, initialized: false };
+function releaseAudioKeys() {
+  lastSystemAudioState = { value: null, muted: false, initialized: false };
+  unifiedOsdState.active = false;
+  syncWindowsOsdSuppressorBackground();
+}
 let lastSystemMicMuted = false;
 let systemWatcherRestartTimer = null;
 let systemWatcherRestartAttempts = 0;
@@ -3211,7 +3217,7 @@ let rawGameDetected = false;
 let gameModeHideTimer = null;
 let gameModePausedBedoVoice = false;
 let agentHistoryPollTimer = null;
-let mediaPollTimeout = null;
+
 let clipboardPollTimer = null;
 
 function isGameOptHudAllowed() {
@@ -3272,34 +3278,22 @@ function scheduleGameModeHide(delayMs = 450) {
   }, delayMs);
 }
 
-function scheduleNextMediaPoll(customDelay) {
-  if ((gameModeActive && userSettings.gameOptPauseBackgroundPolling !== false) || isSystemLockedOrSuspended) return;
-  if (mediaPollTimeout) clearTimeout(mediaPollTimeout);
-
-  let delay = customDelay;
-  if (!delay) {
-    // win-system-watcher.ps1 emits 'media-changed' in-process on play/pause/track changes;
-    // keep calm power-friendly drift intervals even when plugged into AC so CPU cores enter C-states.
-    delay = resolveBackgroundPollIntervals({
-      hasMediaSession: Boolean(lastMediaState && lastMediaState.hasSession),
-      isMediaPlaying: Boolean(lastMediaState && lastMediaState.hasSession && lastMediaState.isPlaying),
-    }).mediaDelayMs;
-  }
-
-  mediaPollTimeout = setTimeout(async () => {
-    try {
-      await pollWindowsMedia('status');
-    } catch {}
-    scheduleNextMediaPoll();
-  }, delay);
-}
+const mediaScheduler = createMediaScheduler({
+  paused: () => isAppQuitting || isSystemLockedOrSuspended ||
+    (gameModeActive && userSettings.gameOptPauseBackgroundPolling !== false),
+  poll: () => pollWindowsMedia('status'),
+  interval: () => resolveBackgroundPollIntervals({
+    hasMediaSession: Boolean(lastMediaState?.hasSession),
+    isMediaPlaying: Boolean(lastMediaState?.hasSession && lastMediaState.isPlaying),
+  }).mediaDelayMs,
+});
+const scheduleNextMediaPoll = mediaScheduler.schedule;
 
 function stopBackgroundPolling() {
   if (agentHistoryPollTimer) clearTimeout(agentHistoryPollTimer);
-  if (mediaPollTimeout) clearTimeout(mediaPollTimeout);
+  mediaScheduler.stop();
   if (clipboardPollTimer) clearInterval(clipboardPollTimer);
   agentHistoryPollTimer = null;
-  mediaPollTimeout = null;
   clipboardPollTimer = null;
 }
 
@@ -3521,7 +3515,8 @@ function finalizeSystemNotification(ev, toastMeta = {}) {
   });
   if (!decision.allow) return;
 
-  if (((userSettings.suppressWindowsBanners && userSettings.windowsNotifications !== false) || modeBannerSuppressionOverride) && ev.appId) {
+  const effective = bannerAvailability.effective(userSettings, modeBannerSuppressionOverride);
+  if (effective.suppressWindowsBanners && effective.windowsNotifications !== false && ev.appId) {
     getWindowsBannerSuppressor()
       .ensureAppSuppressed(ev.appId)
       .then((r) => {
@@ -3683,8 +3678,10 @@ function startSystemWatcher(options = {}) {
     let buffer = '';
     proc.stdout.setEncoding('utf8');
     const watcherStartedAt = Date.now();
+    scheduleNextMediaPoll(500);
     let previousMicMuted;
     proc.stdout.on('data', (chunk) => {
+      if (systemWatcherProc !== proc || isAppQuitting) return;
       systemWatcherRestartAttempts = 0;
       buffer += chunk.toString('utf8');
       const lines = buffer.split(/\r?\n/);
@@ -3694,6 +3691,10 @@ function startSystemWatcher(options = {}) {
         if (!trimmed.startsWith('{')) continue;
         try {
           const ev = JSON.parse(trimmed);
+          if (ev.event === 'notification-access') {
+            if (systemWatcherProc === proc) bannerAvailability.report(ev.ready === true);
+            continue;
+          }
           if (ev.event === 'peek-text') {
             peekWatcher?.handleWatcherLine?.(trimmed);
             continue;
@@ -3789,11 +3790,16 @@ function startSystemWatcher(options = {}) {
           if (!mainWindow || mainWindow.isDestroyed()) continue;
           // Suppress any volume HUD popup during startup grace period (first 4.5 seconds)
           const isStartupGrace = Date.now() - watcherStartedAt < 4500;
-          if (ev.event === 'init-audio') {
+          if (ev.event === 'audio-unavailable') {
+            releaseAudioKeys();
+          } else if (ev.event === 'init-audio') {
             const rawVol = typeof ev.volume === 'number' ? ev.volume : ev.value;
+            if (!Number.isFinite(rawVol) || rawVol < 0) continue;
             const vol = Math.max(0, Math.min(100, Math.round(Number(rawVol) || 0)));
             const muted = Boolean(ev.muted);
+            const firstReading = !lastSystemAudioState.initialized;
             lastSystemAudioState = { value: vol, muted, initialized: true };
+            if (firstReading) syncWindowsOsdSuppressorBackground();
             mainWindow.webContents.send('system-hud', {
               type: 'init-audio',
               value: vol,
@@ -3837,6 +3843,7 @@ function startSystemWatcher(options = {}) {
               pendingFastMediaCommands.delete(seqNum);
             }
             const evAction = String(ev.action || pending?.action || 'status').trim().toLowerCase();
+            if (evAction === 'status' && !pending) continue;
             if (evAction === 'status') {
               isPollingMedia = false;
               if (pendingMediaRepoll) {
@@ -3854,6 +3861,13 @@ function startSystemWatcher(options = {}) {
 
             // Ignore outdated out-of-order responses if a newer control command was already issued
             if (isFreshCommand || isFreshStatus) {
+              if (ev.ok === false) {
+                mediaScheduler.failed();
+                // Never replay a transport command, only read the resulting state.
+                pollWindowsMediaPowerShell('status', null).then(state => pending?.resolve(state));
+                continue;
+              }
+              mediaScheduler.healthy();
               applyMediaSnapshot(ev, evAction)
                 .then(({ state, titleChanged, suppressed, repollDelayMs, shouldForceThumbRepoll }) => {
                   const followup = shouldContinueSkipFollowupPoll({
@@ -3936,8 +3950,10 @@ function startSystemWatcher(options = {}) {
     });
     proc.on('error', () => {
       if (systemWatcherProc === proc) {
+        bannerAvailability.report(false);
         systemWatcherProc = null;
         systemWatcherUnified = false;
+        releaseAudioKeys();
       }
       if (!fellBackToPs && launch.mode === 'native') {
         fellBackToPs = true;
@@ -3947,9 +3963,14 @@ function startSystemWatcher(options = {}) {
       scheduleSystemWatcherRestart();
     });
     proc.on('exit', () => {
-      if (systemWatcherProc === proc) {
-        systemWatcherProc = null;
-        systemWatcherUnified = false;
+      if (systemWatcherProc !== proc) return;
+      bannerAvailability.report(false);
+      systemWatcherProc = null;
+      systemWatcherUnified = false;
+      releaseAudioKeys();
+      if (!isAppQuitting && !isSystemLockedOrSuspended && launch.mode === 'native' && Date.now() - watcherStartedAt < 10000) {
+        startSystemWatcher({ preferPowerShell: true });
+        return;
       }
       scheduleSystemWatcherRestart();
     });
@@ -3957,6 +3978,19 @@ function startSystemWatcher(options = {}) {
     scheduleSystemWatcherRestart();
   }
 }
+
+let restoringBanners = false;
+let restoredBanners = false;
+app.on('before-quit', event => {
+  if (!windowsBannerSuppressor || restoredBanners) return;
+  event.preventDefault();
+  if (restoringBanners) return;
+  restoringBanners = true;
+  bannerAvailability.close().finally(() => {
+    restoredBanners = true;
+    app.quit();
+  });
+});
 
 app.on('will-quit', () => {
   isAppQuitting = true;
@@ -4026,6 +4060,7 @@ function ensureDesktopShortcutOnce() {
   }
 }
 
+const { checkUpdates } = require('./update-channel.cjs');
 let autoUpdaterInstance = null;
 let latestUpdateStatus = { state: 'idle', version: app.getVersion() };
 
@@ -4041,19 +4076,12 @@ function broadcastUpdateStatus(next) {
 
 function setupAutoUpdater() {
   ipcMain.handle('app:get-version', () => app.getVersion());
-  ipcMain.handle('app:check-for-updates', async () => {
-    if (!app.isPackaged || !autoUpdaterInstance) {
-      return { ok: false, status: latestUpdateStatus };
-    }
-    try {
-      await autoUpdaterInstance.checkForUpdates();
-      return { ok: true, status: latestUpdateStatus };
-    } catch (err) {
-      return { ok: false, error: err?.message || String(err), status: latestUpdateStatus };
-    }
-  });
+  ipcMain.handle('app:check-for-updates', () => checkUpdates({
+    store: process.windowsStore, packaged: app.isPackaged, openExternal: url => shell.openExternal(url),
+    updater: autoUpdaterInstance, status: () => latestUpdateStatus,
+  }));
   ipcMain.handle('app:install-update', () => {
-    if (!app.isPackaged || !autoUpdaterInstance) return { ok: false };
+    if (process.windowsStore || !app.isPackaged || !autoUpdaterInstance) return { ok: false };
     try {
       autoUpdaterInstance.quitAndInstall(true, true);
       return { ok: true };
@@ -4165,7 +4193,7 @@ app.whenReady().then(() => {
     }).catch(() => {});
     try {
       const initialBannerStatus = getWindowsBannerSuppressor().getStatusSync();
-      if (userSettings.suppressWindowsBanners || initialBannerStatus.active) {
+      if (bannerAvailability.available === null && initialBannerStatus.active) {
         syncWindowsBannerSuppressorBackground();
       }
     } catch {}
@@ -4250,6 +4278,7 @@ app.whenReady().then(() => {
   let ghelperTaskKnownMissing = false;
   let lastGHelperMissingCheckAt = 0;
   setTimeout(async () => {
+    if (!isGHelperInstalled()) return;
     try {
       const taskStatus = await checkGHelperTaskStatus();
       ghelperTaskKnownMissing = !taskStatus.installed;
@@ -4289,6 +4318,7 @@ app.whenReady().then(() => {
       startSystemWatcher();
     } else if (systemWatcherProc.stdin && !systemWatcherProc.stdin.destroyed) {
       try { systemWatcherProc.stdin.write('refresh-watchers\n'); } catch {}
+      scheduleNextMediaPoll(600);
     }
   };
   powerMonitor.on('suspend', handlePowerPause);
@@ -4299,7 +4329,7 @@ app.whenReady().then(() => {
   // Periodic bridge health check (every 3 min); avoid trimming working set during active use to prevent page-fault stutters
   setInterval(async () => {
     if (isSystemLockedOrSuspended || gameModeActive) return;
-    if (ghelperBridgeClient?.connected) return;
+    if (ghelperBridgeClient?.connected || !isGHelperInstalled()) return;
     // Avoid spawning schtasks.exe repeatedly if the task is not installed (re-check every 10 min).
     if (ghelperTaskKnownMissing && Date.now() - lastGHelperMissingCheckAt < 600000) return;
     try {
@@ -4371,7 +4401,7 @@ ipcMain.handle('get-ghelper-bridge-status', async () => {
 });
 
 ipcMain.handle('get-windows-banner-status', async () => {
-  return getWindowsBannerSuppressor().getStatus();
+  return bannerStatus();
 });
 
 ipcMain.handle('get-windows-osd-status', async () => {
@@ -4383,7 +4413,7 @@ ipcMain.handle('set-windows-osd-suppression', async (_event, enabled) => {
   const wantEnabled = Boolean(enabled);
   saveSettingsToDisk({ suppressWindowsOsd: wantEnabled }, { skipBannerSync: true });
   const res = await syncWindowsOsdSuppressorBackground();
-  const status = getWindowsOsdSuppressor().getStatusSync();
+  const status = isUnifiedHelperRunning() ? unifiedOsdState : getWindowsOsdSuppressor().getStatusSync();
   return { ...status, ok: res?.ok !== false, error: status.error || res?.error || '' };
 });
 
@@ -4392,7 +4422,7 @@ ipcMain.handle('set-windows-banner-suppression', async (_event, enabled, opts) =
   if (opts?.transient) {
     modeBannerSuppressionOverride = wantEnabled;
     const res = await syncWindowsBannerSuppressorBackground();
-    const status = getWindowsBannerSuppressor().getStatusSync();
+    const status = bannerStatus();
     return { ...status, ok: res?.ok !== false, error: res?.error || '' };
   }
   const patch = wantEnabled
@@ -4400,7 +4430,7 @@ ipcMain.handle('set-windows-banner-suppression', async (_event, enabled, opts) =
     : { suppressWindowsBanners: false };
   saveSettingsToDisk(patch, { skipBannerSync: true });
   const res = await syncWindowsBannerSuppressorBackground();
-  const status = getWindowsBannerSuppressor().getStatusSync();
+  const status = bannerStatus();
   return { ...status, ok: res?.ok !== false, error: res?.error || '' };
 });
 
@@ -4600,48 +4630,7 @@ ipcMain.handle('launch-music-service', async (_event, service) => {
   const appData = process.env.APPDATA || '';
   const localAppData = process.env.LOCALAPPDATA || '';
 
-  if (service === 'spotify') {
-    const candidatePaths = [
-      path.join(appData, 'Spotify', 'Spotify.exe'),
-      path.join(localAppData, 'Microsoft', 'WindowsApps', 'Spotify.exe'),
-      path.join(localAppData, 'Spotify', 'Spotify.exe'),
-      path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Spotify.lnk'),
-    ];
-    for (const p of candidatePaths) {
-      if (p && fs.existsSync(p)) {
-        try {
-          const err = await shell.openPath(p);
-          if (!err) return { launched: 'app', service: 'spotify' };
-        } catch {}
-      }
-    }
-
-    // Check if Spotify URI handler actually has a valid shell\open\command or Store package
-    const hasUriHandler = await new Promise((resolve) => {
-      execFile(
-        'powershell.exe',
-        [
-          '-WindowStyle',
-          'Hidden',
-          '-NoProfile',
-          '-Command',
-          '$cmd = (Get-ItemProperty "HKCU:\\Software\\Classes\\spotify\\shell\\open\\command" -ErrorAction SilentlyContinue)."(default)"; if (-not $cmd) { $cmd = (Get-ItemProperty "HKLM:\\Software\\Classes\\spotify\\shell\\open\\command" -ErrorAction SilentlyContinue)."(default)" }; if ($cmd -or (Get-AppxPackage -Name "*Spotify*" -ErrorAction SilentlyContinue)) { Write-Output "INSTALLED" } else { Write-Output "NONE" }',
-        ],
-        { windowsHide: true, timeout: 2500 },
-        (_err, stdout) => resolve((stdout || '').includes('INSTALLED'))
-      );
-    });
-
-    if (hasUriHandler) {
-      try {
-        await shell.openExternal('spotify:');
-        return { launched: 'app', service: 'spotify' };
-      } catch {}
-    }
-
-    await shell.openExternal('https://open.spotify.com');
-    return { launched: 'web', service: 'spotify' };
-  }
+  if (service === 'spotify') return launchSpotify({ app, shell, resolveScriptPath, getUwpStartApps });
 
   if (service === 'ytmusic') {
     const candidatePaths = [
@@ -4654,8 +4643,9 @@ ipcMain.handle('launch-music-service', async (_event, service) => {
     ];
     for (const p of candidatePaths) {
       if (p && fs.existsSync(p)) {
-        await shell.openPath(p);
-        return { launched: 'app', service: 'ytmusic' };
+        try {
+          if (!(await shell.openPath(p))) return { launched: 'app', service: 'ytmusic' };
+        } catch {}
       }
     }
     await shell.openExternal('https://music.youtube.com');
@@ -4865,7 +4855,11 @@ ipcMain.handle('open-app', async (_event, target = {}) => {
     if (typeof url !== 'string') return false;
     const parsed = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
     if (!['https:', 'http:'].includes(parsed.protocol)) return false;
-    await shell.openExternal(parsed.toString());
+    if (isSpotifyHome(parsed)) {
+      await launchSpotify({ app, shell, resolveScriptPath, getUwpStartApps });
+    } else {
+      await shell.openExternal(parsed.toString());
+    }
     return true;
   } catch {
     return false;

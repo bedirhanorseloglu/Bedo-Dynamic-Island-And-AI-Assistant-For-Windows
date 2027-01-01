@@ -9,6 +9,15 @@ export function resolveUpdateTilePresentation({
   const isTr = langCode === 'tr';
   const state = updateState?.state || 'idle';
 
+  if (state === 'store' || state === 'error') {
+    return {
+      statusClass: '',
+      iconKind: 'refresh',
+      spinning: false,
+      label: state === 'store' ? 'Microsoft Store' : (isTr ? 'Tekrar dene' : 'Retry'),
+    };
+  }
+
   if (state === 'downloaded') {
     const version = updateState?.version || '';
     return {

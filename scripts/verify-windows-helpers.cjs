@@ -24,7 +24,7 @@ function verifyFiles(dir, names) {
   if (missing.length) throw new Error(`Missing or empty files in ${dir}: ${missing.join(', ')}`);
 }
 
-module.exports = function verifyWindowsHelpers({ appOutDir, electronPlatformName }) {
+module.exports = function verifyWindowsHelpers({ appOutDir, electronPlatformName, packager }) {
   if (electronPlatformName !== 'win32') return;
   const resources = path.join(appOutDir, 'resources');
   // Native processes cannot use Electron's virtual ASAR paths.
@@ -33,5 +33,7 @@ module.exports = function verifyWindowsHelpers({ appOutDir, electronPlatformName
     'bedo_bridge.pyc', 'bridge_ui.pyc', 'main.pyc', 'operator/runner.pyc',
     'core/prompt.txt', 'requirements.txt',
   ]);
+  // Authenticode changes unpacked executables after this hook.
+  if (packager) require('./store-release.cjs').verifyStage(resources, packager.appInfo.version);
 };
 module.exports.windowsAssets = windowsAssets;
