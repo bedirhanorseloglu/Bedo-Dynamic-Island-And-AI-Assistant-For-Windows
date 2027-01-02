@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { X } from 'lucide-react';
+import NotificationControls from './notifications/NotificationControls';
 import NotificationText from '../NotificationText';
 import { toastExitMotion, toastSlotMotion } from '../notifications/toastMotion.mjs';
 import './notifications/toast-motion.css';
@@ -26,9 +26,6 @@ export default function NotifToastContent({
       presentation.subtitle !== presentation.title &&
       presentation.subtitle !== presentation.app
   );
-
-  const showControls = Boolean(trailingNode || stackCount > 1 || onDismiss);
-  const previewIcons = Array.isArray(trailingPreviewNodes) ? trailingPreviewNodes.slice(0, 2) : [];
 
   const reducedMotion = useReducedMotion();
 
@@ -59,64 +56,16 @@ export default function NotifToastContent({
         </motion.div>
       </AnimatePresence>
 
-      {showControls && (
-        <div className="notif-front-controls">
-          {trailingNode}
-          {stackCount > 1 && (
-            <button
-              type="button"
-              className="notif-trailing-peek-pill"
-              title={cycleLabel}
-              aria-label={cycleLabel}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onCycleStack?.();
-              }}
-            >
-              {previewIcons.length > 0 && (
-                <span className="notif-mini-icon-cluster" aria-hidden="true">
-                  {previewIcons.map((iconNode, idx) => (
-                    <span
-                      key={idx}
-                      className="notif-mini-app-icon"
-                      style={{ zIndex: previewIcons.length - idx }}
-                    >
-                      {iconNode}
-                    </span>
-                  ))}
-                </span>
-              )}
-              <span key={stackCount} className="notif-peek-count">+{stackCount - 1}</span>
-            </button>
-          )}
-          {onDismiss && (
-            <button
-              type="button"
-              className="notif-dismiss-orb"
-              aria-label={dismissLabel}
-              title={dismissLabel}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss();
-              }}
-            >
-              <X size={12} strokeWidth={2.4} />
-            </button>
-          )}
-        </div>
-      )}
+      <NotificationControls
+        count={stackCount}
+        icons={trailingPreviewNodes ?? []}
+        cycleLabel={cycleLabel}
+        dismissLabel={dismissLabel}
+        onCycle={onCycleStack}
+        onDismiss={onDismiss}
+      >
+        {trailingNode}
+      </NotificationControls>
 
       <div className="notif-toast-countdown-track" aria-hidden="true">
         <div key={notifKey} className="notif-toast-countdown-bar" />

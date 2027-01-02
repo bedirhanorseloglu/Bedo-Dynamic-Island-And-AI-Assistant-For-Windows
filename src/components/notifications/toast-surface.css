@@ -1,6 +1,7 @@
 .layer-notif-toast .notif-toast-hero .is-app-avatar:not(.is-call-avatar) {
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
 }
 
 .layer-notif-toast .notif-toast-hero .is-app-avatar:not(.is-call-avatar) > svg {

@@ -7,11 +7,28 @@ import {
   computeDockPillAvailableWidth,
   computeDockPillWidth,
   computeDockTabsWorstCaseWidth,
+  dockSlotWidth,
   computeMaxDockShortcuts,
   resolveDockShortcutsLayout,
 } from '../src/dock/dockShortcutsPolicy.mjs';
 
 const makeApps = (count) => Array.from({ length: count }, (_, i) => ({ id: `app_${i}`, name: `App ${i}` }));
+
+test('extra dock spacing respects every capacity boundary and stays stable at the limit', () => {
+  for (let width = 36; width <= 260; width++) {
+    const capacity = computeMaxDockShortcuts({ availableWidth: width });
+    for (let count = 0; count <= capacity; count++) {
+      const { visibleShortcuts, showAddButton } = resolveDockShortcutsLayout({ shortcuts: makeApps(count), availableWidth: width });
+      const buttons = visibleShortcuts.length + Number(showAddButton);
+      const slot = dockSlotWidth(width, buttons);
+      assert.ok(slot >= 22 && slot <= 26);
+      assert.ok(buttons * slot + DOCK_LAYOUT_METRICS.pillChromeWidth <= width);
+    }
+  }
+  assert.equal(dockSlotWidth(205, 7), 26);
+  assert.equal(dockSlotWidth(205, 8), 23);
+  assert.equal(dockSlotWidth(205, 0), 22);
+});
 
 test('computeDockTabsWorstCaseWidth matches standard 9-tab dock geometry and handles edge cases', () => {
   assert.equal(computeDockTabsWorstCaseWidth(), 364);

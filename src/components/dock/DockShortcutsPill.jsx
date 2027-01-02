@@ -5,6 +5,7 @@ import {
   DOCK_LAYOUT_METRICS,
   computeDockPillAvailableWidth,
   computeDockTabsWorstCaseWidth,
+  dockSlotWidth,
   resolveDockShortcutsLayout,
 } from '../../dock/dockShortcutsPolicy.mjs';
 import './dock-shortcuts.css';
@@ -74,6 +75,7 @@ export default function DockShortcutsPill({
     [shortcuts, availableWidth]
   );
 
+  const slot = dockSlotWidth(availableWidth, visibleShortcuts.length + Number(showAddButton));
   const pillClassName = [
     'dock-shortcuts-pill',
     draggingShortcutId ? 'is-reordering' : '',
@@ -84,7 +86,7 @@ export default function DockShortcutsPill({
 
   return (
     <div className={pillClassName} style={{
-      '--dock-slot': `${DOCK_LAYOUT_METRICS.iconSlotWidth}px`,
+      '--dock-slot': `${slot}px`,
       '--dock-inset': `${DOCK_LAYOUT_METRICS.pillChromeWidth / 2 - 1}px`,
     }}>
       {visibleShortcuts.map((sc, index) => (
@@ -171,13 +173,13 @@ export default function DockShortcutsPill({
           }}
         >
           <span className="dock-shortcut-icon" aria-hidden="true">
-            <RealAppIcon sc={sc} size={16} />
+            <RealAppIcon sc={sc} size={slot >= 24 ? 16 : 15} />
           </span>
         </button>
       ))}
       {showAddButton && (
         <button type="button" className="shortcut-plus-btn" aria-label={addTooltip} onClick={onAddShortcut}>
-          <Plus size={13} strokeWidth={2.1} aria-hidden="true" />
+          <Plus size={12} strokeWidth={2} aria-hidden="true" />
         </button>
       )}
     </div>

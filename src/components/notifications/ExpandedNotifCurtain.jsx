@@ -1,9 +1,10 @@
 import React, { useRef } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
-import { X } from 'lucide-react';
+import NotificationControls from './NotificationControls';
 import './notification-stack.css';
 import './curtain-motion.css';
 import { curtainMotion } from '../../notifications/curtainMotion.mjs';
+import { curtainCardPose, curtainLayout } from '../../notifications/curtainLayout.mjs';
 
 const DECK_SPRING = {
   type: 'spring',
@@ -12,8 +13,6 @@ const DECK_SPRING = {
   mass: 0.9,
 };
 
-const DECK_CARD_HEIGHT = 50;
-const DECK_CARD_STRIDE = 56; // 50px card + 6px gap
 function DeckCard({
   item,
   index,
@@ -42,21 +41,7 @@ function DeckCard({
   const rawSub = String(presentation.subtitle || item.body || '').trim();
   const hasSub = Boolean(rawSub && rawSub !== title && rawSub !== presentation.app);
 
-  const restingPoses = [
-    { y: 0, scale: 1, opacity: 1, filter: 'brightness(1)', zIndex: 30 },
-    { y: 11, scale: 0.945, opacity: 0.88, filter: 'brightness(0.74)', zIndex: 20 },
-    { y: 20, scale: 0.89, opacity: 0.64, filter: 'brightness(0.56)', zIndex: 10 },
-  ];
-
-  const targetPose = isPaused
-    ? {
-        y: index * DECK_CARD_STRIDE,
-        scale: 1,
-        opacity: 1,
-        filter: 'brightness(1)',
-        zIndex: 30 - index * 10,
-      }
-    : restingPoses[index] || restingPoses[2];
+  const targetPose = curtainCardPose(index, isPaused);
 
   const canDrag = isDeckPresent && (isFront || isPaused);
 
@@ -78,7 +63,6 @@ function DeckCard({
         opacity: targetPose.opacity,
         y: targetPose.y,
         scale: targetPose.scale,
-        filter: targetPose.filter,
       }}
       exit={reduced ? { opacity: 0 } : {
         opacity: 0, x: 22, scale: .98, transition: { duration: .16, ease: 'easeOut' },
@@ -109,6 +93,7 @@ function DeckCard({
         onOpenNotification?.(item);
       }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();
@@ -130,65 +115,18 @@ function DeckCard({
           )}
         </div>
 
-        <div className="notif-front-controls">
-          {isFront && totalCount > 1 && (
-            <button
-              type="button"
-              className="notif-trailing-peek-pill"
-              title={t('notif.stackCycleTitle')}
-              aria-label={t('notif.stackCycleTitle')}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onCycleStack?.(1);
-              }}
-            >
-              {renderMiniIcon && trailingItems.length > 0 && (
-                <span className="notif-mini-icon-cluster" aria-hidden="true">
-                  {trailingItems.map((trailItem, tIdx) => {
-                    const trailAccent = resolveBrand(trailItem, trailItem?.logoAccent);
-                    return (
-                      <span
-                        key={trailItem.id || `mini-${tIdx}`}
-                        className="notif-mini-app-icon"
-                        style={{ zIndex: trailingItems.length - tIdx }}
-                      >
-                        {renderMiniIcon(trailItem, trailAccent)}
-                      </span>
-                    );
-                  })}
-                </span>
-              )}
-              <span key={totalCount} className="notif-peek-count">+{totalCount - 1}</span>
-            </button>
-          )}
-
-          {(isFront || isPaused) && (
-            <button
-              type="button"
-              className="notif-dismiss-orb"
-              aria-label={t('notif.dismissAria')}
-              title={t('notif.dismissAria')}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDismissNotification?.(item.id);
-              }}
-            >
-              <X size={12} strokeWidth={2.4} />
-            </button>
-          )}
-        </div>
+        <NotificationControls
+          count={isFront ? totalCount : 1}
+          icons={isFront && renderMiniIcon ? trailingItems.map(trail => (
+            <React.Fragment key={trail.id}>
+              {renderMiniIcon(trail, resolveBrand(trail, trail.logoAccent))}
+            </React.Fragment>
+          )) : []}
+          cycleLabel={t('notif.stackCycleTitle')}
+          dismissLabel={t('notif.dismissAria')}
+          onCycle={() => onCycleStack?.(1)}
+          onDismiss={isFront || isPaused ? () => onDismissNotification?.(item.id) : null}
+        />
       </div>
 
       {isFront && (
@@ -213,6 +151,7 @@ function DeckCard({
 
 function DeckInner({
   visibleCards,
+  footerY,
   itemsCount,
   trailingItems,
   overflowCount,
@@ -262,9 +201,9 @@ function DeckInner({
         <motion.div
           key="expanded-deck-overflow"
           className="expanded-notif-overflow-wrap"
-          initial={{ opacity: 0, y: visibleCards.length * DECK_CARD_STRIDE - (reduced ? 0 : 8) }}
-          animate={{ opacity: 1, y: visibleCards.length * DECK_CARD_STRIDE }}
-          exit={{ opacity: 0, y: visibleCards.length * DECK_CARD_STRIDE - (reduced ? 0 : 8) }}
+          initial={{ opacity: 0, y: footerY - (reduced ? 0 : 8) }}
+          animate={{ opacity: 1, y: footerY }}
+          exit={{ opacity: 0, y: footerY - (reduced ? 0 : 8) }}
           transition={reduced ? { duration: .1 } : DECK_SPRING}
         >
           <button
@@ -303,16 +242,11 @@ export default function ExpandedNotifCurtain({
 }) {
   const reduced = useReducedMotion();
   const hasContent = visible && items.length > 0;
-  const visibleCards = hasContent ? items.slice(0, 3) : [];
-  const trailingItems = hasContent ? items.slice(1, 3) : [];
-  const overflowCount = hasContent ? Math.max(0, items.length - 3) : 0;
+  const layout = curtainLayout(hasContent ? items.length : 0, isPaused);
+  const visibleCards = items.slice(0, layout.visible);
+  const trailingItems = visibleCards.slice(1);
 
   const frontAccent = hasContent ? resolveBrand(visibleCards[0], visibleCards[0]?.logoAccent) : null;
-  const deckHeight = hasContent
-    ? isPaused
-      ? visibleCards.length * DECK_CARD_STRIDE - 6 + (overflowCount > 0 ? 32 : 0)
-      : DECK_CARD_HEIGHT + Math.max(0, visibleCards.length - 1) * 11
-    : DECK_CARD_HEIGHT;
 
   return (
     <div
@@ -338,14 +272,15 @@ export default function ExpandedNotifCurtain({
             style={{
               '--curtain-accent-rgb': frontAccent?.rgb || '110, 142, 185',
             }}
-            {...curtainMotion(deckHeight, reduced)}
+            {...curtainMotion(layout.height, reduced)}
           >
             <div className="expanded-notif-bedo-tether" aria-hidden="true" />
             <DeckInner
               visibleCards={visibleCards}
               itemsCount={items.length}
               trailingItems={trailingItems}
-              overflowCount={overflowCount}
+              overflowCount={layout.overflow}
+              footerY={layout.footerY}
               stayMs={stayMs}
               isPaused={isPaused}
               langCode={langCode}

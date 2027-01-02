@@ -219,7 +219,7 @@ export default {
   'notif.clearAll': 'Tümünü temizle',
   'notif.markAllRead': 'Tümünü okundu say',
   'notif.dismissAria': 'Bildirimi kapat',
-  'notif.moreInStack': '+{count} bildirim daha · Tümünü gör',
+  'notif.moreInStack': 'Tümünü gör (+{count})',
   'notif.stackCycleTitle': 'Diğer bildirimlere geç',
   'notif.clearStackAria': 'Tüm aktif bildirimleri kapat',
 

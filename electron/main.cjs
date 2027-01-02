@@ -1477,7 +1477,7 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
   }
   syncGameModeState();
   syncPeekWatcherState();
-  if (normalizeLanguage(userSettings.language) !== prevLang && tray) {
+  if (tray && (normalizeLanguage(userSettings.language) !== prevLang || Object.hasOwn(nextSettings || {}, 'globalShortcutsEnabled'))) {
     buildTrayContextMenu();
   }
   const startupMenuItem = trayContextMenu?.getMenuItemById('start-with-windows');
@@ -2648,97 +2648,31 @@ async function applyTrayGpuSelection(patch) {
 
 function buildTrayContextMenu() {
   if (!tray) return;
-  const lang = userSettings.language;
-  const currentGpuPref = normalizeGpuPreference(userSettings.gpuPreference);
-  const currentSafeGraphics = normalizeSafeGraphics(userSettings.safeGraphics);
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: 'Bedo',
-      enabled: false,
+  const { trayMenuTemplate } = require('./tray-menu.cjs');
+  const image = nativeImage.createFromPath(path.join(__dirname, 'tray-icon.png'));
+  const contextMenu = Menu.buildFromTemplate(trayMenuTemplate({
+    language: userSettings.language,
+    version: app.getVersion(),
+    icon: image.isEmpty() ? undefined : image.resize({ width: 16, height: 16 }),
+    startup: userSettings.startWithWindows !== false,
+    shortcuts: userSettings.globalShortcutsEnabled !== false,
+    gpu: normalizeGpuPreference(userSettings.gpuPreference),
+    safe: normalizeSafeGraphics(userSettings.safeGraphics),
+  }, {
+    expand: () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      showIslandWindow();
+      mainWindow.webContents.send('notch-hover-change', true);
     },
-    { type: 'separator' },
-    {
-      label: trMain(lang, 'trayOpenIsland'),
-      accelerator: 'Alt+CommandOrControl+T',
-      click: () => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        showIslandWindow();
-        mainWindow.webContents.send('notch-hover-change', true);
-      },
+    collapse: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('notch-hover-change', false);
     },
-    {
-      label: trMain(lang, 'trayTuckIsland'),
-      accelerator: 'Alt+CommandOrControl+H',
-      click: () => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        mainWindow.webContents.send('notch-hover-change', false);
-      },
-    },
-    {
-      label: trMain(lang, 'traySettings'),
-      click: () => openOrFocusSettingsWindow('home'),
-    },
-    {
-      label: trMain(lang, 'traySetup'),
-      click: () => openOrFocusSettingsWindow('connections'),
-    },
-    { type: 'separator' },
-    {
-      label: trMain(lang, 'trayStartWithWindows'),
-      id: 'start-with-windows',
-      type: 'checkbox',
-      checked: userSettings.startWithWindows !== false,
-      click: (item) => {
-        saveSettingsToDisk({ startWithWindows: item.checked });
-      },
-    },
-    {
-      label: trMain(lang, 'traySafeGraphics'),
-      type: 'checkbox',
-      checked: currentSafeGraphics,
-      click: (item) => {
-        applyTrayGpuSelection({ safeGraphics: Boolean(item.checked) });
-      },
-    },
-    {
-      label: trMain(lang, 'trayGraphicsCard'),
-      submenu: [
-        {
-          label: trMain(lang, 'trayGpuDefault'),
-          type: 'radio',
-          checked: currentGpuPref === 'default',
-          click: () => {
-            if (currentGpuPref !== 'default') applyTrayGpuSelection({ gpuPreference: 'default' });
-          },
-        },
-        {
-          label: trMain(lang, 'trayGpuDiscrete'),
-          type: 'radio',
-          checked: currentGpuPref === 'discrete',
-          click: () => {
-            if (currentGpuPref !== 'discrete') applyTrayGpuSelection({ gpuPreference: 'discrete' });
-          },
-        },
-        {
-          label: trMain(lang, 'trayGpuIntegrated'),
-          type: 'radio',
-          checked: currentGpuPref === 'integrated',
-          click: () => {
-            if (currentGpuPref !== 'integrated') applyTrayGpuSelection({ gpuPreference: 'integrated' });
-          },
-        },
-      ],
-    },
-    { type: 'separator' },
-    {
-      label: trMain(lang, 'trayRestart'),
-      click: () => relaunchBedoCleanly(),
-    },
-    {
-      label: trMain(lang, 'trayQuit'),
-      click: () => app.quit(),
-    },
-  ]);
+    settings: tab => openOrFocusSettingsWindow(tab),
+    startup: startWithWindows => saveSettingsToDisk({ startWithWindows }),
+    graphics: applyTrayGpuSelection,
+    restart: relaunchBedoCleanly,
+    quit: () => app.quit(),
+  }));
   trayContextMenu = contextMenu;
   tray.setContextMenu(contextMenu);
 }

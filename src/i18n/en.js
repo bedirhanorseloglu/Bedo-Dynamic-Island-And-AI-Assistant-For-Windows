@@ -219,7 +219,7 @@ export default {
   'notif.clearAll': 'Clear all',
   'notif.markAllRead': 'Mark all read',
   'notif.dismissAria': 'Dismiss notification',
-  'notif.moreInStack': '+{count} more · View all',
+  'notif.moreInStack': 'View all (+{count})',
   'notif.stackCycleTitle': 'Cycle notifications',
   'notif.clearStackAria': 'Dismiss all active notifications',
 

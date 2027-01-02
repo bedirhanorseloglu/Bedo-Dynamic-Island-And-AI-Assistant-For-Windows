@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { toastExitMotion } from '../../notifications/toastMotion.mjs';
-import { X } from 'lucide-react';
+import { NotificationDismiss } from './NotificationControls';
 import {
   STACK_CARD_GAP,
   STACK_CARD_HEIGHT,
@@ -99,24 +99,10 @@ function DepthCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        className="notif-dismiss-orb"
-        aria-label={t('notif.dismissAria')}
-        title={t('notif.dismissAria')}
-        onPointerDown={(event) => event.stopPropagation()}
-        onMouseDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onDismissNotification?.(item.id);
-        }}
-      >
-        <X size={12} strokeWidth={2.4} />
-      </button>
+      <NotificationDismiss
+        label={t('notif.dismissAria')}
+        onPress={() => onDismissNotification?.(item.id)}
+      />
     </motion.div>
   );
 }

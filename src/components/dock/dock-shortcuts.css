@@ -1,6 +1,7 @@
 .dock-divider {
   width: 1px;
-  height: 16px;
+  height: 19px;
+  mask-image: linear-gradient(transparent, black 24% 76%, transparent);
   border-radius: 999px;
   flex-shrink: 0;
 }
@@ -8,31 +9,21 @@
 .dock-shortcuts-pill {
   --dock-ink: 255, 255, 255;
   --dock-label: rgba(20, 23, 30, .97);
-  --dock-accent: var(--music-accent-rgb, 139, 174, 223);
   display: flex;
   align-items: center;
   flex: none;
   box-sizing: border-box;
-  height: 30px;
+  height: 32px;
+  position: relative;
+  isolation: isolate;
   padding-inline: var(--dock-inset);
   color: rgb(var(--dock-ink));
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, .15);
-  background:
-    linear-gradient(175deg, #ffffff19, transparent 50%),
-    radial-gradient(ellipse 80% 110% at 50% 130%, rgba(var(--dock-accent), .22), transparent),
-    rgba(19, 23, 31, .48);
-  box-shadow: inset 0 1px #ffffff1a, inset 0 -1px #0002, 0 3px 9px #0002;
-  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid transparent;
 }
 
 :root[data-theme="light"] .dock-shortcuts-pill {
   --dock-ink: 25, 36, 53;
   --dock-label: rgba(250, 252, 255, .98);
-  --dock-accent: var(--island-light-ambient-rgb, 66, 126, 232);
-  border-color: #ffffffa8;
-  background: linear-gradient(175deg, #ffffffb8, #ffffff52), rgba(var(--dock-accent), .09);
-  box-shadow: inset 0 1px #fffc, 0 0 0 .5px #0f172a16, 0 3px 9px #0f172a0d;
 }
 
 .dock-shortcuts-pill > button {
@@ -40,7 +31,7 @@
   display: grid;
   place-items: center;
   flex: 0 0 var(--dock-slot);
-  height: 24px;
+  height: 28px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -57,36 +48,49 @@
   outline-offset: 0;
 }
 
+.dock-shortcuts-pill > button::before {
+  content: '';
+  position: absolute;
+  width: min(calc(100% - 2px), 23px);
+  height: min(calc(var(--dock-slot) - 2px), 23px);
+  border-radius: 7px;
+  background: rgba(var(--dock-ink), .12);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dock-shortcuts-pill:not(.is-reordering) > button:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+
 .dock-shortcut-icon {
   display: grid;
   place-items: center;
   pointer-events: none;
-  filter: drop-shadow(0 1px 1px #0003);
+  filter: drop-shadow(0 1px 1px #0004);
+  transform-origin: bottom center;
 }
 
 .dock-shortcut-icon img {
   border-radius: 4px;
 }
 
-.shortcut-plus-btn::before {
-  content: '';
-  position: absolute;
-  inset: 3px 2px;
+.dock-shortcuts-pill > .shortcut-plus-btn::before {
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: rgba(var(--dock-ink), .1);
-  box-shadow: inset 0 0 0 1px rgba(var(--dock-ink), .09);
+  opacity: 1;
+  background: rgba(var(--dock-ink), .08);
+  box-shadow: inset 0 0 0 1px rgba(var(--dock-ink), .24);
 }
 
 .shortcut-plus-btn svg {
-  opacity: .84;
+  position: relative;
+  color: rgba(var(--dock-ink), .82);
 }
 
-.dock-shortcuts-pill:not(.is-reordering) > button:is(:hover, :focus-visible) .dock-shortcut-icon {
-  transform: translateY(-2px) scale(1.14);
-}
-
-.shortcut-plus-btn:is(:hover, :focus-visible)::before {
-  background: rgba(var(--dock-ink), .2);
+.dock-shortcuts-pill > .shortcut-plus-btn:is(:hover, :focus-visible)::before {
+  background: rgba(var(--dock-ink), .19);
 }
 
 .dock-shortcuts-pill:not(.is-reordering) > button:active > :is(span, svg) {
@@ -97,7 +101,8 @@
 .dock-shortcuts-pill > button::after {
   content: attr(aria-label);
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 9px);
+  z-index: 2;
   right: 50%;
   translate: min(50%, calc((var(--slots-after, 0) + .5) * var(--dock-slot) + var(--dock-inset))) 0;
   width: max-content;
@@ -105,10 +110,10 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  padding: 5px 9px;
-  border-radius: 8px;
+  padding: 5px 10px;
+  border-radius: 9px;
   font: 550 11.5px/1.3 var(--font-family-ui, sans-serif);
-  background: var(--dock-label);
+  background: linear-gradient(172deg, #ffffff0f, transparent), var(--dock-label);
   border: 1px solid rgba(var(--dock-ink), .12);
   box-shadow: 0 4px 12px #0002;
   pointer-events: none;
@@ -119,7 +124,6 @@
 .dock-shortcuts-pill:not(.is-reordering) > button:is(:hover, :focus-visible)::after {
   visibility: visible;
   opacity: 1;
-  transition-delay: 160ms;
 }
 
 .dock-shortcuts-pill.is-reordering .shortcut-brand-btn:not(.is-dragging) {
@@ -132,17 +136,43 @@
   z-index: 1;
 }
 
-.is-dragging .dock-shortcut-icon {
-  transform: translateY(-3px) scale(1.18);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .dock-shortcut-icon, .shortcut-plus-btn svg, .shortcut-plus-btn::before {
-    transition: transform 180ms cubic-bezier(.22, 1, .36, 1), background-color 160ms ease;
+  .dock-shortcut-icon, .shortcut-plus-btn svg, .dock-shortcuts-pill > button::before {
+    transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
+  }
+
+  .dock-shortcuts-pill:not(.is-reordering) > .shortcut-brand-btn:is(:hover, :focus-visible):not(:active) .dock-shortcut-icon {
+    transform: translateY(-1px) scale(1.15);
+  }
+
+  .dock-shortcuts-pill:not(.is-reordering) > .shortcut-brand-btn:is(:hover, :focus-visible)::before {
+    transform: translateY(-2px) scale(1.04);
+  }
+
+  .dock-shortcuts-pill:not(.is-reordering) > .shortcut-brand-btn:has(+ .shortcut-brand-btn:hover) .dock-shortcut-icon {
+    transform: translate(-1.5px, -1px) scale(1.05);
+  }
+
+  .dock-shortcuts-pill:not(.is-reordering) > .shortcut-brand-btn:hover + .shortcut-brand-btn .dock-shortcut-icon {
+    transform: translate(1.5px, -1px) scale(1.05);
+  }
+
+  .dock-shortcuts-pill > .shortcut-plus-btn:is(:hover, :focus-visible)::before {
+    transform: scale(1.1);
+  }
+
+  .dock-shortcuts-pill .is-dragging .dock-shortcut-icon {
+    transform: translateY(-4px) scale(1.18);
   }
 
   .dock-shortcuts-pill > button::after {
-    transition: opacity 110ms ease, visibility 0s;
+    transform: translateY(3px);
+    transition: opacity 100ms ease, transform 160ms ease;
+  }
+
+  .dock-shortcuts-pill:not(.is-reordering) > button:is(:hover, :focus-visible)::after {
+    transition-delay: 160ms;
+    transform: translateY(0);
   }
 }
 

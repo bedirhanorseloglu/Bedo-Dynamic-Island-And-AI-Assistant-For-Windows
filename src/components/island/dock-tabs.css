@@ -34,8 +34,29 @@
   .dock-tabs .dock-tab-label {
     animation: dock-label-in 165ms ease-out 55ms backwards;
   }
-  .dock-tab-btn > svg { transition: scale 140ms ease-out; }
-  .dock-tab-btn:active > svg { scale: .9; }
+  /* DockTabs animates transform separately when the selected tab changes. */
+  .dock-tab-btn > svg {
+    transform-origin: center bottom;
+    transition: translate 220ms cubic-bezier(.22, 1, .36, 1),
+                scale 220ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .dock-tab-btn:has(+ .dock-tab-btn:hover) > svg {
+    translate: -1.5px -1px;
+    scale: 1.05;
+  }
+
+  .dock-tab-btn:hover + .dock-tab-btn > svg {
+    translate: 1.5px -1px;
+    scale: 1.05;
+  }
+
+  .dock-tab-btn:is(:hover, :focus-visible):not(:active) > svg {
+    translate: 0 -1px;
+    scale: 1.15;
+  }
+
+  .dock-tab-btn:active > svg { scale: .92; }
 }
 
 @keyframes dock-label-in {

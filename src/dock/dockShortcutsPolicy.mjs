@@ -71,6 +71,15 @@ export function computeMaxDockShortcuts({
 
 export const MAX_DOCK_SHORTCUTS = computeMaxDockShortcuts();
 
+// Reserve capacity at the minimum pitch, then share spare space between
+// visible buttons. Replacing the plus with the last app keeps the same pitch.
+export function dockSlotWidth(availableWidth, buttonCount) {
+  const { iconSlotWidth, pillChromeWidth } = DOCK_LAYOUT_METRICS;
+  if (!Number.isFinite(availableWidth) || buttonCount < 1) return iconSlotWidth;
+  const pitch = Math.floor((availableWidth - pillChromeWidth) / buttonCount);
+  return Math.max(iconSlotWidth, Math.min(26, pitch));
+}
+
 export function resolveDockShortcutsLayout({
   shortcuts = [],
   availableWidth,

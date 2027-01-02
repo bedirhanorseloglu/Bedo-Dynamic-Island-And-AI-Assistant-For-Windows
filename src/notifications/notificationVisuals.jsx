@@ -174,7 +174,7 @@ export function resolveNotificationPresentation(banner, lang = 'tr') {
   const kind = call ? (videoCall || banner?.callKind === 'video' ? 'video' : 'audio') : chatApp ? 'message' : 'notification';
   const titleText = hasPerson ? sender : title;
   const subtitle = call
-    ? `${kind === 'video' ? (lang === 'tr' ? 'Görüntülü arama' : 'Video call') : (lang === 'tr' ? 'Sesli arama' : 'Voice call')} · ${app}`
+    ? `${kind === 'video' ? (lang === 'tr' ? 'Görüntülü arama' : 'Video call') : (lang === 'tr' ? 'Sesli arama' : 'Voice call')}\u2003${app}`
     : body;
 
   return { app, title: titleText, subtitle, sender, hasPerson, kind };
