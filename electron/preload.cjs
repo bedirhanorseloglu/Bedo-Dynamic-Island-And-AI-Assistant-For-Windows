@@ -114,6 +114,15 @@ contextBridge.exposeInMainWorld('twocode', {
   launchMusicService: (service) => ipcRenderer.invoke('launch-music-service', service),
   getMediaStatus: () => ipcRenderer.invoke('get-media-status'),
   focusMediaSource: (media) => ipcRenderer.invoke('focus-media-source', media),
+  watchAlbumBands: (cb) => {
+    const listener = (_event, bands) => cb(bands);
+    ipcRenderer.on('album-bands', listener);
+    ipcRenderer.send('album-meter', true);
+    return () => {
+      ipcRenderer.removeListener('album-bands', listener);
+      ipcRenderer.send('album-meter', false);
+    };
+  },
   onMediaUpdate: (cb) => {
     const listener = (_event, data) => cb(data);
     ipcRenderer.on('media-update', listener);

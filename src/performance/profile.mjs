@@ -1,13 +1,5 @@
 import {EXPANDED_IDLE_HIBERNATE_MS} from './memoryHygiene.mjs';
-export function recommendProfile(info){
-  if(!info || !(info.totalMiB>0) || !(info.threads>0))return null;
-  const smallMemory=info.totalMiB<=8192;
-  const fewThreads=info.threads<=4;
-  return {
-    id:smallMemory||fewThreads?'saver':'balanced',
-    reason:smallMemory?'memory':fewThreads?'processor':'balanced'
-  };
-}
+export { recommendProfile } from '../../electron/performance-recommendation.mjs';
 
 export function performanceOptions(profile){
   const saver=profile==='saver';

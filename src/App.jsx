@@ -97,7 +97,7 @@ import {
   readSavedHomeLayoutIndex,
   saveHomeLayoutIndex,
 } from './home-layouts/homeLayoutState.mjs';
-import MusicAmbientDock from './components/music-tab/MusicAmbientDock.jsx';
+import AlbumLight from './components/island/AlbumLight.jsx';
 import DockShortcutsPill from './components/dock/DockShortcutsPill.jsx';
 import NotesCanvasView from './components/notes/NotesCanvasView.jsx';
 import {
@@ -640,7 +640,7 @@ export default function App() {
   const pendingMediaActionRef = useRef(null);
   const liveMediaRef = useRef(liveMedia);
   liveMediaRef.current = liveMedia;
-  const [lastTrackSkipDir, setLastTrackSkipDir] = useState('next');
+  const trackSkip = useRef(null);
 
   // Focus / Timer state
   const [focusMinutes, setFocusMinutes] = useState(25);
@@ -4406,7 +4406,7 @@ export default function App() {
     if (e) e.stopPropagation();
     if (!currentMedia.hasSession) return;
     suppressHoverCollapseUntilRef.current = Date.now() + 1500;
-    setLastTrackSkipDir('next');
+    trackSkip.current = { direction: 'next', at: performance.now() };
     playRoboSound('tap', islandSettings.soundEffects !== false);
     dispatchMediaControl('next');
   };
@@ -4415,7 +4415,7 @@ export default function App() {
     if (e) e.stopPropagation();
     if (!currentMedia.hasSession) return;
     suppressHoverCollapseUntilRef.current = Date.now() + 1500;
-    setLastTrackSkipDir('prev');
+    trackSkip.current = { direction: 'prev', at: performance.now() };
     playRoboSound('tap', islandSettings.soundEffects !== false);
     dispatchMediaControl('prev');
   };
@@ -5074,8 +5074,8 @@ export default function App() {
           } ${hasBedoFeed ? 'has-bedo-feed' : ''} ${musicAccent.hasColor ? 'has-cover-color' : ''} ${islandMode === 'peek' && peekData?.kind === 'color' ? 'is-color-peek' : ''}`}
         style={{
           '--island-scale': computedIslandScale,
-          '--music-accent-rgb': musicAccent.rgb,
-          '--music-accent-hex': musicAccent.hex,
+          '--music-accent-rgb': islandSettings.islandMusicColour === false ? '110, 142, 185' : musicAccent.rgb,
+          '--music-accent-hex': islandSettings.islandMusicColour === false ? '#6e8eb9' : musicAccent.hex,
           '--island-light-ambient-rgb': computedLightAmbientRgb,
           '--notif-accent-rgb': notifBrand.rgb,
           '--notif-accent-hex': notifBrand.hex,
@@ -5233,6 +5233,19 @@ export default function App() {
           }
         }}
       >
+        {performancePolicy.ambient && currentMedia.hasSession && islandSettings.islandMusicColour !== false && (
+          <AlbumLight
+            palette={musicAccent.palette}
+            mode={islandMode}
+            tab={activeTab}
+            playing={currentMedia.isPlaying}
+            trackKey={`${currentMedia.title || ''}__${currentMedia.artist || ''}`}
+            skip={trackSkip.current}
+            rhythm={islandSettings.islandRhythmLight === true}
+            visible={documentVisible && !isIslandTucked}
+            saver={islandSettings.performanceProfile === 'saver'}
+          />
+        )}
         {/* ============================================================
             COLLAPSED LAYER 1: IDLE MINI-NOTCH (Robo's glowing eyes + Live Activity / Mic)
             ============================================================ */}
@@ -5508,17 +5521,6 @@ export default function App() {
         >
           {shouldRenderExpanded && (
             <>
-          {performancePolicy.ambient && islandMode === 'expanded' && currentMedia?.hasSession && <MusicAmbientDock
-            active
-            thumbnail={currentMedia?.thumbnail}
-            isPlaying={Boolean(currentMedia?.isPlaying)}
-            trackKey={
-              currentMedia?.hasSession
-                ? `${currentMedia.title || ''}__${currentMedia.artist || ''}`
-                : ''
-            }
-            direction={lastTrackSkipDir}
-          />}
           {/* TOP STATUS BAR */}
           {!tourActive && (activeTab !== 'robo' || Boolean(islandOverlay)) && (
           <header className="island-topbar">

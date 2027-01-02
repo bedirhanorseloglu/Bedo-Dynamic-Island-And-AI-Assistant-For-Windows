@@ -1,0 +1,63 @@
+.album-light {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  contain: strict;
+  --album-exposure: .78;
+  opacity: calc(var(--album-strength) * var(--album-exposure) * var(--glass-density, 1));
+  transition: opacity .48s cubic-bezier(.22, 1, .36, 1);
+}
+
+:root[data-theme="light"] .album-light { --album-exposure: .49; }
+.is-file-drop-active > .album-light { display: none; }
+
+/* A soft pool, an off-axis reflection and a narrow rim of refracted light.
+   Stagger the color change from the side the new cover enters. */
+.album-light > span {
+  position: absolute;
+  inset: 0;
+  transition: color .8s ease-in-out var(--delay);
+  transform: scale(var(--album-pulse, 1));
+  background:
+    radial-gradient(ellipse 58% 74% at 31% 109%, currentColor, transparent 98%);
+  --delay: .2s;
+}
+
+.album-light > span:nth-child(2) {
+  --delay: 0s;
+  background: radial-gradient(ellipse 44% 73% at 91% 98%, currentColor, transparent 96%);
+  opacity: .79;
+}
+
+.album-light[data-direction="prev"] > span:first-child { --delay: 0s; }
+.album-light[data-direction="prev"] > span:nth-child(2) { --delay: .2s; }
+
+.album-light > span:last-of-type {
+  --delay: .1s;
+  background:
+    linear-gradient(90deg, transparent 3%, currentColor 36%, transparent 88%) bottom / 100% 1px no-repeat,
+    radial-gradient(ellipse 39% 28% at 56% 106%, currentColor, transparent),
+    radial-gradient(ellipse 32% 44% at 0% 107%, currentColor, transparent);
+  opacity: .82;
+}
+
+.album-refraction, .album-refraction canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.album-light:has(canvas[data-ready]) > span {
+  visibility: hidden;
+  transition: none;
+}
+
+.album-light[data-motion="still"],
+.album-light[data-motion="still"] > span { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .album-light, .album-light > span { transition: none; }
+}

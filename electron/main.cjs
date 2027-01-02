@@ -23,6 +23,7 @@ const https = require('https');
 const dns = require('dns');
 const os = require('os');
 const {hardwareSnapshot,idleLimits,trimCovers,historyDelay}=require('./performance-profile.cjs');
+const { initialRhythmLight } = require('./performance-recommendation.mjs');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
 const { executeLocalRagSearch } = require('./local-rag-bridge.cjs');
@@ -40,6 +41,7 @@ const {
   createAlbumCoverFetcher,
 } = require('./media-cover-fetcher.cjs');
 const { createLyricsService } = require('./lyrics-service.cjs');
+const inspectBrowserCover = require('./browser-cover-guard.cjs').createBrowserCoverGuard(nativeImage);
 const { shouldSuppressTransientMediaSwap } = require('./media-session-policy.cjs');
 const {
   PAUSED_TRACK_SIG_TTL_MS,
@@ -1345,9 +1347,11 @@ function loadSettingsFromDisk() {
           });
       }
       userSettings = { ...userSettings, ...parsed };
+      userSettings.islandRhythmLight = initialRhythmLight(parsed.islandRhythmLight, hardwareSnapshot);
       writeFileAtomicSync(p, JSON.stringify(settingsForDisk(userSettings), null, 2));
     }
   } catch {}
+  userSettings.islandRhythmLight ??= initialRhythmLight(undefined, hardwareSnapshot);
   return userSettings;
 }
 
@@ -1361,6 +1365,7 @@ function saveSettingsToDisk(nextSettings, opts = {}) {
   const previousTone = userSettings.bedoVoice;
   const previousWake = userSettings.bedoEnableWake;
   userSettings = { ...userSettings, ...(nextSettings || {}) };
+  if (!canUseAlbumMeter()) setAlbumMeter(false);
   const currentVoice = resolveVoiceProvider(userSettings, process.env);
   const voiceChanged = previousVoice.id !== currentVoice.id || previousVoice.key !== currentVoice.key;
   if (
@@ -1669,7 +1674,16 @@ function broadcastMediaState() {
   }
 }
 
+const browserPlaybackEnd = require('./browser-playback-end.cjs').createBrowserPlaybackEnd();
 async function applyMediaSnapshot(data, action = 'status') {
+  const end = browserPlaybackEnd(lastMediaState, data, action, Date.now());
+  if (end === 'retry') {
+    return { state: lastMediaState, suppressed: true, repollDelayMs: 400 };
+  }
+  if (end === 'clear') {
+    data = EMPTY_MEDIA_STATE;
+    action = 'session-ended';
+  }
   let sessionActive = Boolean(data && data.hasSession);
   // Only check closed browser tabs on passive background status polls — NEVER block user transport clicks!
   if (
@@ -1894,10 +1908,14 @@ async function applyMediaSnapshot(data, action = 'status') {
       }
     } else {
       const cachedCoverForTrack = trackCoverKey ? (trackCoverCache.get(trackCoverKey) || '') : '';
+      const browserCover = isBrowser && data.thumbnail ? inspectBrowserCover({
+        src: data.thumbnail, cached: cachedCoverForTrack, current: cachedThumbnail,
+        changed: titleChanged, elapsed: nowMs - trackChangedAtMs,
+      }) : null;
       const coverDecision = evaluateIncomingTrackCover({
         titleChanged,
         prevTrack: prevTrackCoverMeta,
-        incoming: data,
+        incoming: browserCover ? { ...data, thumbnail: browserCover.thumbnail } : data,
         cachedCoverForTrack,
         currentCachedThumbnail: cachedThumbnail?.endsWith('#bedo-tv') ? '' : cachedThumbnail,
         suppressedSignatures: suppressedSmtcSignatures,
@@ -1909,14 +1927,14 @@ async function applyMediaSnapshot(data, action = 'status') {
 
       cachedThumbnail = coverDecision.thumbnail;
       staleSmtcSuspected = coverDecision.isStaleSmtc;
-      shouldForceThumbRepoll = coverDecision.shouldForceThumbRepoll;
+      shouldForceThumbRepoll = coverDecision.shouldForceThumbRepoll || Boolean(browserCover?.pending);
       if (coverDecision.shouldVerifyOnce) {
         needsVerifyThumbRepoll = true;
       }
       if (coverDecision.smtcSignature && !coverDecision.isStaleSmtc) {
         lastSmtcSignature = coverDecision.smtcSignature;
       }
-      if (!data.isPlaying) {
+      if (!data.isPlaying && (!browserCover || browserCover.thumbnail)) {
         const pausedDataUrl =
           typeof data.thumbnail === 'string' && data.thumbnail.startsWith('data:image/')
             ? data.thumbnail
@@ -1950,7 +1968,7 @@ async function applyMediaSnapshot(data, action = 'status') {
       if (!channelLogo && (!video || video.tentative) && cachedThumbnail && cachedThumbnail.startsWith('data:image/') && !staleSmtcSuspected) {
         maybeUpgradeVideoThumbnailToHd(cachedThumbnail, data, isBrowser);
       }
-      if (!channelLogo && coverDecision.shouldFetchFallback) {
+      if (!channelLogo && !browserCover?.pending && coverDecision.shouldFetchFallback) {
         resolveFallbackCoverAsync(data, { requireTrackKey: true });
       }
     }
@@ -3030,6 +3048,18 @@ function requestOverlayFramelessEnforcement() {
   } catch {}
 }
 
+const canUseAlbumMeter = () => userSettings.islandRhythmLight === true &&
+  userSettings.islandMusicColour !== false && userSettings.performanceProfile !== 'saver';
+const setAlbumMeter = require('./album-meter.cjs').createAlbumMeter({
+  executable: resolveScriptPath('album-meter.exe'),
+  send: bands => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('album-bands', bands);
+  },
+});
+ipcMain.on('album-meter', (event, active) => {
+  if (event.sender === mainWindow?.webContents) setAlbumMeter(active === true && canUseAlbumMeter());
+});
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: CANVAS_WIDTH,
@@ -3060,6 +3090,9 @@ function createWindow() {
   });
 
   mainWindow.setSkipTaskbar(true);
+  for (const event of ['did-start-loading', 'render-process-gone', 'destroyed']) {
+    mainWindow.webContents.on(event, () => setAlbumMeter(false));
+  }
   mainWindow.on('page-title-updated', (event) => {
     event.preventDefault();
   });
@@ -3994,6 +4027,7 @@ app.on('before-quit', event => {
 
 app.on('will-quit', () => {
   isAppQuitting = true;
+  setAlbumMeter(false);
   try { distAutoReloader?.stop?.(); } catch {}
   islandTopmostGuard.dispose();
   try { windowsOsdSuppressor?.stop?.(); } catch {}

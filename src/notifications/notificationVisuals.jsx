@@ -1,3 +1,4 @@
+import AgendaAddedIcon from '../components/notification-history/AgendaAddedIcon.jsx';
 import ChatGptLogo from '../components/ChatGptLogo.jsx';
 import SiteLogo from '../components/SiteLogo';
 import React, { useState, useEffect } from 'react';
@@ -6,6 +7,7 @@ import { hslToRgb } from '../hooks/useDominantColor';
 import { isFocusCompletionNotification } from '../focus/focusCompletionPolicy.mjs';
 import {
   formatCalendarNotificationText,
+  isAgendaAddedNotification,
   isCalendarNotification,
   isInternalVirtualAppId,
 } from '../calendar/calendarDateFormat.mjs';
@@ -341,6 +343,7 @@ export function NotifBrandIcon({ brand, logo, appName, banner, roboAppearance })
     return <FocusCompleteBadge key={banner?.id || 'focus-complete'} />;
   }
 
+  if (isAgendaAddedNotification(banner)) return <AgendaAddedIcon />;
   const b = String(brand || '').toLowerCase();
   if (b === 'bedo' || /\bbedo\b|com\.bedo\.assistant/i.test(`${resolvedAppName} ${resolvedAppId}`)) {
     return <BedoLogoMark size={28} appearance={roboAppearance} />;

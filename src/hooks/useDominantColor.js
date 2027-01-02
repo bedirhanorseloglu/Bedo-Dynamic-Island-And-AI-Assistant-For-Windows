@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { albumPalette } from '../media/albumLight.mjs';
 
 // Extract vibrant dominant RGB color from live album/video thumbnail
 // When nothing is playing (no thumbnail), defaults to the cool steel-blue placeholder glow
@@ -31,7 +32,16 @@ export function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
       return;
     }
     let cancelled = false;
+    const fallback = () => {
+      if (cancelled || !hasSession) return;
+      extractedTrackKeyRef.current = '';
+      setAccent({
+        rgb: '110, 142, 185', hex: '#6e8eb9', hasColor: true, isLiveCover: false,
+        palette: albumPalette(new Uint8ClampedArray()),
+      });
+    };
     const img = new Image();
+    img.onerror = fallback;
     if (/^https?:\/\//i.test(imageSrc)) img.crossOrigin = 'Anonymous';
     img.onload = () => {
       if (cancelled) return;
@@ -52,6 +62,7 @@ export function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
         let weightSum = 0;
 
         for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
@@ -95,13 +106,18 @@ export function useDominantColor(imageSrc, hasSession = false, trackKey = '') {
             extractedTrackKeyRef.current = trackKey;
           }
           setAccent({
+            palette: hasSession ? albumPalette(data) : undefined,
             rgb: `${r}, ${g}, ${b}`,
             hex: `#${toHex(r)}${toHex(g)}${toHex(b)}`,
             hasColor: true,
             isLiveCover: true,
           });
+        } else {
+          fallback();
         }
-      } catch { } finally {
+      } catch {
+        fallback();
+      } finally {
         img.onload = null;
         img.onerror = null;
         img.src = '';

@@ -91,6 +91,10 @@ export function formatCalendarDate(dateInput, { lang = 'tr', now = new Date() } 
   return `${parts.day} ${monthName} ${parts.year}`;
 }
 
+export function isAgendaAddedNotification(banner) {
+  return banner?.appId === 'twocode.calendar' && /^notif_agenda_.+/.test(banner.id);
+}
+
 export function isCalendarNotification(banner) {
   if (!banner || typeof banner !== 'object') return false;
   const appId = String(banner.appId || '').trim().toLowerCase();

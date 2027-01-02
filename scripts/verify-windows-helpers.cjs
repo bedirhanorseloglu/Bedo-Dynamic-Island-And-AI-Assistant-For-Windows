@@ -6,6 +6,7 @@ const { UNIFIED_EXE_NAME, WATCHER_EXE_NAME, WATCHER_SCRIPT_NAME } =
 // Keep this independent of staging so a missing source file cannot silently
 // disappear from both the package and its validation.
 const windowsAssets = [
+  'album-meter.exe',
   UNIFIED_EXE_NAME, WATCHER_EXE_NAME, WATCHER_SCRIPT_NAME,
   'win-osd-suppressor.exe', 'win-osd-suppressor-worker.ps1',
   'peek-watcher.exe', 'peek-selection-watcher.ps1',

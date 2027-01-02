@@ -90,6 +90,9 @@ export default function IslandAppearancePage({ settings, updateSetting, langCode
           </Row>
           {toggle('islandMusicColour', l('Albüm rengi', 'Album color'),
             l('Müzik çalarken ada, rengini albüm kapağından alır.', 'Tint the Island with the album artwork during playback.'))}
+          {toggle('islandRhythmLight', l('Ritme duyarlı ışık', 'Rhythm lighting'),
+            l('Albüm rengi açıkken sistem sesini yerelde analiz eder. Güç tasarrufunda durur.',
+              'Analyzes system audio locally when album color is on. Pauses in power saver.'), false)}
         </>}
         {panel === 'idle' && <>
           {toggle('roboEyesVisible', l('Bedo’yu göster', 'Show Bedo'),
