@@ -23,6 +23,20 @@ const TRACK_B = {
   thumbnail: 'https://example.com/b.jpg',
 };
 
+test('same title and artist in two browsers cannot inherit the previous artwork or lyrics', () => {
+  const initial = createTrackTransitionState({ ...TRACK_A, sourceApp: 'chrome.exe' }, { primaryLine: 'Old' });
+  const next = reduceTrackTransition(initial, {
+    type: 'MEDIA_UPDATED',
+    media: { ...TRACK_A, sourceApp: 'msedge.exe', thumbnail: '' },
+    display: { primaryLine: '' },
+    nowMs: 100,
+  });
+  assert.equal(next.currentTrack.sourceApp, 'msedge.exe');
+  assert.notEqual(next.currentTrack.key, initial.currentTrack.key);
+  assert.equal(next.currentTrack.thumbnail, '');
+  assert.equal(next.currentTrack.primaryLine, '');
+});
+
 const TRACK_C = {
   hasSession: true,
   title: 'Wait',

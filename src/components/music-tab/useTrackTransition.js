@@ -28,6 +28,7 @@ export function useTrackTransition(currentMedia, displaySnapshot = null) {
     });
   }, [
     currentMedia?.hasSession,
+    currentMedia?.sourceApp,
     currentMedia?.title,
     currentMedia?.artist,
     currentMedia?.album,

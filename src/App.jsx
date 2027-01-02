@@ -98,6 +98,7 @@ import {
   saveHomeLayoutIndex,
 } from './home-layouts/homeLayoutState.mjs';
 import AlbumLight from './components/island/AlbumLight.jsx';
+import { buildTrackKey } from './components/music-tab/trackTransitionState.mjs';
 import DockShortcutsPill from './components/dock/DockShortcutsPill.jsx';
 import NotesCanvasView from './components/notes/NotesCanvasView.jsx';
 import {
@@ -2521,10 +2522,11 @@ export default function App() {
     };
   }, [liveMedia, t]);
 
+  const mediaTrackKey = buildTrackKey(currentMedia);
   const musicAccent = useDominantColor(
     currentMedia.thumbnail,
     currentMedia.hasSession,
-    currentMedia.hasSession ? `${currentMedia.title || ''}__${currentMedia.artist || ''}` : ''
+    mediaTrackKey
   );
   currentMediaRef.current = currentMedia;
 
@@ -5239,7 +5241,7 @@ export default function App() {
             mode={islandMode}
             tab={activeTab}
             playing={currentMedia.isPlaying}
-            trackKey={`${currentMedia.title || ''}__${currentMedia.artist || ''}`}
+            trackKey={mediaTrackKey}
             skip={trackSkip.current}
             rhythm={islandSettings.islandRhythmLight === true}
             visible={documentVisible && !isIslandTucked}

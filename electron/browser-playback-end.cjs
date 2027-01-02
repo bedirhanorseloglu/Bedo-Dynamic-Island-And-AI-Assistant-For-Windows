@@ -7,16 +7,21 @@ const { isBrowserMediaSource } = require('./media-cover-fetcher.cjs');
 function createBrowserPlaybackEnd() {
   let waitingFor = '';
   let since = 0;
-  let ignored = '';
+  let ended = false;
   const key = media => JSON.stringify([media.sourceApp, media.title, media.artist || '']);
   return (current, sample, action, now) => {
-    if (action !== 'status' || sample?.isPlaying || !sample?.hasSession) {
+    if (action !== 'status' || sample?.isPlaying) {
       waitingFor = '';
-      if (action !== 'status' || sample?.isPlaying) ignored = '';
+      ended = false;
       return 'accept';
     }
-    const incoming = key(sample);
-    if (!current?.hasSession && ignored === incoming) return 'clear';
+    if (!sample?.hasSession) {
+      if (current?.isPlaying && isBrowserMediaSource(current.sourceApp)) ended = true;
+      return 'accept';
+    }
+    // Windows can cycle through several paused apps after the foreground
+    // player disappears. None of those status reads is a new play intent.
+    if (!current?.hasSession && ended && isBrowserMediaSource(sample.sourceApp)) return 'clear';
     if (!current?.isPlaying || !isBrowserMediaSource(current.sourceApp) ||
         (current.sourceApp === sample.sourceApp && current.title === sample.title)) {
       waitingFor = '';
@@ -29,7 +34,7 @@ function createBrowserPlaybackEnd() {
     }
     if (now - since < 1200) return 'retry';
     waitingFor = '';
-    ignored = incoming;
+    ended = true;
     return 'clear';
   };
 }

@@ -20,12 +20,13 @@ export function buildTrackKey(media) {
   const title = String(media.title || '').trim();
   if (!title) return '';
   const artist = String(media.artist || '').trim();
-  return `${title}__${artist}`;
+  return JSON.stringify([media.sourceApp || '', title, artist]);
 }
 
 export function snapshotTrack(media, display = null) {
   return {
     key: buildTrackKey(media),
+    sourceApp: media?.sourceApp || '',
     title: String(media?.title || ''),
     artist: String(media?.artist || ''),
     album: String(media?.album || ''),
@@ -101,6 +102,7 @@ export function reduceTrackTransition(state, action) {
       const normCurrTitle = normalizeTrackText(state.currentTrack.title);
       const sameTitle = Boolean(normNextTitle && normCurrTitle && normNextTitle === normCurrTitle);
       const sameTrackHydration =
+        nextSnap.sourceApp === state.currentTrack.sourceApp &&
         sameTitle &&
         (!normalizeTrackText(state.currentTrack.artist) ||
           !normalizeTrackText(nextSnap.artist) ||

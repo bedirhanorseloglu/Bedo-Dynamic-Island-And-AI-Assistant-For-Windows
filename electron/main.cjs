@@ -1694,7 +1694,11 @@ async function applyMediaSnapshot(data, action = 'status') {
     data.title &&
     isBrowserMediaSource(data.sourceApp)
   ) {
+    const beforeCheck = lastMediaState;
     const tabExists = await checkBrowserMediaTabExists(data.sourceApp, data.title, data.artist);
+    if (beforeCheck !== lastMediaState) {
+      return { state: lastMediaState, suppressed: true, repollDelayMs: SKIP_REPOLL_DELAY_MS };
+    }
     if (!tabExists) {
       sessionActive = false;
     }
@@ -1743,7 +1747,8 @@ async function applyMediaSnapshot(data, action = 'status') {
   }
 
   if (sessionActive) {
-    const metadataHydration = isSameTrackMetadataHydration({
+    const sourceChanged = Boolean(lastMediaSourceApp && data.sourceApp && lastMediaSourceApp !== data.sourceApp);
+    const metadataHydration = !sourceChanged && isSameTrackMetadataHydration({
       prevTitle: lastMediaTitle,
       prevArtist: lastMediaArtist,
       nextTitle: data.title,
@@ -1753,11 +1758,11 @@ async function applyMediaSnapshot(data, action = 'status') {
     });
     titleChanged =
       !metadataHydration &&
-      (data.title !== lastMediaTitle || data.artist !== lastMediaArtist);
+      (sourceChanged || data.title !== lastMediaTitle || data.artist !== lastMediaArtist);
     lastMediaSourceApp = data.sourceApp || '';
     const trackCoverKey = normalizeTrackCoverKey(data.sourceApp, data.artist, data.title);
     if (titleChanged) {
-      prevTrackCoverMeta = {
+      prevTrackCoverMeta = sourceChanged ? null : {
         title: lastMediaTitle,
         artist: lastMediaArtist,
         album: lastMediaAlbum,
@@ -1891,7 +1896,7 @@ async function applyMediaSnapshot(data, action = 'status') {
         const requestedArtist = data.artist || '';
         const requestedTrackCoverKey = trackCoverKey;
         fetchAlbumCover(requestedTitle, requestedArtist, data.album).then((coverUrl) => {
-          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist) return;
+          if (requestedTitle !== lastMediaTitle || requestedArtist !== lastMediaArtist || (data.sourceApp || '') !== lastMediaSourceApp) return;
           if (coverUrl) {
             cachedThumbnail = coverUrl;
             cachedThumbnailIsKick = true;
