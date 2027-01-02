@@ -9,6 +9,10 @@ Read the relevant guide before editing. These rules apply to every coding assist
 | Prepare a release | [Full release workflow](RELEASE.md) |
 | Campaign drafts | [Distribution plan](docs/growth/GROWTH_AUTOMATION_PLAN.md) |
 
+## Product compatibility
+
+Design for the full user base. Prefer platform capabilities and session state over lists of locally installed applications or hardware. Test unknown providers, simultaneous sources and relevant hardware boundaries.
+
 ## Bedo Modular Architecture Rule
 
 When adding new features, UI surfaces, or backend capabilities to this repository, **always write modular code**:

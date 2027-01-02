@@ -41,7 +41,7 @@ const {
   createAlbumCoverFetcher,
 } = require('./media-cover-fetcher.cjs');
 const { createLyricsService } = require('./lyrics-service.cjs');
-const inspectBrowserCover = require('./browser-cover-guard.cjs').createBrowserCoverGuard(nativeImage);
+const inspectMediaCover = require('./media-cover-guard.cjs').createMediaCoverGuard(nativeImage);
 const { shouldSuppressTransientMediaSwap } = require('./media-session-policy.cjs');
 const {
   PAUSED_TRACK_SIG_TTL_MS,
@@ -1674,9 +1674,9 @@ function broadcastMediaState() {
   }
 }
 
-const browserPlaybackEnd = require('./browser-playback-end.cjs').createBrowserPlaybackEnd();
+const mediaPlaybackEnd = require('./media-playback-end.cjs').createMediaPlaybackEnd();
 async function applyMediaSnapshot(data, action = 'status') {
-  const end = browserPlaybackEnd(lastMediaState, data, action, Date.now());
+  const end = mediaPlaybackEnd(lastMediaState, data, action, Date.now());
   if (end === 'retry') {
     return { state: lastMediaState, suppressed: true, repollDelayMs: 400 };
   }
@@ -1913,14 +1913,14 @@ async function applyMediaSnapshot(data, action = 'status') {
       }
     } else {
       const cachedCoverForTrack = trackCoverKey ? (trackCoverCache.get(trackCoverKey) || '') : '';
-      const browserCover = isBrowser && data.thumbnail ? inspectBrowserCover({
+      const mediaCover = data.thumbnail ? inspectMediaCover({
         src: data.thumbnail, cached: cachedCoverForTrack, current: cachedThumbnail,
         changed: titleChanged, elapsed: nowMs - trackChangedAtMs,
       }) : null;
       const coverDecision = evaluateIncomingTrackCover({
         titleChanged,
         prevTrack: prevTrackCoverMeta,
-        incoming: browserCover ? { ...data, thumbnail: browserCover.thumbnail } : data,
+        incoming: mediaCover ? { ...data, thumbnail: mediaCover.thumbnail } : data,
         cachedCoverForTrack,
         currentCachedThumbnail: cachedThumbnail?.endsWith('#bedo-tv') ? '' : cachedThumbnail,
         suppressedSignatures: suppressedSmtcSignatures,
@@ -1932,14 +1932,14 @@ async function applyMediaSnapshot(data, action = 'status') {
 
       cachedThumbnail = coverDecision.thumbnail;
       staleSmtcSuspected = coverDecision.isStaleSmtc;
-      shouldForceThumbRepoll = coverDecision.shouldForceThumbRepoll || Boolean(browserCover?.pending);
+      shouldForceThumbRepoll = coverDecision.shouldForceThumbRepoll || Boolean(mediaCover?.pending);
       if (coverDecision.shouldVerifyOnce) {
         needsVerifyThumbRepoll = true;
       }
       if (coverDecision.smtcSignature && !coverDecision.isStaleSmtc) {
         lastSmtcSignature = coverDecision.smtcSignature;
       }
-      if (!data.isPlaying && (!browserCover || browserCover.thumbnail)) {
+      if (!data.isPlaying && (!mediaCover || mediaCover.thumbnail)) {
         const pausedDataUrl =
           typeof data.thumbnail === 'string' && data.thumbnail.startsWith('data:image/')
             ? data.thumbnail
@@ -1973,7 +1973,7 @@ async function applyMediaSnapshot(data, action = 'status') {
       if (!channelLogo && (!video || video.tentative) && cachedThumbnail && cachedThumbnail.startsWith('data:image/') && !staleSmtcSuspected) {
         maybeUpgradeVideoThumbnailToHd(cachedThumbnail, data, isBrowser);
       }
-      if (!channelLogo && !browserCover?.pending && coverDecision.shouldFetchFallback) {
+      if (!channelLogo && !mediaCover?.pending && coverDecision.shouldFetchFallback) {
         resolveFallbackCoverAsync(data, { requireTrackKey: true });
       }
     }

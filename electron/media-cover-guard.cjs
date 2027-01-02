@@ -34,7 +34,7 @@ function looksLikeIcon(src, nativeImage) {
   }
 }
 
-function createBrowserCoverGuard(nativeImage) {
+function createMediaCoverGuard(nativeImage) {
   let lastSignature = '';
   let lastWasIcon = false;
   let candidate = '';
@@ -64,4 +64,4 @@ function createBrowserCoverGuard(nativeImage) {
   };
 }
 
-module.exports = { createBrowserCoverGuard };
+module.exports = { createMediaCoverGuard };

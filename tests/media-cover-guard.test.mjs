@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserCoverGuard } from '../electron/browser-cover-guard.cjs';
+import { createMediaCoverGuard } from '../electron/media-cover-guard.cjs';
 import { evaluateIncomingTrackCover } from '../electron/media-cover-policy.cjs';
 
 function png(size, type = 6) {
@@ -13,7 +13,7 @@ function png(size, type = 6) {
 }
 
 test('browser transition does not publish or cache a temporary opaque image', () => {
-  const inspect = createBrowserCoverGuard();
+  const inspect = createMediaCoverGuard();
   const first = inspect({ src: png(128, 2), changed: true, elapsed: 0 });
   assert.deepEqual(first, { thumbnail: '', pending: true });
   const decision = evaluateIncomingTrackCover({
@@ -27,7 +27,7 @@ test('browser transition does not publish or cache a temporary opaque image', ()
 });
 
 test('an image arriving before its title cannot displace the current cover in one poll', () => {
-  const inspect = createBrowserCoverGuard();
+  const inspect = createMediaCoverGuard();
   const current = png(600);
   const src = png(800);
   assert.equal(inspect({ src, current, elapsed: 6000 }).pending, true);
@@ -37,7 +37,7 @@ test('an image arriving before its title cannot displace the current cover in on
 });
 
 test('known artwork appears immediately, even on rapid skips', () => {
-  const inspect = createBrowserCoverGuard();
+  const inspect = createMediaCoverGuard();
   const cached = png(900);
   assert.equal(inspect({ src: cached, cached, changed: true, elapsed: 0 }).thumbnail, cached);
   for (const src of [png(128), png(192), png(256)]) {
@@ -54,7 +54,7 @@ test('persistent favicons and transparent logos are rejected without repeated im
     if (Math.hypot(i % 16 - 7.5, Math.floor(i / 16) - 7.5) > 8) pixels[i * 4 + 3] = 0;
   }
   let calls = 0;
-  const inspect = createBrowserCoverGuard({ createFromDataURL() {
+  const inspect = createMediaCoverGuard({ createFromDataURL() {
     calls++;
     return { isEmpty: () => false, resize: () => ({ toBitmap: () => pixels }) };
   } });
